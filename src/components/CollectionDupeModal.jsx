@@ -143,6 +143,7 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes }) {
                       color: "white",
                       fontSize: 12,
                       fontWeight: 500,
+                      fontFamily: "inherit",
                       cursor: "pointer",
                       whiteSpace: "nowrap",
                       flexShrink: 0,
@@ -173,6 +174,7 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes }) {
                     color: "var(--cp-text-muted)",
                     fontSize: 12,
                     fontWeight: 500,
+                    fontFamily: "inherit",
                     cursor: "pointer",
                     transition: "all 0.15s ease",
                   }}
@@ -187,6 +189,8 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes }) {
 
       <div style={{
         display: "flex",
+        flexWrap: "wrap",
+        gap: 12,
         justifyContent: "space-between",
         alignItems: "center",
         padding: "16px 24px",
@@ -204,7 +208,7 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes }) {
         }}>
           {pluralize(pending.length, "group")} remaining
         </span>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
           <button
             onClick={removeAllDupes}
             style={{
@@ -215,8 +219,10 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes }) {
               color: "#EB5757",
               fontSize: 13,
               fontWeight: 600,
+              fontFamily: "inherit",
               cursor: "pointer",
               display: "inline-flex",
+              whiteSpace: "nowrap",
               alignItems: "center",
               gap: 6,
               transition: "all 0.15s ease",
@@ -229,13 +235,14 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes }) {
           <button
             onClick={onClose}
             style={{
-              padding: "8px 28px",
+              padding: "8px 20px",
               borderRadius: 4,
               border: "none",
               background: CP_ACCENT,
               color: "white",
               fontSize: 14,
               fontWeight: 600,
+              fontFamily: "inherit",
               cursor: "pointer",
             }}
             className="hov-accent-solid"

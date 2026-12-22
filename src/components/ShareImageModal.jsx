@@ -4,9 +4,11 @@ import { generateShareImage, IMAGE_STYLES } from "../utils/shareImage";
 import { downloadBlob } from "../utils/export";
 import { canNativeShare, nativeShare } from "../utils/shareLinks";
 import { Dialog } from "@base-ui/react/dialog";
+import { splitSource } from "../utils/quotes";
 import { FONT_SANS } from "./styles";
 import ModalShell from "./ModalShell";
 
+const STYLE_NOTES = { classic: "Cream and blue", dark: "Charcoal and gold", minimal: "White and black" };
 const STYLE_KEYS = Object.keys(IMAGE_STYLES);
 
 export default function ShareImageModal({ quote, onClose, showToast }) {
@@ -36,8 +38,8 @@ export default function ShareImageModal({ quote, onClose, showToast }) {
   };
 
   const shareIcon = canNativeShare()
-    ? <Share size={16} strokeWidth={1.5} />
-    : <Download size={16} strokeWidth={1.5} />;
+    ? <Share size={14} strokeWidth={2} />
+    : <Download size={14} strokeWidth={2} />;
 
   const previewText = (quote.text || "").length > 60
     ? quote.text.slice(0, 60) + "\u2026"
@@ -65,7 +67,7 @@ export default function ShareImageModal({ quote, onClose, showToast }) {
           <X size={16} strokeWidth={2} />
         </Dialog.Close>
       </div>
-      <div style={{ padding: "16px 20px 20px", display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ padding: "16px 20px 20px", display: "flex", flexDirection: "column", gap: 8 }}>
         {STYLE_KEYS.map(key => {
           const theme = IMAGE_STYLES[key];
           const isGenerating = generating === key;
@@ -75,8 +77,8 @@ export default function ShareImageModal({ quote, onClose, showToast }) {
               onClick={() => !generating && handleSelect(key)}
               disabled={!!generating}
               style={{
-                display: "flex", alignItems: "center", gap: 14,
-                padding: "12px 14px", borderRadius: 6,
+                display: "flex", alignItems: "center", gap: 16,
+                padding: "12px 16px 12px 12px", borderRadius: 6,
                 border: "1px solid var(--cp-border)",
                 background: "var(--cp-bg-card)",
                 cursor: generating ? (isGenerating ? "wait" : "not-allowed") : "pointer",
@@ -89,10 +91,10 @@ export default function ShareImageModal({ quote, onClose, showToast }) {
             >
               {/* Mini preview swatch */}
               <div style={{
-                width: 72, height: 72, borderRadius: 6, flexShrink: 0,
+                width: 88, height: 88, borderRadius: 6, flexShrink: 0,
                 background: theme.bg, border: `1px solid ${theme.border}`,
                 display: "flex", flexDirection: "column", justifyContent: "center",
-                padding: "8px 10px", overflow: "hidden", position: "relative",
+                padding: "10px 10px 8px", overflow: "hidden", position: "relative",
               }}>
                 <div style={{
                   position: "absolute", top: 0, left: 0, right: 0, height: 3,
@@ -109,32 +111,30 @@ export default function ShareImageModal({ quote, onClose, showToast }) {
                 )}
                 <div style={{
                   fontSize: 8, fontStyle: "italic", color: theme.text,
-                  lineHeight: 1.4, overflow: "hidden",
+                  lineHeight: 1.35, overflow: "hidden", flexShrink: 0, display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 4,
                   fontFamily: "'Playfair Display', Georgia, serif",
                 }}>
                   {previewText}
                 </div>
                 <div style={{
-                  fontSize: 6, color: theme.attr, marginTop: 3,
+                  fontSize: 6, color: theme.attr, marginTop: 4, flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
                   fontFamily: FONT_SANS,
                 }}>
-                  — {quote.source || "Unknown"}
+                  — {quote.source ? splitSource(quote.source).primary : "Unknown"}
                 </div>
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 600, color: "var(--cp-text-secondary)" }}>
                   {theme.label}
                 </div>
-                {isGenerating && (
-                  <div style={{ fontSize: 11, color: "var(--cp-text-muted)", marginTop: 2 }}>
-                    Generating image…
-                  </div>
-                )}
+                <div style={{ fontSize: 12, color: "var(--cp-text-muted)", marginTop: 2 }}>
+                  {isGenerating ? "Generating image…" : STYLE_NOTES[key]}
+                </div>
               </div>
-              <div style={{ flexShrink: 0, color: "var(--cp-text-muted)" }}>
+              <div style={{ flexShrink: 0, color: "var(--cp-accent)", display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 500 }}>
                 {isGenerating
                   ? <Loader size={16} strokeWidth={2} className="spin" />
-                  : shareIcon
+                  : <>{shareIcon}{canNativeShare() ? "Share" : "Download"}</>
                 }
               </div>
             </button>

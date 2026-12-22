@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { styles } from "./styles";
+import { editFormStyles } from "./editFormStyles";
 import { sourceInputProps } from "./InlineEditors";
 import { normalize } from "../utils/textFormatting";
 import { smartRestore } from "../utils/smartRestore";
@@ -95,22 +96,23 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
       }}>
         <div style={{ overflow:"hidden" }}>
           <div style={{
-            display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",
-            padding:"6px 10px",
+            display:"flex",alignItems:"center",gap:8,
+            padding:"8px 8px 8px 10px",
             background:"var(--cp-suggest-bg)",
             borderRadius:6,
             border:"1px solid var(--cp-suggest-border)",
             fontSize:12,
             marginTop: suggestion ? 0 : -1,
           }}>
-            <span style={{ color:"var(--cp-text-muted)", flexShrink:0, display:"inline-flex", alignItems:"center", gap:4 }}><Lightbulb size={13} strokeWidth={2} /> Did you mean:</span>
-            <span style={{ color:"var(--cp-text-secondary)", fontStyle:"italic", flex:1 }}>
-              {suggestion ? `"${formatSuggestionText(suggestion.t)}" — ${suggestion.s}` : ""}
-            </span>
+            <div style={{ flex:1, minWidth:0, lineHeight:1.45 }}>
+              <div style={{ color:"var(--cp-text-muted)", display:"flex", alignItems:"center", gap:4, fontSize:11, marginBottom:2 }}><Lightbulb size={12} strokeWidth={2} /> Did you mean</div>
+              <div style={{ color:"var(--cp-text)" }}>{suggestion ? `“${formatSuggestionText(suggestion.t)}”` : ""}</div>
+              <div style={{ color:"var(--cp-text-muted)" }}>{suggestion ? suggestion.s : ""}</div>
+            </div>
             <button
               onClick={applySuggestion}
               style={{
-                padding:"2px 10px",
+                padding:"4px 10px",
                 borderRadius:4,
                 border:"none",
                 cursor:"pointer",
@@ -145,9 +147,9 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
       </div>
 
 
-      <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <input
-          style={{ ...styles.editIn, ...(isMobile ? { fontSize: 14, padding: "8px 10px" } : {}) }}
+          style={{ ...editFormStyles.source, ...(isMobile ? { fontSize: 14, padding: "8px 10px" } : {}) }}
           value={source}
           onChange={e => setSource(e.target.value)}
           placeholder="Source…"
@@ -159,15 +161,15 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
           }}
         />
         <select
-          style={{ ...styles.editSel, ...(isMobile ? { fontSize: 14, padding: "8px 26px 8px 10px" } : {}) }}
+          style={{ ...editFormStyles.category, ...(isMobile ? { fontSize: 14, padding: "8px 26px 8px 10px" } : {}) }}
           value={category}
           onChange={e => setCategory(e.target.value)}
           onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}
         >
           {allCats.map(c => <option key={c} value={c}>{c}</option>)}
         </select>
-        <button className="edit-save" style={{ ...styles.editSave, ...(isMobile ? { padding: "8px 16px", fontSize: 14, minHeight: 40 } : {}) }} onClick={() => onSave(q.id, text, source, category)}>Save</button>
-        <button className="edit-cancel" style={{ ...styles.editCancel, ...(isMobile ? { padding: "8px 12px", fontSize: 14, minHeight: 40 } : {}) }} onClick={onCancel}>Cancel</button>
+        <button className="edit-cancel" style={{ ...editFormStyles.cancel, ...(isMobile ? { padding: "8px 12px", fontSize: 14, minHeight: 40 } : {}) }} onClick={onCancel}>Cancel</button>
+        <button className="edit-save" style={{ ...editFormStyles.save, ...(isMobile ? { padding: "8px 16px", fontSize: 14, minHeight: 40 } : {}) }} onClick={() => onSave(q.id, text, source, category)}>Save</button>
       </div>
 
     </div>

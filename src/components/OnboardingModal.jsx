@@ -6,6 +6,7 @@ import { LS_ONBOARDED } from "../config";
 import { loadString, saveString } from "../utils/storage";
 import { CP_ACCENT, FONT_SANS } from "./styles";
 import ModalShell from "./ModalShell";
+import ConfidenceTag from "./ConfidenceTag";
 
 const STEPS = [
   {
@@ -16,7 +17,8 @@ const STEPS = [
   {
     Icon: Layers,
     title: "Confidence levels",
-    body: "Each quote gets a confidence score: high (matched locally), medium (found online), or low (needs review). Filter by confidence to clean up unknowns.",
+    body: "The label beside a source shows how sure we are. Sort by “Needs attention first” to fix the shaky ones.",
+    levels: [["Steve Jobs", null, "Confident match"], ["Oscar Wilde", "medium", "Might be wrong"], ["Will Durant", "low", "Likely wrong"]],
   },
   {
     Icon: Keyboard,
@@ -73,9 +75,20 @@ export default function OnboardingModal() {
               {current.title}
             </Dialog.Title>
           </div>
-          <Dialog.Description style={{ fontSize: 14, lineHeight: 1.65, color: "var(--cp-text-secondary)", marginBottom: current.example ? 14 : 24 }}>
+          <Dialog.Description style={{ fontSize: 14, lineHeight: 1.65, color: "var(--cp-text-secondary)", marginBottom: current.example || current.levels ? 14 : 24 }}>
             {current.body}
           </Dialog.Description>
+          {current.levels && (
+            <div style={{ border: "1px solid var(--cp-border)", borderRadius: 6, marginBottom: 24 }}>
+              {current.levels.map(([src, level, note], i) => (
+                <div key={src} style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 12px", fontSize: 13, whiteSpace: "nowrap", borderTop: i ? "1px solid var(--cp-border)" : "none" }}>
+                  <span style={{ fontWeight: 500, color: "var(--cp-text-secondary)" }}>{src}</span>
+                  {level && <ConfidenceTag confidence={level} />}
+                  <span style={{ marginLeft: "auto", fontSize: 12, color: "var(--cp-text-muted)" }}>{note}</span>
+                </div>
+              ))}
+            </div>
+          )}
           {current.example && (
             <pre style={{
               fontSize: 12, lineHeight: 1.6, padding: "10px 12px",
@@ -100,8 +113,8 @@ export default function OnboardingModal() {
               <button
                 onClick={dismiss}
                 style={{
-                  padding: "8px 14px", borderRadius: 6, border: "1px solid var(--cp-border)",
-                  background: "var(--cp-bg-card)", color: "var(--cp-text-muted)",
+                  padding: "8px 10px", borderRadius: 4, border: "none",
+                  background: "transparent", color: "var(--cp-text-muted)",
                   fontSize: 13, cursor: "pointer", fontFamily: "inherit",
                 }}
               >
@@ -111,9 +124,9 @@ export default function OnboardingModal() {
                 onClick={next}
                 autoFocus
                 style={{
-                  padding: "8px 18px", borderRadius: 6, border: "none",
+                  padding: "8px 16px", borderRadius: 4, border: "none",
                   background: CP_ACCENT, color: "#fff",
-                  fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
+                  fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: "inherit",
                   display: "inline-flex", alignItems: "center", gap: 6,
                 }}
               >

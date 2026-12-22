@@ -47,6 +47,17 @@ describe("useViewPreferences — getComputedStats", () => {
     expect(stats.avgWords).toBe(Math.round((1 + 1 + 7) / 3)); // 3
     expect(stats.topSrcs[0]).toEqual(["Seneca", 2]); // most-frequent source first
   });
+
+  it("leaves quotes without a real source out of the top sources", () => {
+    const quotes = [
+      q("1", "one", { source: "Unknown source" }),
+      q("2", "two", { source: "Unknown source" }),
+      q("3", "three", { source: "" }),
+      q("4", "four", { source: "Seneca" }),
+    ];
+    const { result } = renderHook(() => useViewPreferences(quotes));
+    expect(result.current.getComputedStats().topSrcs).toEqual([["Seneca", 1]]);
+  });
 });
 
 describe("useViewPreferences — persistence", () => {

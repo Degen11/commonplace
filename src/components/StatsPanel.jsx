@@ -45,8 +45,8 @@ export default function StatsPanel({ quotes, computedStats, cc, customCats, onCl
   const kpis = [
     { value: quotes.length, label: pluralWord(quotes.length, "quote"), icon: FileText, color: "var(--cp-text-secondary)", iconColor: "var(--cp-text-muted)" },
     { value: stats.uniqueSources, label: "sources", icon: BookOpen, color: "var(--cp-text-secondary)", iconColor: "var(--cp-text-muted)" },
-    { value: computedStats.avgWords, label: "avg words", icon: Hash, color: "var(--cp-text-muted)", iconColor: "var(--cp-text-muted)" },
-    { value: stats.favCount, label: "favorites", icon: Star, color: CLR_AMBER, iconColor: CLR_AMBER },
+    { value: computedStats.avgWords, label: "avg words", icon: Hash, color: "var(--cp-text-secondary)", iconColor: "var(--cp-text-muted)" },
+    { value: stats.favCount, label: "favorites", icon: Star, color: "var(--cp-text-secondary)", iconColor: CLR_AMBER },
   ];
 
   const catEntries = Object.entries(cc).sort((a, b) => b[1] - a[1]).slice(0, 6);
@@ -57,15 +57,15 @@ export default function StatsPanel({ quotes, computedStats, cc, customCats, onCl
       <PanelHeader onClose={onClose} />
 
       {/* KPI row — compact */}
-      <div className="kpi-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, marginBottom: 16 }}>
+      <div className="kpi-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 16 }}>
         {kpis.map(k => {
           const Icon = k.icon;
           return (
             <div key={k.label} style={{
               background: "var(--cp-bg-card)", border: "1px solid var(--cp-border)", borderRadius: 6,
-              padding: "10px 10px", cursor: "default",
+              padding: "12px", cursor: "default",
             }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
                 <Icon size={14} color={k.iconColor} style={{ opacity: 0.8 }} />
                 <span style={{ fontSize: 11, color: "var(--cp-text-muted)", textTransform: "uppercase", letterSpacing: 0.4, fontWeight: 500 }}>{k.label}</span>
               </div>
@@ -75,7 +75,7 @@ export default function StatsPanel({ quotes, computedStats, cc, customCats, onCl
         })}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
         {/* Category distribution */}
         <div>
           <SectionTitle icon={Tag} title="By category" />
@@ -90,7 +90,7 @@ export default function StatsPanel({ quotes, computedStats, cc, customCats, onCl
         <div>
           <SectionTitle icon={BookOpen} title="Top sources" />
           {topSrcs.map(([src, count]) => (
-            <CompactBar key={src} label={src} count={count} pct={(count / quotes.length) * 100} color="var(--cp-text-secondary)" maxW={160} />
+            <CompactBar key={src} label={src} count={count} pct={(count / quotes.length) * 100} color="var(--cp-accent)" />
           ))}
         </div>
       </div>
@@ -185,12 +185,12 @@ const SectionTitle = ({ icon: Icon, title }) => (
   </div>
 );
 
-const CompactBar = ({ label, count, pct, color, maxW }) => (
+const CompactBar = ({ label, count, pct, color }) => (
   <div style={{ marginBottom: 10 }}>
     <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 3 }}>
-      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: maxW || "auto", color: "var(--cp-text-secondary)" }}>{label}</span>
-      <span style={{ color: "var(--cp-text-muted)", flexShrink: 0, marginLeft: 8 }}>
-        {count} <span style={{ fontSize: 10 }}>({Math.round(pct)}%)</span>
+      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--cp-text-secondary)" }}>{label}</span>
+      <span style={{ color: "var(--cp-text-secondary)", fontWeight: 500, flexShrink: 0, marginLeft: 8 }}>
+        {count} <span style={{ display: "inline-block", width: 32, textAlign: "right", color: "var(--cp-text-muted)", fontWeight: 400 }}>{Math.round(pct)}%</span>
       </span>
     </div>
     <div style={{ height: 4, background: "var(--cp-bg-tab)", borderRadius: 2, overflow: "hidden" }}>

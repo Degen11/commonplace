@@ -108,7 +108,7 @@ function CollectionRow({
     <div
       ref={setNodeRef}
       style={{
-        display: "flex", alignItems: "center", gap: 6,
+        display: "flex", alignItems: "center", gap: 8,
         padding: "7px 8px", borderRadius: 6, cursor: "pointer",
         background: dragOver ? CP_ACCENT_MUTED : isActive ? "var(--cp-bg-hover)" : "transparent",
         transition: "background .12s, transform .15s ease",
@@ -148,15 +148,15 @@ function CollectionRow({
         </Popover.Portal>
       </Popover.Root>
       <span style={{
-        flex: 1, fontSize: 13, color: isActive ? "var(--cp-accent)" : "var(--cp-text-secondary)",
-        fontWeight: isActive ? 600 : 400,
+        flex: 1, fontSize: 13, color: isActive ? "var(--cp-text)" : "var(--cp-text-secondary)",
+        fontWeight: isActive ? 500 : 400,
         overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
       }}>
         {c.name}
       </span>
       {/* Count — always in the same spot */}
       <span style={{
-        fontSize: 11, color: "var(--cp-text-faint)", flexShrink: 0, minWidth: 20, textAlign: "right",
+        fontSize: 11, color: "var(--cp-text-muted)", flexShrink: 0, minWidth: 20, textAlign: "right",
         opacity: hovered ? 0 : 1, transition: "opacity .1s",
       }}>
         {count}
@@ -504,16 +504,16 @@ export default function CollectionsSidebar({
           onClick={() => setActiveCollectionId(null)}
           style={{
             display: "flex", alignItems: "center", gap: 8, width: "100%",
-            padding: "8px 8px", border: "none", borderRadius: 6,
+            padding: "7px 8px", border: "none", borderRadius: 6,
             background: activeCollectionId === null ? "var(--cp-bg-hover)" : "transparent",
             color: activeCollectionId === null ? "var(--cp-text)" : "var(--cp-text-secondary)",
             cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: activeCollectionId === null ? 500 : 400,
             textAlign: "left", transition: "background .12s",
           }}
         >
-          <Library size={15} strokeWidth={1.5} />
+          <Library size={14} strokeWidth={1.5} style={{ flexShrink: 0, color: activeCollectionId === null ? "var(--cp-accent)" : "var(--cp-text-muted)" }} />
           <span style={{ flex: 1 }}>All quotes</span>
-          <span style={{ fontSize: 11, color: "var(--cp-text-faint)", minWidth: 20, textAlign: "right" }}><AnimatedNumber value={totalQuotes} /></span>
+          <span style={{ fontSize: 11, color: "var(--cp-text-muted)", minWidth: 20, textAlign: "right" }}><AnimatedNumber value={totalQuotes} /></span>
         </button>
       </div>
 
@@ -531,7 +531,7 @@ export default function CollectionsSidebar({
       {/* Collections list — overflow:visible when short so row tooltips can escape; clips only when scrollable */}
       {collections.length > 0 && (
       <div style={{
-        padding: "0 8px 8px 4px",
+        padding: "0 8px 8px 0",
         overflowX: collections.length > 12 ? "hidden" : "visible",
         overflowY: collections.length > 12 ? "auto" : "visible",
         maxHeight: collections.length > 12 ? 420 : "none",

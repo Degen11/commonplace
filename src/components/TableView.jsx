@@ -150,7 +150,8 @@ const TableRow = memo(function TableRow({
                 ? <p title={full} style={{ ...tableStyles.entryTextCompact, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><HighlightText text={full} term={searchTerm} />{q.favorite && <Star aria-label="Favorite" size={compact ? 11 : 12} fill="currentColor" strokeWidth={1.5} style={tableStyles.favMark} />}</p>
                 : <p title={truncatable && !expanded ? full : undefined} style={tableStyles.entryText}>
                     <HighlightText text={shown} term={searchTerm} />
-                    {q.favorite && <Star aria-label="Favorite" size={compact ? 11 : 12} fill="currentColor" strokeWidth={1.5} style={tableStyles.favMark} />}
+                    {/* The word joiner ties the star to the last word, so it can't wrap onto a line alone */}
+                    {q.favorite && <span style={{ whiteSpace: "nowrap" }}>{"\u2060"}<Star aria-label="Favorite" size={12} fill="currentColor" strokeWidth={1.5} style={tableStyles.favMark} /></span>}
                     {truncatable && (
                       <button
                         onClick={e => { e.stopPropagation(); setExpanded(v => !v); }}
@@ -200,10 +201,11 @@ const TableRow = memo(function TableRow({
           <div key="category" className={clsx({ "save-pulse": isSavedPulse && savedPulseField === "category" })} style={{ ...COL_BASE.category, gap: 6, overflow: "visible", position: "relative" }}>
             <span
               className="inline-cat"
-              style={{ ...styles.tag, background: col.bg, color: col.text, display: "inline-flex", alignItems: "center", gap: 2, overflow: "hidden", textOverflow: "ellipsis", maxWidth: "min(110px, 25vw)", cursor: "pointer" }}
+              style={{ ...styles.tag, background: col.bg, color: col.text, display: "inline-block", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "min(110px, 25vw)", cursor: "pointer" }}
               onClick={e => { e.stopPropagation(); if (!isEd) setInlineEdit({ id: q.id, field: "category" }); }}
               title={q.category}
-            >{q.category}<ChevronDown className="edit-hint" size={10} strokeWidth={2} color="currentColor" /></span>
+            >{q.category}</span>
+            <ChevronDown className="edit-hint" size={11} strokeWidth={2} color="var(--cp-text-faint)" />
             {isInlineEditing && inlineEditField === "category" && (
               <InlineCategorySelect current={q.category} allCats={allCats} customCats={customCats} onSave={val => saveInlineField(q.id, "category", val)} onCancel={() => setInlineEdit(null)} />
             )}

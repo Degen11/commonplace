@@ -180,7 +180,7 @@ export default function AddMorePanel({
                 : <FileText size={24} color="var(--cp-text-muted)" strokeWidth={1.5} />}
             </div>
             <div style={{ ...styles.dropTitle, fontSize: 13 }}>{isDragOver ? "Drop it!" : "Drop a file or click to browse"}</div>
-            <div style={{ ...styles.dropSub, fontSize: 12 }}>Supports .txt, .csv, .json, .md — Kindle, Readwise, Notion</div>
+            <div style={{ ...styles.dropSub, fontSize: 12 }}>Kindle, Readwise or Notion exports, or any .txt, .csv, .json, .md file</div>
             {importedFileName && addMoreInput.trim() && (
               <div style={{ ...styles.dropFileName, marginTop: 8 }}>
                 <CircleCheckBig size={13} strokeWidth={2} /> {importedFileName} — {smartSplit(addMoreInput.trim()).length} entries loaded
@@ -188,9 +188,9 @@ export default function AddMorePanel({
             )}
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 0", color: "var(--cp-text-faint)", fontSize: 11 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "14px 0", color: "var(--cp-text-muted)", fontSize: 12 }}>
             <div style={{ flex: 1, height: 1, background: "var(--cp-border-light)" }} />
-            <span>or from URL</span>
+            <span>or from a web page</span>
             <div style={{ flex: 1, height: 1, background: "var(--cp-border-light)" }} />
           </div>
 
@@ -202,19 +202,20 @@ export default function AddMorePanel({
               onKeyDown={e => { if (e.key === "Enter") handleUrlFetch(); }}
               placeholder="https://example.com/quotes"
               enterKeyHint="go"
-              style={{ flex: 1, padding: "7px 10px", borderRadius: 6, border: "1px solid var(--cp-border)", background: "var(--cp-bg-input, #fff)", color: "var(--cp-text)", fontSize: 12, fontFamily: "inherit", outline: "none" }}
+              style={{ flex: 1, padding: "7px 10px", borderRadius: 4, border: "1px solid var(--cp-border)", background: "var(--cp-bg-input, #fff)", color: "var(--cp-text)", fontSize: 13, fontFamily: "inherit", outline: "none" }}
             />
             <button
               onClick={() => handleUrlFetch()}
               disabled={urlLoading || !urlInput.trim()}
-              style={{ padding: "7px 12px", borderRadius: 6, border: "none", background: urlLoading ? "var(--cp-border)" : "#2383E2", color: "#fff", fontSize: 12, fontWeight: 600, fontFamily: "inherit", whiteSpace: "nowrap" }}
+              style={{ padding: "7px 16px", borderRadius: 4, border: "none", background: CP_ACCENT, opacity: urlLoading || !urlInput.trim() ? .4 : 1, color: "#fff", fontSize: 13, fontWeight: 500, fontFamily: "inherit", whiteSpace: "nowrap" }}
             >
               {urlLoading ? <Loader size={13} strokeWidth={2} className="spin" /> : "Fetch"}
             </button>
           </div>
 
           {/* Extraction mode selector */}
-          <div style={{ display: "flex", gap: 3, marginTop: 6, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 4, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <span style={{ fontSize: 12, color: "var(--cp-text-muted)", marginRight: 4 }}>Pull in</span>
             {EXTRACT_MODES.map(m => (
               <button
                 key={m.value}
@@ -222,13 +223,13 @@ export default function AddMorePanel({
                 className="ui-tip ui-tip-below"
                 data-tip={m.desc}
                 style={{
-                  padding: "2px 8px",
+                  padding: "4px 10px",
                   borderRadius: 50,
-                  border: extractMode === m.value ? `1px solid ${CP_ACCENT}` : "1px solid var(--cp-border)",
-                  background: extractMode === m.value ? CP_ACCENT_10 : "transparent",
-                  color: extractMode === m.value ? CP_ACCENT : "var(--cp-text-faint)",
-                  fontSize: 10,
-                  fontWeight: extractMode === m.value ? 600 : 400,
+                  border: extractMode === m.value ? "1px solid var(--cp-accent)" : "1px solid var(--cp-border)",
+                  background: extractMode === m.value ? CP_ACCENT_10 : "var(--cp-bg-card)",
+                  color: extractMode === m.value ? "var(--cp-accent)" : "var(--cp-text-muted)",
+                  fontSize: 11,
+                  fontWeight: extractMode === m.value ? 600 : 500,
                   cursor: "pointer",
                   fontFamily: "inherit",
                   transition: "all .15s",

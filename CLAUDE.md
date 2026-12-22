@@ -100,7 +100,7 @@ src/
     QuickAddBar.jsx            Inline quote add form with dupe detection
     InputPhase.jsx             Landing page — text input, file import, scroll-reveal, formatting preview
     inputPhaseStyles.js        Homepage-specific styles (HP object, plus inputStyles moved out of styles.js), timeline data, reveal transition helper
-    *Styles.js                 One per component with its own styles: processingPhaseStyles, notificationBarsStyles, headerBarStyles, bulkBarStyles, tableViewStyles, toolbarSectionStyles, headerControlsStyles, collectionsSidebarStyles
+    *Styles.js                 One per component with its own styles: processingPhaseStyles, notificationBarsStyles, headerBarStyles, bulkBarStyles, tableViewStyles, toolbarSectionStyles, headerControlsStyles, collectionsSidebarStyles, dupeModalStyles, editFormStyles
     UrlImportPanel.jsx         URL import panel — fetch URL, extraction mode selector, preview modal
     ProcessingPhase.jsx        AI identification progress display (ring, per-phase subtitle, elapsed time + ETA on long jobs)
     TableView.jsx              Main table view with inline editing and drag-to-reorder
@@ -187,8 +187,8 @@ src/
     smartRestore.js            Smart session restore logic
     shareLinks.js              Public share URL helpers — getPublicShareId (/c/<id> or legacy #p=<id>), publicShareUrl; canNativeShare/nativeShare (Web Share API on touch devices); copyWithToast (every clipboard copy, success or error toast)
 
-  **/__tests__/                Tests colocated with their modules (54 files, 625 tests; api/__tests__ and src/__tests__/boot.test.js included)
-    components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, DeviceLinkModal, HeaderBar, HeaderControls, InputPhase,
+  **/__tests__/                Tests colocated with their modules (55 files, 629 tests; api/__tests__ and src/__tests__/boot.test.js included)
+    components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, DeviceLinkModal, DupeModal, HeaderBar, HeaderControls, InputPhase,
                                MobileSheet, ProcessingPhase, ResultsPhase, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
     contexts/                  QuotesContext
     hooks/                     identifyBatch, lookupConfidence, processingDupes, processingErrors, useDndQuotes, useEditState, useLongPress, useProcessing,
@@ -267,7 +267,7 @@ User input → smartSplit() → deduplicate against existing
 npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
-npm run test      # vitest run (54 test files, 625 tests across components, hooks, stores, utils, api)
+npm run test      # vitest run (55 test files, 629 tests across components, hooks, stores, utils, api)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
 npm run wordmark  # Regenerate the traced "Commonplace" wordmark SVG path

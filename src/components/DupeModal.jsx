@@ -1,5 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { styles, CP_ACCENT, CP_ACCENT_10, CLR_EMERALD, CLR_GRAY } from "./styles";
+import { styles, CP_ACCENT } from "./styles";
+import { dupeModalStyles } from "./dupeModalStyles";
 import { Search } from "lucide-react";
 import ModalShell from "./ModalShell";
 import { pluralize } from "../utils/helpers";
@@ -18,17 +19,17 @@ function DupeModalInner({ pendingDupes, dupeDecisions, setDupeDecision, onContin
       backdropBg="rgba(0,0,0,.45)"
       popupStyle={{ ...styles.dupeModalBox, maxHeight: "85vh", display: "flex", flexDirection: "column" }}
     >
-      <div style={styles.dupeModalHeader}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
-          <Search size={22} color="var(--cp-text-secondary)" strokeWidth={1.5} />
-          <Dialog.Title render={<div />} style={styles.dupeModalTitle}>Possible Duplicates Detected</Dialog.Title>
+      <div style={{ ...styles.dupeModalHeader, padding: "18px 24px 14px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+          <Search size={16} color="var(--cp-text-secondary)" strokeWidth={2} />
+          <Dialog.Title render={<div />} style={{ ...styles.dupeModalTitle, marginBottom: 0 }}>Possible duplicates</Dialog.Title>
         </div>
         <Dialog.Description style={styles.dupeModalSub}>
           We found {pluralize(pendingDupes.length, "entry", "entries")} similar to ones already in your collection.
         </Dialog.Description>
       </div>
 
-      <div style={{ ...styles.dupeList, padding: "16px 24px", overflowY: "auto", flex: 1, minHeight: 0 }}>
+      <div style={{ ...styles.dupeList, padding: "16px 24px", gap: 16, overflowY: "auto", flex: 1, minHeight: 0 }}>
         {pendingDupes.map((dupe, i) => {
           const decision = dupeDecisions[i];
           const isKeep = decision === "keep";
@@ -39,7 +40,7 @@ function DupeModalInner({ pendingDupes, dupeDecisions, setDupeDecision, onContin
             <div key={i} style={{
               border: "1px solid var(--cp-border)",
               borderRadius: 6,
-              marginBottom: 16,
+              flexShrink: 0,
               background: "var(--cp-bg-card)",
               overflow: "hidden",
               boxShadow: "0 2px 8px rgba(0,0,0,0.02)",
@@ -52,7 +53,7 @@ function DupeModalInner({ pendingDupes, dupeDecisions, setDupeDecision, onContin
                 background: "var(--cp-bg-panel)",
               }}>
                 <div style={{
-                  padding: "10px 16px",
+                  padding: "8px 16px",
                   fontSize: 11,
                   fontWeight: 600,
                   color: "var(--cp-text-muted)",
@@ -62,7 +63,7 @@ function DupeModalInner({ pendingDupes, dupeDecisions, setDupeDecision, onContin
                   EXISTING
                 </div>
                 <div style={{
-                  padding: "10px 16px",
+                  padding: "8px 16px",
                   fontSize: 11,
                   fontWeight: 600,
                   color: "var(--cp-text-muted)",
@@ -80,7 +81,7 @@ function DupeModalInner({ pendingDupes, dupeDecisions, setDupeDecision, onContin
                   borderRight: "1px solid var(--cp-border)",
                 }}>
                   <div style={{ fontSize: 14, color: "var(--cp-text)", lineHeight: 1.5, marginBottom: 6 }}>
-                    "{dupe.matchedText}"
+                    “{dupe.matchedText}”
                   </div>
                   {dupe.matchedSource && (
                     <div style={{ fontSize: 12, color: "var(--cp-text-muted)" }}>
@@ -90,7 +91,7 @@ function DupeModalInner({ pendingDupes, dupeDecisions, setDupeDecision, onContin
                 </div>
                 <div style={{ padding: 16, background: "var(--cp-bg-card)" }}>
                   <div style={{ fontSize: 14, color: "var(--cp-text)", lineHeight: 1.5, marginBottom: 6 }}>
-                    "{dupe.incoming.text}"
+                    “{dupe.incoming.text}”
                   </div>
                   {dupe.incoming.hint && (
                     <div style={{ fontSize: 12, color: "var(--cp-text-muted)" }}>
@@ -103,67 +104,38 @@ function DupeModalInner({ pendingDupes, dupeDecisions, setDupeDecision, onContin
               {/* Actions */}
               <div style={{
                 display: "flex",
-                gap: 2,
-                padding: "8px 16px",
+                flexWrap: "wrap",
+                gap: 6,
+                padding: "10px 16px",
                 borderTop: "1px solid var(--cp-border)",
-                background: "var(--cp-bg-panel)",
                 justifyContent: "flex-end",
               }}>
                 <button
                   onClick={() => setDupeDecision(i, "keep")}
-                  style={{
-                    padding: "6px 16px",
-                    borderRadius: "6px 0 0 6px",
-                    border: "none",
-                    background: isKeep ? CP_ACCENT : "var(--cp-bg-card)",
-                    color: isKeep ? "white" : "var(--cp-text)",
-                    fontSize: 13,
-                    fontWeight: 500,
-                    cursor: "pointer",
-                    borderRight: "1px solid var(--cp-border)",
-                    transition: "all 0.15s ease",
-                  }}
+                  aria-pressed={isKeep}
+                  style={isKeep ? dupeModalStyles.choiceOn : dupeModalStyles.choice}
                   className={isKeep ? undefined : "hov-accent-tint"}
                 >
-                  ✓ Keep
+                  Keep both
                 </button>
                 {dupe.matchedSource && dupe.incoming.hint && dupe.matchedSource !== dupe.incoming.hint && (
                   <button
                     onClick={() => setDupeDecision(i, "merge")}
-                    style={{
-                      padding: "6px 16px",
-                      borderRadius: 0,
-                      border: "none",
-                      background: isMerge ? CLR_EMERALD : "var(--cp-bg-card)",
-                      color: isMerge ? "white" : "var(--cp-text)",
-                      fontSize: 13,
-                      fontWeight: 500,
-                      cursor: "pointer",
-                      borderRight: "1px solid var(--cp-border)",
-                      transition: "all 0.15s ease",
-                    }}
-                    className={isMerge ? "ui-tip" : "ui-tip hov-merge-tint"}
+                    aria-pressed={isMerge}
+                  style={isMerge ? dupeModalStyles.choiceOn : dupeModalStyles.choice}
+                    className={isMerge ? "ui-tip" : "ui-tip hov-accent-tint"}
                     data-tip="Keep new entry, combine sources"
                   >
-                    ↻ Merge
+                    Merge sources
                   </button>
                 )}
                 <button
                   onClick={() => setDupeDecision(i, "skip")}
-                  style={{
-                    padding: "6px 16px",
-                    borderRadius: "0 6px 6px 0",
-                    border: "none",
-                    background: isSkip ? CLR_GRAY : "var(--cp-bg-card)",
-                    color: isSkip ? "white" : "var(--cp-text)",
-                    fontSize: 13,
-                    fontWeight: 500,
-                    cursor: "pointer",
-                    transition: "all 0.15s ease",
-                  }}
+                  aria-pressed={isSkip}
+                  style={isSkip ? dupeModalStyles.choiceOn : dupeModalStyles.choice}
                   className={isSkip ? undefined : "hov-neutral-tint"}
                 >
-                  ✕ Skip
+                  Skip new
                 </button>
               </div>
             </div>
@@ -182,24 +154,21 @@ function DupeModalInner({ pendingDupes, dupeDecisions, setDupeDecision, onContin
       }}>
         <span style={{
           fontSize: 13,
-          color: "var(--cp-text-secondary)",
-          fontWeight: 600,
-          background: CP_ACCENT_10,
-          padding: "4px 14px",
-          borderRadius: 4,
+          color: "var(--cp-text-muted)",
         }}>
-          {keptCount > 0 ? `${keptCount} will be added` : "All will be skipped"}
+          {keptCount} added, {pendingDupes.length - keptCount} skipped
         </span>
         <button
           onClick={onContinue}
           style={{
-            padding: "8px 28px",
+            padding: "8px 20px",
+            fontFamily: "inherit",
             borderRadius: 4,
             border: "none",
             background: CP_ACCENT,
             color: "white",
-            fontSize: 14,
-            fontWeight: 600,
+            fontSize: 13,
+            fontWeight: 500,
             cursor: "pointer",
           }}
           className="hov-accent-solid"

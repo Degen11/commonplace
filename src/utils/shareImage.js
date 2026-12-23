@@ -1,11 +1,11 @@
 import { splitSource } from "./quotes";
 import { LOGO_BUBBLE_PATH, LOGO_FLAP_PATH, LOGO_FLAP_OPACITY } from "../components/logoPaths";
 
-// Attribution: the author in the text color, the work under it in `attr`
-const AUTHOR_FONT = "500 40px 'Satoshi', -apple-system, sans-serif";
-const WORK_FONT = "400 32px 'Satoshi', -apple-system, sans-serif";
-const AUTHOR_LINE_H = 50;
-const WORK_LINE_H = 42;
+// Attribution: the author (or a film's title) in the text color, the rest under it in `attr`
+const TOP_FONT = "500 40px 'Satoshi', -apple-system, sans-serif";
+const UNDER_FONT = "400 32px 'Satoshi', -apple-system, sans-serif";
+const TOP_LINE_H = 50;
+const UNDER_LINE_H = 42;
 
 export const IMAGE_STYLES = {
   classic: {
@@ -39,6 +39,32 @@ export const IMAGE_STYLES = {
     brandColor: "#14181F",
   },
 };
+
+// Authors the built-in quotes only ever name together with a work
+const MORE_AUTHORS = ["Alexander Griboyedov", "Alexander Pushkin", "Maxim Gorky", "Mikhail Bulgakov", "Vladimir Mayakovsky"];
+
+/** Lowercased names of every author the built-in quotes credit on their own. */
+export function authorNames(localDb) {
+  const names = localDb.filter(({ s, c }) => (c === "Book" || c === "Person") && !splitSource(s).secondary).map(({ s }) => s);
+  return new Set([...names, ...MORE_AUTHORS].map(name => name.toLowerCase()));
+}
+
+/**
+ * The two attribution lines, author first. Books and songs are mostly stored as
+ * "Work - Author", so those are swapped unless the first part is a known author.
+ * Films, TV and games stay as they are: their second name is usually a character.
+ */
+export function attributionLines({ source, category }, knownAuthors) {
+  const { primary, secondary } = splitSource(source);
+  const dashed = /^\s+[-—–]\s/.test((source || "").trim().slice(primary.length));
+  const known = name => knownAuthors.has(name.toLowerCase());
+  const workFirst = dashed && (category === "Book" || category === "Music") && (!known(primary) || known(secondary));
+  return workFirst ? { top: secondary, under: primary } : { top: primary, under: secondary };
+}
+
+// Same lazy chunk the lookup uses. Without it (offline, never loaded) only the
+// check for an author-first source is lost.
+const loadAuthorNames = () => import("../data/localQuotes").then(m => authorNames(m.default)).catch(() => new Set());
 
 function wrapText(ctx, text, maxW) {
   const words = (text || "").split(" ");
@@ -90,12 +116,12 @@ export async function generateShareImage(q, styleName = "classic") {
   const blockH = lines.length * lineH;
 
   // Measure attribution lines
-  const { primary: author, secondary: work } = splitSource(q.source);
-  mCtx.font = AUTHOR_FONT;
-  const authorLines = wrapText(mCtx, author, textMaxW);
-  mCtx.font = WORK_FONT;
-  const workLines = wrapText(mCtx, work, textMaxW);
-  const attrBlockH = authorLines.length * AUTHOR_LINE_H + workLines.length * WORK_LINE_H;
+  const { top, under } = attributionLines(q, await loadAuthorNames());
+  mCtx.font = TOP_FONT;
+  const topLines = wrapText(mCtx, top, textMaxW);
+  mCtx.font = UNDER_FONT;
+  const underLines = wrapText(mCtx, under, textMaxW);
+  const attrBlockH = topLines.length * TOP_LINE_H + underLines.length * UNDER_LINE_H;
 
   // Calculate required height: top padding + quote mark area + quote + gap + attribution + gap + branding + bottom padding
   const quoteMarkSpace = 180;
@@ -148,15 +174,15 @@ export async function generateShareImage(q, styleName = "classic") {
   // Draw attribution (wrapped)
   const attrStartY = textStartY + blockH + gapAfterQuote;
   ctx.fillStyle = theme.text;
-  ctx.font = AUTHOR_FONT;
-  authorLines.forEach((line, i) => {
-    ctx.fillText(line, textX, attrStartY + i * AUTHOR_LINE_H);
+  ctx.font = TOP_FONT;
+  topLines.forEach((line, i) => {
+    ctx.fillText(line, textX, attrStartY + i * TOP_LINE_H);
   });
   ctx.fillStyle = theme.attr;
-  ctx.font = WORK_FONT;
-  const workStartY = attrStartY + authorLines.length * AUTHOR_LINE_H - 4;
-  workLines.forEach((line, i) => {
-    ctx.fillText(line, textX, workStartY + i * WORK_LINE_H);
+  ctx.font = UNDER_FONT;
+  const underStartY = attrStartY + topLines.length * TOP_LINE_H - 4;
+  underLines.forEach((line, i) => {
+    ctx.fillText(line, textX, underStartY + i * UNDER_LINE_H);
   });
 
   // Left accent bar alongside quote text

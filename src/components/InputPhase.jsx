@@ -22,9 +22,9 @@ const STOPS = [
 
 // The three share-image styles, last one on top
 const PICTURES = [
-  { quote: "“Winter is coming.”", source: "Game of Thrones", className: "lp-fan-left", paper: { background: "#FAF8F4", color: "#1A1814" }, rule: "#3C5775" },
-  { quote: "“War never changes.”", source: "Fallout", className: "lp-fan-right", paper: { background: "#FFFFFF", color: "#222222" }, rule: "#222222" },
-  { quote: "“We tell ourselves stories in order to live.”", source: "Joan Didion", paper: { background: "#1A1D23", color: "#E8E3DA" }, rule: "#C9A87C" },
+  { quote: "“Winter is coming.”", source: "Game of Thrones", className: "lp-fan-left", paper: { background: "#FDFAF3", color: "#14181F" }, rule: "#1B4F8A" },
+  { quote: "“War never changes.”", source: "Fallout", className: "lp-fan-right", paper: { background: "#FFFFFF", color: "#14181F" }, rule: "#14181F" },
+  { quote: "“We tell ourselves stories in order to live.”", source: "Joan Didion", paper: { background: "#14181F", color: "#F1EEE6" }, rule: "#A5CEF2" },
 ];
 
 const FORMATS = ["CSV", "Markdown", "Anki", "JSON", "Notion", "Text"];

@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { X, Check, ListChecks } from "lucide-react";
 import { Dialog } from "@base-ui/react/dialog";
-import { styles, CP_ACCENT } from "./styles";
+import { styles } from "./styles";
 import ModalShell from "./ModalShell";
 import { pluralize } from "../utils/helpers";
+
+const linkBtn = { background: "none", border: "none", cursor: "pointer", color: "var(--cp-accent)", fontSize: 12, fontWeight: 500, fontFamily: "inherit", padding: 0 };
 
 export default function EntryReviewModal({ lines, onConfirm, onCancel }) {
   const [selected, setSelected] = useState(() => new Set(lines.map((_, i) => i)));
@@ -40,7 +42,7 @@ export default function EntryReviewModal({ lines, onConfirm, onCancel }) {
               Review entries before processing
             </Dialog.Title>
             <div style={styles.dupeModalSub}>
-              Deselect any lines you don't want to process
+              Untick anything that isn’t a quote
             </div>
           </div>
           <Dialog.Close
@@ -52,97 +54,53 @@ export default function EntryReviewModal({ lines, onConfirm, onCancel }) {
         </div>
       </div>
 
+      {/* Selection controls sit on top of the list they act on */}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "8px 20px", borderBottom: "1px solid var(--cp-border)", background: "var(--cp-bg-panel)", fontSize: 12, color: "var(--cp-text-muted)" }}>
+        <span style={{ marginRight: "auto", fontVariantNumeric: "tabular-nums" }}>{count} of {lines.length} selected</span>
+        <button onClick={selectAll} disabled={count === lines.length} style={{ ...linkBtn, opacity: count === lines.length ? 0.4 : 1 }}>Select all</button>
+        <button onClick={selectNone} disabled={count === 0} style={{ ...linkBtn, opacity: count === 0 ? 0.4 : 1 }}>Select none</button>
+      </div>
+
       {/* Entry list */}
-      <div style={{ ...styles.dupeList, gap: 2, padding: "8px 12px" }}>
-        {lines.map((line, i) => (
-          <div
-            key={i}
-            onClick={() => toggle(i)}
-            style={{
-              display: "flex",
-              alignItems: "flex-start",
-              gap: 8,
-              padding: "6px 8px",
-              borderRadius: 6,
-              cursor: "pointer",
-              background: selected.has(i) ? "var(--cp-bg-card)" : "transparent",
-              opacity: selected.has(i) ? 1 : 0.45,
-              transition: "all .12s",
-              borderBottom: "1px solid var(--cp-border-light)",
-            }}
-          >
+      <div style={{ ...styles.dupeList, gap: 0, padding: "4px 20px" }}>
+        {lines.map((line, i) => {
+          const on = selected.has(i);
+          return (
             <div
-              style={{
-                ...styles.check,
-                ...(selected.has(i) ? styles.checkOn : {}),
-                marginTop: 2,
-                flexShrink: 0,
-                width: 14,
-                height: 14,
-              }}
+              key={i}
+              role="checkbox"
+              aria-checked={on}
+              tabIndex={0}
+              onClick={() => toggle(i)}
+              onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggle(i); } }}
+              style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "8px 0", cursor: "pointer", borderBottom: i < lines.length - 1 ? "1px solid var(--cp-border-light)" : "none" }}
             >
-              {selected.has(i) && <Check size={10} strokeWidth={3} color="#fff" />}
+              <div style={{ ...styles.check, ...(on ? styles.checkOn : {}), marginTop: 2 }}>
+                {on && <Check size={11} strokeWidth={3} color="#fff" />}
+              </div>
+              <div style={{ fontSize: 13, lineHeight: 1.5, color: on ? "var(--cp-text-secondary)" : "var(--cp-text-muted)", textDecoration: on ? "none" : "line-through", wordBreak: "break-word" }}>{line}</div>
             </div>
-            <div style={{
-              fontSize: 12,
-              lineHeight: 1.5,
-              color: "var(--cp-text-secondary)",
-              wordBreak: "break-word",
-            }}>
-              {line}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Footer */}
-      <div style={{
-        padding: "12px 16px",
-        borderTop: "1px solid var(--cp-border)",
-        display: "flex",
-        flexDirection: "column",
-        gap: 10,
-      }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--cp-text-muted)" }}>
-            <span>{count} of {lines.length} selected</span>
-            <span style={{ color: "var(--cp-border-dim)" }}>|</span>
-            <button
-              onClick={selectAll}
-              style={{ background: "none", border: "none", cursor: "pointer", color: CP_ACCENT, fontSize: 11, fontWeight: 500, fontFamily: "inherit", padding: 0 }}
-            >
-              All
-            </button>
-            <button
-              onClick={selectNone}
-              style={{ background: "none", border: "none", cursor: "pointer", color: "var(--cp-text-muted)", fontSize: 11, fontWeight: 500, fontFamily: "inherit", padding: 0 }}
-            >
-              None
-            </button>
-          </div>
-          <div style={{ display: "flex", gap: 6 }}>
-            <button style={styles.editCancel} onClick={onCancel}>Cancel</button>
-            <button
-              style={{ ...styles.editSave, opacity: count === 0 ? 0.4 : 1, padding: "6px 16px" }}
-              disabled={count === 0}
-              onClick={() => {
-                const kept = lines.filter((_, i) => selected.has(i));
-                onConfirm(kept, dontAskAgain);
-              }}
-            >
-              Process {pluralize(count, "entry", "entries")}
-            </button>
-          </div>
-        </div>
-        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--cp-text-muted)", cursor: "pointer" }}>
-          <input
-            type="checkbox"
-            checked={dontAskAgain}
-            onChange={(e) => setDontAskAgain(e.target.checked)}
-            style={{ margin: 0 }}
-          />
-          Don't ask again — always process everything
+      <div style={{ padding: "12px 20px", borderTop: "1px solid var(--cp-border)", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--cp-text-muted)", cursor: "pointer", marginRight: "auto" }}>
+          <input type="checkbox" checked={dontAskAgain} onChange={(e) => setDontAskAgain(e.target.checked)} style={{ margin: 0, width: 14, height: 14, accentColor: "var(--cp-accent)" }} />
+          Skip this step next time
         </label>
+        <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
+          <button className="edit-cancel" style={{ ...styles.editCancel, fontSize: 13, padding: "8px 12px", borderRadius: 4 }} onClick={onCancel}>Cancel</button>
+          <button
+            className="hov-accent-solid"
+            style={{ ...styles.editSave, opacity: count === 0 ? 0.4 : 1, fontSize: 13, padding: "8px 16px", borderRadius: 4 }}
+            disabled={count === 0}
+            onClick={() => onConfirm(lines.filter((_, i) => selected.has(i)), dontAskAgain)}
+          >
+            Process {pluralize(count, "entry", "entries")}
+          </button>
+        </div>
       </div>
     </ModalShell>
   );

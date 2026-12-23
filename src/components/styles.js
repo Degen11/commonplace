@@ -342,7 +342,7 @@ export const baseCSS = `
     /* Confirm modal button hovers */
     .confirm-cancel:hover{background:var(--cp-bg-hover) !important;border-color:var(--cp-border-dim) !important}
     .confirm-yes:hover{opacity:.9}
-    .dismiss-link:hover{opacity:.7}
+    .bar-dismiss:hover{color:var(--cp-text) !important}
   }
 
   /* Empty state / toolbar — reset and filter chip hover */
@@ -620,13 +620,13 @@ export const baseCSS = `
      checkboxes get an invisible ::before hit area so the layout doesn't shift;
      rows in menus and the mobile bulk bar grow for real. */
   @media(pointer:coarse){
-    .check-div,.checkbox-visual,.overflow-btn,.attention-dismiss{position:relative}
+    .check-div,.checkbox-visual,.overflow-btn,.attention-dismiss,.bar-dismiss{position:relative}
     .check-div::before{content:"";position:absolute;inset:-11px}
     .checkbox-visual::before{content:"";position:absolute;inset:-14px}
-    .overflow-btn::before,.attention-dismiss::before{content:"";position:absolute;inset:min(0px,calc((44px - 100%) / -2))}
+    .overflow-btn::before,.attention-dismiss::before,.bar-dismiss::before{content:"";position:absolute;inset:min(0px,calc((44px - 100%) / -2))}
     .add-cat-btn{min-height:44px !important;min-width:44px !important}
     .overflow-menu-item,.overflow-menu-item-destructive,.hdr-overflow-item,.dd-opt{min-height:44px}
-    .filter-chip,.reset-btn,.dismiss-link,.load-more-btn{min-height:44px}
+    .filter-chip,.reset-btn,.clear-filters-btn,.load-more-btn{min-height:44px}
     .bulk-bar-mobile button,.bulk-bar-mobile select{min-height:44px}
   }
 
@@ -775,10 +775,13 @@ export const styles = {
   footer:{textAlign:"center",padding:"40px 0 20px",fontSize:12,color:"var(--cp-text-faint)",borderTop:"1px solid var(--cp-border-light)",marginTop:40},
 };
 
+// Outlined pick-one button, shared by DupeModal and CollectionDupeModal
+export const dupeChoice = {padding:"5px 12px",borderRadius:4,border:"1px solid var(--cp-border)",background:"var(--cp-bg-card)",color:"var(--cp-text-secondary)",fontSize:13,fontWeight:500,fontFamily:"inherit",cursor:"pointer",transition:"all 0.15s ease"};
+
 export const cardStyles = {
   card:{background:"var(--cp-bg-card)",border:"1px solid var(--cp-border)",borderRadius:6,padding:16,transition:"border-color .15s, box-shadow .15s",cursor:"grab"},
-  foot:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginTop:12},
-  acts:{display:"flex",gap:2,opacity:0.3,transition:"opacity .15s"},
+  foot:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginTop:14},
+  acts:{display:"flex",gap:2,opacity:0.75,transition:"opacity .15s"},
   txt:{fontSize:15,lineHeight:1.55,color:"var(--cp-text)",marginBottom:10,whiteSpace:"pre-wrap"},
   txtMobile:{fontSize:17,lineHeight:1.5,letterSpacing:"-0.005em"},
   srcRow:{display:"flex",alignItems:"center",gap:6,minWidth:0},

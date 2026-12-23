@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { styles, CP_ACCENT, CP_ACCENT_10 } from "./styles";
+import { styles, dupeChoice, CP_ACCENT } from "./styles";
 import { Search, Trash2, CircleCheckBig } from "lucide-react";
 import ModalShell from "./ModalShell";
 import { pluralize } from "../utils/helpers";
@@ -75,14 +75,13 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes }) {
       backdropBg="rgba(0,0,0,.45)"
       popupStyle={{ ...styles.dupeModalBox, maxWidth: "min(90vw, 640px)", maxHeight: "85vh", display: "flex", flexDirection: "column" }}
     >
-      <div style={styles.dupeModalHeader}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
-          <Search size={22} color="var(--cp-text-secondary)" strokeWidth={1.5} />
-          <Dialog.Title render={<div />} style={styles.dupeModalTitle}>Duplicates Found</Dialog.Title>
+      <div style={{ ...styles.dupeModalHeader, padding: "18px 24px 14px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+          <Search size={16} color="var(--cp-text-secondary)" strokeWidth={2} />
+          <Dialog.Title render={<div />} style={{ ...styles.dupeModalTitle, marginBottom: 0 }}>Possible duplicates</Dialog.Title>
         </div>
         <Dialog.Description style={styles.dupeModalSub}>
-          Found {pluralize(dupeGroups.length, "group")} of similar quotes
-          ({pluralize(totalDupeEntries, "duplicate")} to resolve).
+          {pluralize(totalDupeEntries, "possible duplicate")}. Pick the version you want to keep.
         </Dialog.Description>
       </div>
 
@@ -105,11 +104,13 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes }) {
                 justifyContent: "space-between",
                 alignItems: "center",
               }}>
-                <span style={{ fontSize: 11, fontWeight: 600, color: "var(--cp-text-muted)", letterSpacing: 0.5 }}>
+                <span style={{ fontSize: 11, fontWeight: 600, color: "var(--cp-text-muted)", letterSpacing: "0.04em" }}>
                   {group.entries.length} SIMILAR QUOTES
                 </span>
-                <span style={{ fontSize: 11, color: "var(--cp-text-faint)" }}>
-                  {Math.round(group.minScore * 100)}&ndash;{Math.round(group.maxScore * 100)}% similar
+                <span style={{ fontSize: 12, color: "var(--cp-text-muted)" }}>
+                  {Math.round(group.minScore * 100) === Math.round(group.maxScore * 100)
+                    ? `${Math.round(group.maxScore * 100)}% match`
+                    : `${Math.round(group.minScore * 100)}\u2013${Math.round(group.maxScore * 100)}% match`}
                 </span>
               </div>
 
@@ -119,39 +120,26 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes }) {
                   padding: "12px 16px",
                   borderBottom: entryIdx < group.entries.length - 1 ? "1px solid var(--cp-border)" : "none",
                   display: "flex",
-                  alignItems: "flex-start",
-                  gap: 12,
+                  alignItems: "center",
+                  gap: 16,
                 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14, color: "var(--cp-text)", lineHeight: 1.5, marginBottom: 4 }}>
                       &ldquo;{entry.text}&rdquo;
                     </div>
                     <div style={{ fontSize: 12, color: "var(--cp-text-muted)" }}>
-                      &mdash; {entry.source || "Unknown"}
+                      {entry.source || "Unknown source"}
                       {entry.category && entry.category !== "Unknown" && (
-                        <span style={{ color: "var(--cp-text-faint)", marginLeft: 8 }}>{entry.category}</span>
+                        <> · {entry.category}</>
                       )}
                     </div>
                   </div>
                   <button
                     onClick={() => keepOne(groupIndex, entry.id)}
-                    style={{
-                      padding: "5px 14px",
-                      borderRadius: 4,
-                      border: "none",
-                      background: CP_ACCENT,
-                      color: "white",
-                      fontSize: 12,
-                      fontWeight: 500,
-                      fontFamily: "inherit",
-                      cursor: "pointer",
-                      whiteSpace: "nowrap",
-                      flexShrink: 0,
-                      transition: "background 0.15s ease",
-                    }}
-                    className="hov-accent-solid"
+                    style={{ ...dupeChoice, color: "var(--cp-accent)", whiteSpace: "nowrap", flexShrink: 0 }}
+                    className="hov-accent-tint"
                   >
-                    Keep this
+                    Keep this one
                   </button>
                 </div>
               ))}
@@ -166,21 +154,10 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes }) {
               }}>
                 <button
                   onClick={() => ignoreGroup(groupIndex)}
-                  style={{
-                    padding: "5px 14px",
-                    borderRadius: 4,
-                    border: "none",
-                    background: "var(--cp-bg-card)",
-                    color: "var(--cp-text-muted)",
-                    fontSize: 12,
-                    fontWeight: 500,
-                    fontFamily: "inherit",
-                    cursor: "pointer",
-                    transition: "all 0.15s ease",
-                  }}
-                  className="hov-subtle"
+                  style={{ ...dupeChoice, border: "1px solid transparent", background: "none" }}
+                  className="hov-neutral-tint"
                 >
-                  Ignore group
+                  {group.entries.length === 2 ? "Keep both" : "Keep all"}
                 </button>
               </div>
             </div>
@@ -200,13 +177,9 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes }) {
       }}>
         <span style={{
           fontSize: 13,
-          color: "var(--cp-text-secondary)",
-          fontWeight: 600,
-          background: CP_ACCENT_10,
-          padding: "4px 14px",
-          borderRadius: 4,
+          color: "var(--cp-text-muted)",
         }}>
-          {pluralize(pending.length, "group")} remaining
+          {pluralize(pending.length, "group")} left
         </span>
         <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
           <button
@@ -214,11 +187,11 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes }) {
             style={{
               padding: "8px 20px",
               borderRadius: 4,
-              border: "1px solid #EB5757",
+              border: "1px solid var(--cp-danger-border)",
               background: "transparent",
-              color: "#EB5757",
+              color: "var(--cp-danger)",
               fontSize: 13,
-              fontWeight: 600,
+              fontWeight: 500,
               fontFamily: "inherit",
               cursor: "pointer",
               display: "inline-flex",
@@ -230,7 +203,7 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes }) {
             className="hov-danger-tint"
           >
             <Trash2 size={13} strokeWidth={2} />
-            Remove all duplicates
+            Keep first, remove rest
           </button>
           <button
             onClick={onClose}
@@ -240,8 +213,8 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes }) {
               border: "none",
               background: CP_ACCENT,
               color: "white",
-              fontSize: 14,
-              fontWeight: 600,
+              fontSize: 13,
+              fontWeight: 500,
               fontFamily: "inherit",
               cursor: "pointer",
             }}

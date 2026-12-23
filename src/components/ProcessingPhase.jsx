@@ -99,7 +99,7 @@ function phaseSubtitle(progress, doneCount, total) {
         : `Looking up sources for ${pluralize(total, "entry", "entries")}\u2026`;
     case "api":
       return doneCount > 0
-        ? `${doneCount} found \u2014 AI identifying ${remaining} remaining\u2026`
+        ? `Asking AI about the last ${remaining}\u2026`
         : `AI identifying ${pluralize(total, "entry", "entries")}\u2026`;
     default:
       return "Identifying entries\u2026";
@@ -218,21 +218,14 @@ export default function ProcessingPhase({
         {progress && (
           <div style={processingStyles.procCard}>
             <div style={processingStyles.procTop}>
-              <span style={{ fontWeight: 600 }}><AnimatedNumber value={doneCount} /> of {total}</span>
-              <span style={{ color: isComplete ? CLR_EMERALD : "var(--cp-text-muted)" }}><AnimatedNumber value={pct} />%</span>
+              <span style={{ fontWeight: 500 }}><AnimatedNumber value={doneCount} /> of {total} done</span>
+              {showTimeRow && (
+                <span style={{ fontSize: 12, color: "var(--cp-text-muted)", fontVariantNumeric: "tabular-nums" }}>
+                  {formatElapsed(elapsedSec)} elapsed{etaSec != null && ` · ${formatEta(etaSec)}`}
+                </span>
+              )}
             </div>
             <div style={processingStyles.track} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Identification progress"><div style={{ ...processingStyles.fill, width: `${pct}%`, ...(isComplete ? { background: CLR_EMERALD } : {}) }} /></div>
-            {!isComplete && <p style={processingStyles.procCurrent}>{progress.current}</p>}
-            {showTimeRow && (
-              <div style={{
-                display: "flex", justifyContent: "space-between", marginTop: 8,
-                fontSize: 11, color: "var(--cp-text-faint)",
-                fontVariantNumeric: "tabular-nums", letterSpacing: "0.01em",
-              }}>
-                <span>Elapsed {formatElapsed(elapsedSec)}</span>
-                {etaSec != null && <span>{formatEta(etaSec)}</span>}
-              </div>
-            )}
           </div>
         )}
         {isComplete && onSkipToResults ? (
@@ -245,13 +238,14 @@ export default function ProcessingPhase({
             </button>
           </div>
         ) : !isComplete && (
-          <div style={{ marginTop: 20, borderTop: "1px solid var(--cp-border)", paddingTop: 16, width: "100%", maxWidth: 480, textAlign: "center" }}>
+          <div style={{ marginTop: 12 }}>
             <button
-              style={{ ...processingStyles.hdrBtn, padding: "8px 20px", fontSize: 13 }}
+              className="hov-subtle"
+              style={{ ...processingStyles.hdrBtn, border: "1px solid transparent", background: "none", color: "var(--cp-text-muted)", padding: "8px 14px", fontSize: 13 }}
               onClick={onCancel}
             >
               {doneCount > 0
-                ? `Cancel (keep ${doneCount} identified)`
+                ? `Stop and keep ${doneCount}`
                 : "Cancel"}
             </button>
           </div>
@@ -274,7 +268,7 @@ export default function ProcessingPhase({
                     transition={{ default: { ...FEED_SPRING, delay }, layout: FEED_SPRING }}
                   >
                     <motion.span
-                      style={{ ...processingStyles.feedItemTag, background: col.bg, color: col.text }}
+                      style={{ ...processingStyles.feedItemTag, justifySelf: "start", background: col.bg, color: col.text }}
                       initial={{ opacity: 0, scale: 0.8 }}
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ ...FEED_SPRING, delay: delay + 0.06 }}

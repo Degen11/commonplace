@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { smartSplit } from "../utils/textFormatting";
 import { handleRichTextShortcut } from "../utils/richTextKeys";
-import { pluralize } from "../utils/helpers";
+import { pluralize, MOD_KEY } from "../utils/helpers";
 import { apiRequest } from "../utils/api";
 import { FALLBACK_CATEGORY } from "../data/constants";
 import { styles, CP_ACCENT, CP_ACCENT_10 } from "./styles";
@@ -9,6 +9,8 @@ import { sourceInputProps } from "./InlineEditors";
 import { Pencil, Bot, FileText, FolderOpen, CircleCheckBig, Link, Eye, Loader } from "lucide-react";
 import UrlPreviewModal from "./UrlPreviewModal";
 import { EXTRACT_MODES } from "../data/constants";
+
+const quickField = { ...styles.editIn, height: 34, borderRadius: 4, padding: "0 10px", fontSize: 13, border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", color: "var(--cp-text)" };
 
 export default function AddMorePanel({
   addMoreInput, setAddMoreInput,
@@ -292,7 +294,7 @@ export default function AddMorePanel({
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <textarea
-            style={{ ...styles.textarea, minHeight: 60 }}
+            style={{ ...styles.textarea, minHeight: 64, borderRadius: 4, display: "block" }}
             value={quickText}
             onChange={e => setQuickText(e.target.value)}
             placeholder="Type or paste a single quote…"
@@ -302,9 +304,9 @@ export default function AddMorePanel({
             }}
             autoFocus
           />
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <input
-              style={{ ...styles.editIn, flex: 1, minWidth: 140 }}
+              style={{ ...quickField, flex: 1, minWidth: 140 }}
               value={quickSource}
               onChange={e => setQuickSource(e.target.value)}
               placeholder="Source (author, film, book…)"
@@ -313,7 +315,8 @@ export default function AddMorePanel({
               onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleQuickAdd(); } }}
             />
             <select
-              style={styles.editSel}
+              aria-label="Category"
+              style={{ ...styles.editSel, height: 34, borderRadius: 4, padding: "0 28px 0 10px", fontSize: 13 }}
               value={quickCategory}
               onChange={e => setQuickCategory(e.target.value)}
             >
@@ -321,13 +324,14 @@ export default function AddMorePanel({
             </select>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: 11, color: "var(--cp-text-faint)" }}>
-              {"\u2318"}+Enter to save
+            <span style={{ fontSize: 12, color: "var(--cp-text-muted)" }}>
+              {MOD_KEY} + Enter to add
             </span>
-            <div style={{ display: "flex", gap: 6 }}>
-              <button style={styles.editCancel} onClick={onCancel}>Cancel</button>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button className="edit-cancel" style={{ ...styles.editCancel, height: 32, padding: "0 10px", borderRadius: 4, fontSize: 13 }} onClick={onCancel}>Cancel</button>
               <button
-                style={{ ...styles.editSave, opacity: !quickText.trim() ? .4 : 1 }}
+                className="hov-accent-solid"
+                style={{ ...styles.editSave, height: 32, padding: "0 14px", borderRadius: 4, fontSize: 13, opacity: !quickText.trim() ? .4 : 1 }}
                 onClick={handleQuickAdd}
                 disabled={!quickText.trim()}
               >

@@ -1,6 +1,6 @@
-import { X, Library, RotateCcw } from "lucide-react";
+import { X, Library } from "lucide-react";
 import { getCatColor } from "../data/constants";
-import { styles } from "./styles";
+import { styles, CP_ACCENT } from "./styles";
 import { pluralize } from "../utils/helpers";
 
 // Inline SVG illustration — empty collection (open folder with documents)
@@ -98,37 +98,36 @@ export default function EmptyState({
       ) : (
         <>
           <NoResultsIllustration />
-          <p style={{ fontSize: 14, fontWeight: 500, color: "var(--cp-text-muted)", marginBottom: 8 }}>
-            No results found{activeCollectionName ? ` in "${activeCollectionName}"` : ""}
+          <p style={{ fontSize: 16, fontWeight: 700, letterSpacing: "-0.01em", color: "var(--cp-text)", marginBottom: 4 }}>
+            {search ? `No matches for “${search}”` : "No matching quotes"}{activeCollectionName ? ` in “${activeCollectionName}”` : ""}
           </p>
           <p style={{ fontSize: 13, color: "var(--cp-text-muted)", marginBottom: 16 }}>
             {totalCount > 0
-              ? `${pluralize(totalCount, "quote")} hidden by current filters`
+              ? `Remove a filter to see more of your ${pluralize(totalCount, "quote")}`
               : "Try removing a filter to see more quotes"}
           </p>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center", marginBottom: 12 }}>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center", marginBottom: 20 }}>
             {catFilter !== "All" && (
-              <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", borderRadius: 50, border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", fontSize: 12, color: getCatColor(catFilter, customCats).text, cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
-                onClick={() => setCatFilter("All")}>{catFilter} <X size={10} strokeWidth={2} /></button>
+              <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "5px 8px 5px 12px", borderRadius: 50, border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", fontSize: 12, color: getCatColor(catFilter, customCats).text, cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
+                onClick={() => setCatFilter("All")}>{catFilter} <X size={12} strokeWidth={2} style={{ color: "var(--cp-text-muted)" }} aria-hidden="true" /></button>
             )}
             {search && (
-              <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", borderRadius: 50, border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", fontSize: 12, color: "var(--cp-text-secondary)", cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
-                onClick={() => setSearch("")}>"{search}" <X size={10} strokeWidth={2} /></button>
+              <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "5px 8px 5px 12px", borderRadius: 50, border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", fontSize: 12, color: "var(--cp-text-secondary)", cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
+                onClick={() => setSearch("")}>“{search}” <X size={12} strokeWidth={2} style={{ color: "var(--cp-text-muted)" }} aria-hidden="true" /></button>
             )}
             {favFilter && (
-              <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", borderRadius: 50, border: "1px solid var(--cp-fav-chip-border)", background: "var(--cp-fav-chip-bg)", fontSize: 12, color: "var(--cp-fav-chip-text)", cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
-                onClick={() => setFavFilter(false)}>&star; Favorites <X size={10} strokeWidth={2} /></button>
+              <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "5px 8px 5px 12px", borderRadius: 50, border: "1px solid var(--cp-fav-chip-border)", background: "var(--cp-fav-chip-bg)", fontSize: 12, color: "var(--cp-fav-chip-text)", cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
+                onClick={() => setFavFilter(false)}>Favorites <X size={12} strokeWidth={2} style={{ color: "var(--cp-text-muted)" }} aria-hidden="true" /></button>
             )}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center", animation: "slideD .2s ease" }}>
-            <button className="reset-btn" style={{
-              background: "var(--cp-accent)", border: "none", color: "#fff", cursor: "pointer",
-              fontSize: 13, fontFamily: "inherit", fontWeight: 600, padding: "9px 22px",
+            <button className="hov-accent-solid clear-filters-btn" style={{
+              background: CP_ACCENT, border: "1px solid transparent", color: "#fff", cursor: "pointer",
+              fontSize: 13, fontFamily: "inherit", fontWeight: 500, padding: "8px 16px",
               borderRadius: 4, display: "inline-flex", alignItems: "center", gap: 6,
             }}
               onClick={() => { setCatFilter("All"); setFavFilter(false); setSearch(""); setSortBy("default"); }}>
-              <RotateCcw size={13} strokeWidth={2} />
-              Reset all filters
+              Clear all filters
             </button>
             {onBrowseAll && (
               <button

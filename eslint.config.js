@@ -24,6 +24,14 @@ export default [
     },
     rules: {
       'no-undef': 'error',
+      // House style: no sparkle icons, on AI features or anywhere else
+      'no-restricted-imports': ['error', {
+        paths: [{
+          name: 'lucide-react',
+          importNames: ['Sparkle', 'Sparkles', 'Wand2', 'WandSparkles', 'Stars'],
+          message: 'No sparkle icons. Pick one that shows what the feature does.',
+        }],
+      }],
     },
   },
   // Serverless functions — plain Node, no React. Core correctness rules only

@@ -166,7 +166,7 @@ export default function Commonplace() {
     if (added > 0) showToast(`Imported ${pluralize(added, "collection")}`, null, null, "success");
   };
 
-  // Called by ResultsPhase when user confirms "Start fresh"
+  // Called by ResultsPhase when user confirms clearing all quotes
   const clearParentState = () => {
     setPhase("input");
     setRawInput("");

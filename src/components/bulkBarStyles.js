@@ -14,7 +14,5 @@ export const bulkStyles = {
   bulkBtn:{display:"inline-flex",alignItems:"center",gap:6,height:30,padding:"0 10px",border:"none",borderRadius:4,background:"transparent",color:"var(--cp-bulk-text)",fontSize:13,fontWeight:500,fontFamily:"inherit",cursor:"pointer",whiteSpace:"nowrap"},
   bulkDelBtn:{display:"inline-flex",alignItems:"center",gap:6,height:30,padding:"0 10px",border:"none",borderRadius:4,background:"transparent",color:"#F87171",fontSize:13,fontWeight:500,fontFamily:"inherit",cursor:"pointer",whiteSpace:"nowrap"},
   bulkMenu:{background:"var(--cp-bg-card)",border:"1px solid var(--cp-border)",borderRadius:6,boxShadow:"var(--cp-shadow-md)",padding:4,minWidth:180,maxHeight:"min(320px, 50vh)",overflowY:"auto",animation:"menuIn .14s ease"},
-  bulkCatMenu:{display:"grid",gridTemplateColumns:"1fr 1fr",gridAutoFlow:"column",gap:"0 4px",width:300,maxHeight:"min(400px, 60vh)"},
-  bulkCatOpt:{display:"flex",alignItems:"center",gap:8,minWidth:0,minHeight:32,padding:"0 10px",borderRadius:4,fontSize:13,color:"var(--cp-text-secondary)",cursor:"pointer"},
   bulkSrcIn:{flex:1,minWidth:0,border:"1px solid var(--cp-border)",borderRadius:4,padding:"5px 8px",fontSize:13,fontFamily:"inherit",background:"var(--cp-bg-input)",color:"var(--cp-text)"},
 };

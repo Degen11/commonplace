@@ -5,7 +5,7 @@ import { CONF_ORDER } from "../data/constants";
 import { LS_FILTERS, LS_VIEW, LS_SORT, LS_SHOW_CONF, SEARCH_DEBOUNCE_MS, MOBILE_BREAKPOINT_PX } from "../config";
 import { loadFromStorage, saveToStorage, loadString, saveString } from "../utils/storage";
 import { countBy } from "../utils/helpers";
-import { isUnknownSource } from "../utils/quotes";
+import { sourceCounts } from "../utils/quotes";
 
 // Build a fingerprint string from quote IDs and text/source lengths.
 // Used to avoid rebuilding the Fuse.js index on metadata-only changes
@@ -171,15 +171,14 @@ export default function useViewPreferences(quotes, { activeCollectionId, collect
   // replaces the O(n log n) sort for shortest/longest.
   const getComputedStats = () => {
     if (quotes.length === 0) return null;
-    const srcCount = countBy(quotes, "source");
-    const topSrcs  = Object.entries(srcCount).filter(([s]) => s !== "Unknown" && !isUnknownSource(s)).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const bySource = sourceCounts(quotes);
     let shortest = quotes[0], longest = quotes[0], totalWords = 0;
     for (const q of quotes) {
       if (q.text.length < shortest.text.length) shortest = q;
       if (q.text.length > longest.text.length) longest = q;
       totalWords += q.text.split(" ").length;
     }
-    return { topSrcs, shortest, longest, avgWords: Math.round(totalWords / quotes.length) };
+    return { topSrcs: bySource.slice(0, 6), sourceCount: bySource.length, shortest, longest, avgWords: Math.round(totalWords / quotes.length) };
   };
 
   return {

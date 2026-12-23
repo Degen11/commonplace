@@ -101,7 +101,7 @@ describe("HeaderBar", () => {
     expect(screen.getByText("Full stats")).toBeTruthy();
     expect(screen.getByText("Hide confidence")).toBeTruthy();
     expect(screen.getByText("Keyboard shortcuts")).toBeTruthy();
-    expect(screen.getByText("New batch")).toBeTruthy();
+    expect(screen.getByText("Clear all quotes")).toBeTruthy();
     // Desktop menu has no mobile-only Layout section
     expect(screen.queryByText("Layout")).toBeNull();
   });
@@ -117,7 +117,7 @@ describe("HeaderBar", () => {
     expect(props.toggleTheme).toHaveBeenCalledOnce();
   });
 
-  it("menu actions dispatch: stats toggle and new batch", () => {
+  it("menu actions dispatch: stats toggle and clear all", () => {
     const props = headerProps();
     render(<HeaderBar {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
@@ -125,7 +125,7 @@ describe("HeaderBar", () => {
     expect(props.setShowStats).toHaveBeenCalledOnce();
 
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-    fireEvent.click(screen.getByText("New batch"));
+    fireEvent.click(screen.getByText("Clear all quotes"));
     expect(props.setConfirmClear).toHaveBeenCalledWith(true);
   });
 });
@@ -163,7 +163,7 @@ describe("MiniHeader", () => {
     render(<MiniHeader {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(screen.getByText("Full stats")).toBeTruthy();
-    expect(screen.queryByText("New batch")).toBeNull();
+    expect(screen.queryByText("Clear all quotes")).toBeNull();
   });
 
   it("mobile: no Add button (the floating button covers it) and a Layout section that preserves scroll", () => {

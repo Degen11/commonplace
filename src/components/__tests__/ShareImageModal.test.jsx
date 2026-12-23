@@ -17,70 +17,67 @@ import { canNativeShare, nativeShare } from "../../utils/shareLinks";
 import ShareImageModal from "../ShareImageModal";
 
 const QUOTE = { id: "q1", text: "Simplicity is the ultimate sophistication", source: "Leonardo da Vinci" };
-const LABELS = Object.values(IMAGE_STYLES).map(s => s.label);
 
-function setup() {
+const PNG = () => new Blob(["png"], { type: "image/png" });
+
+async function setup() {
   const onClose = vi.fn();
   const showToast = vi.fn();
-  render(<ShareImageModal quote={QUOTE} onClose={onClose} showToast={showToast} />);
-  return { onClose, showToast };
+  let view;
+  await act(async () => { view = render(<ShareImageModal quote={QUOTE} onClose={onClose} showToast={showToast} />); });
+  return { onClose, showToast, ...view };
 }
 
-const styleButton = (label) => screen.getByText(label).closest("button");
+const button = (name) => screen.getByRole("button", { name });
+const click = (name) => act(async () => { fireEvent.click(button(name)); });
 
 beforeEach(() => {
-  generateShareImage.mockReset();
+  generateShareImage.mockReset().mockImplementation(async () => PNG());
   downloadBlob.mockReset();
   canNativeShare.mockReset().mockReturnValue(false);
   nativeShare.mockReset();
+  let n = 0;
+  URL.createObjectURL = vi.fn(() => `blob:${++n}`);
+  URL.revokeObjectURL = vi.fn();
 });
 afterEach(cleanup);
 
 describe("ShareImageModal", () => {
-  it("offers one enabled button per image style", () => {
-    setup();
-    expect(LABELS).toEqual(["Classic", "Dark", "Minimal"]);
-    for (const label of LABELS) {
-      const btn = styleButton(label);
-      expect(btn.disabled).toBe(false);
-      expect(btn.style.cursor).toBe("pointer");
-      expect(btn.style.opacity).toBe("1");
-    }
+  it("previews the first style straight away and marks it as picked", async () => {
+    await setup();
+    expect(Object.values(IMAGE_STYLES).map(s => s.label)).toEqual(["Classic", "Dark", "Minimal"]);
+    expect(generateShareImage).toHaveBeenCalledWith(QUOTE, "classic");
+    expect(screen.getByAltText("Classic image of this quote").getAttribute("src")).toBe("blob:1");
+    expect(button("Classic").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Dark").getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("while one style is generating: it shows wait + spinner, the others are dimmed and disabled", async () => {
+  it("can't save until the image is ready", async () => {
     let finish;
     generateShareImage.mockReturnValue(new Promise(r => { finish = r; }));
-    setup();
-
-    await act(async () => { fireEvent.click(styleButton("Dark")); });
-
-    expect(generateShareImage).toHaveBeenCalledWith(QUOTE, "dark");
-    const active = styleButton("Dark");
-    expect(active.style.cursor).toBe("wait");
-    expect(active.style.opacity).toBe("1");
-    expect(active.textContent).toContain("Generating image…");
-    expect(active.querySelectorAll("svg.spin")).toHaveLength(2);
-
-    for (const label of ["Classic", "Minimal"]) {
-      const btn = styleButton(label);
-      expect(btn.disabled).toBe(true);
-      expect(btn.style.cursor).toBe("not-allowed");
-      expect(btn.style.opacity).toBe("0.5");
-      expect(btn.querySelector("svg.spin")).toBeNull();
-    }
-
-    await act(async () => { finish(new Blob(["png"], { type: "image/png" })); });
+    await setup();
+    expect(button("Download").disabled).toBe(true);
+    expect(screen.getByLabelText("Creating image")).toBeTruthy();
+    await act(async () => { finish(PNG()); });
+    expect(button("Download").disabled).toBe(false);
   });
 
-  it("downloads the image, toasts and closes when native share isn't available", async () => {
-    const blob = new Blob(["png"], { type: "image/png" });
+  it("renders each style once, however often you switch", async () => {
+    await setup();
+    await click("Dark");
+    await click("Classic");
+    await click("Dark");
+    expect(generateShareImage).toHaveBeenCalledTimes(2);
+    expect(screen.getByAltText("Dark image of this quote")).toBeTruthy();
+  });
+
+  it("downloads the file that was previewed, toasts and closes", async () => {
+    const blob = PNG();
     generateShareImage.mockResolvedValue(blob);
-    const { onClose, showToast } = setup();
-
-    await act(async () => { fireEvent.click(styleButton("Classic")); });
-
-    expect(downloadBlob).toHaveBeenCalledWith(blob, "commonplace-quote-classic.png");
+    const { onClose, showToast } = await setup();
+    await click("Dark");
+    await click("Download");
+    expect(downloadBlob).toHaveBeenCalledWith(blob, "commonplace-quote-dark.png");
     expect(showToast).toHaveBeenCalledWith("Image saved!", null, null, "success");
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -88,27 +85,34 @@ describe("ShareImageModal", () => {
   it("uses the share sheet when available and stays open if the user cancels it", async () => {
     canNativeShare.mockReturnValue(true);
     nativeShare.mockResolvedValue("cancelled");
-    generateShareImage.mockResolvedValue(new Blob(["png"], { type: "image/png" }));
-    const { onClose } = setup();
-
-    await act(async () => { fireEvent.click(styleButton("Minimal")); });
-
-    expect(nativeShare).toHaveBeenCalledTimes(1);
-    expect(nativeShare.mock.calls[0][0].files[0].name).toBe("commonplace-quote-minimal.png");
+    const { onClose } = await setup();
+    await click("Share");
+    expect(nativeShare.mock.calls[0][0].files[0].name).toBe("commonplace-quote-classic.png");
     expect(downloadBlob).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
-    // Generating state is cleared so another style can be picked
-    expect(styleButton("Classic").disabled).toBe(false);
   });
 
-  it("shows an error toast and re-enables the buttons when generation fails", async () => {
-    generateShareImage.mockRejectedValue(new Error("canvas"));
-    const { onClose, showToast } = setup();
+  it("downloads instead when the share sheet refuses", async () => {
+    canNativeShare.mockReturnValue(true);
+    nativeShare.mockRejectedValue(new Error("NotAllowedError"));
+    await setup();
+    await click("Share");
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
+  });
 
-    await act(async () => { fireEvent.click(styleButton("Classic")); });
+  it("offers another try when the image can't be created", async () => {
+    generateShareImage.mockRejectedValueOnce(new Error("canvas"));
+    await setup();
+    expect(screen.getByText("Couldn’t create the image.")).toBeTruthy();
+    expect(button("Download").disabled).toBe(true);
+    await click("Try again");
+    expect(screen.getByAltText("Classic image of this quote")).toBeTruthy();
+  });
 
-    expect(showToast).toHaveBeenCalledWith("Couldn't generate image.", null, null, "error");
-    expect(onClose).not.toHaveBeenCalled();
-    for (const label of LABELS) expect(styleButton(label).disabled).toBe(false);
+  it("frees the preview images on close", async () => {
+    const { unmount } = await setup();
+    await click("Dark");
+    unmount();
+    expect(URL.revokeObjectURL.mock.calls.flat()).toEqual(["blob:1", "blob:2"]);
   });
 });

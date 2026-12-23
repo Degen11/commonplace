@@ -2,8 +2,7 @@ import ShortcutsModal from "./ShortcutsModal";
 import ShareImageModal from "./ShareImageModal";
 import ConfirmModal from "./ConfirmModal";
 import CollectionDupeModal from "./CollectionDupeModal";
-import { TriangleAlert, Trash2 } from "lucide-react";
-import { CLR_ORANGE } from "./styles";
+import { Download, Trash2 } from "lucide-react";
 import { pluralize } from "../utils/helpers";
 
 /**
@@ -37,27 +36,24 @@ export default function ResultsModals({
 
       {confirmClear && (
         <ConfirmModal
-          icon={<TriangleAlert size={20} color={CLR_ORANGE} strokeWidth={2} />}
-          iconColor={CLR_ORANGE}
-          iconBg="var(--cp-warning-bg)"
-          borderColor={CLR_ORANGE}
-          title="Start fresh?"
-          description={`This will clear all ${pluralize(quotesLength, "quote")} from this session. You can undo right after, but exporting a backup first is safest.`}
+          icon={<Trash2 size={18} strokeWidth={1.75} style={{ color: "var(--cp-danger)" }} />}
+          iconBg="var(--cp-danger-bg)"
+          title={`Clear all ${pluralize(quotesLength, "quote")}?`}
+          description="This also deletes them from cloud sync. You can undo for a few seconds, but a backup is safest."
           cancelLabel="Keep my quotes"
-          confirmLabel="Clear everything"
+          confirmLabel="Clear quotes"
           onCancel={() => setConfirmClear(false)}
           onConfirm={handleClear}
-          secondaryLabel="Export first"
+          secondaryLabel="Download backup"
+          secondaryIcon={<Download size={14} strokeWidth={1.75} />}
           onSecondary={onExportBeforeClear}
         />
       )}
 
       {confirmBulkDel && (
         <ConfirmModal
-          icon={<Trash2 size={20} color="#EB5757" strokeWidth={2} />}
-          iconColor="#EB5757"
-          iconBg="var(--cp-error-bg)"
-          borderColor="#EB5757"
+          icon={<Trash2 size={18} strokeWidth={1.75} style={{ color: "var(--cp-danger)" }} />}
+          iconBg="var(--cp-danger-bg)"
           title={`Delete ${pluralize(selectedSize, "quote")}?`}
           description={`This will remove the ${pluralize(selectedSize, "selected quote")}. You can undo immediately after.`}
           cancelLabel="Keep quotes"

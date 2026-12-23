@@ -31,7 +31,7 @@ export const tableStyles = {
 
   entryTextCompact:{fontSize:13,lineHeight:1.35,color:"var(--cp-text-secondary)",whiteSpace:"pre-wrap",cursor:"text"},
 
-  srcText:{fontSize:12,color:"var(--cp-text-muted)",wordWrap:"break-word",whiteSpace:"normal",lineHeight:1.4,flex:1,wordBreak:"break-word"},
+  srcCompact:{minWidth:0,fontSize:12,lineHeight:1.4,color:"var(--cp-text-muted)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"},
 
   favMark:{display:"inline-block",verticalAlign:"-1px",marginLeft:6,color:"var(--cp-fav-accent)"},
 

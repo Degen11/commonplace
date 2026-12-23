@@ -15,12 +15,12 @@ import { ResultsProvider, useResultsContext } from "../contexts/ResultsContext";
 import { getCatColor, sanitizeName, DEFAULT_CATEGORIES, UNKNOWN_SOURCE, FALLBACK_CATEGORY, Z } from "../data/constants";
 import { makeSimilarityKey, similarityFromKeys } from "../utils/textFormatting";
 import { generateId } from "../utils/uuid";
-import { findDuplicateGroups } from "../utils/quotes";
+import { findDuplicateGroups, sourceCounts } from "../utils/quotes";
 import {
   DUPE_SIMILARITY_THRESHOLD,
   LS_QUOTES, LS_CATS, LS_FILTERS, LS_DRAFT, LS_SIDEBAR,
 } from "../config";
-import { pluralize, pluralWord } from "../utils/helpers";
+import { capitalize, pluralize, pluralWord } from "../utils/helpers";
 import { copyWithToast } from "../utils/shareLinks";
 import { loadString, saveString, removeFromStorage } from "../utils/storage";
 import { displayText, exportJSON, exportCSV } from "../utils/export";
@@ -360,8 +360,8 @@ export default function ResultsPhase({
   const scopeQuotes = activeCollection
     ? (() => { const ids = new Set(activeCollection.quoteIds); return quotes.filter(q => ids.has(q.id)); })()
     : quotes;
-  // Same distinct-source count the stats panel uses
-  const scopeSourceCount = new Set(scopeQuotes.map(q => q.source).filter(Boolean)).size;
+  // Same grouped-by-name count the stats panel uses
+  const scopeSourceCount = sourceCounts(scopeQuotes).length;
 
   // ── Handlers ──
 
@@ -405,7 +405,7 @@ export default function ResultsPhase({
     addQuote();
   };
 
-  // Export a JSON backup before clearing — offered as the "Export first" action
+  // Export a JSON backup before clearing — offered as "Download backup" in the clear dialog
   // in the confirm modal. Keeps the modal open so the user still confirms the clear.
   const handleExportBeforeClear = () => {
     if (quotes.length === 0) return;
@@ -514,7 +514,7 @@ export default function ResultsPhase({
     if (quotes.length === 0) throw new Error("No quotes to group");
     const matchedIds = await autoGroup(theme, quotes);
     if (matchedIds.length === 0) throw new Error("No quotes matched that theme");
-    const name = theme.charAt(0).toUpperCase() + theme.slice(1);
+    const name = capitalize(theme);
     const col = createCollection(name);
     if (!col || col.error) throw new Error(`Collection "${name}" already exists`);
     addToCollection(col.id, matchedIds);
@@ -797,6 +797,7 @@ export default function ResultsPhase({
               headerVisible={headerVisible}
               preserveScroll={preserveScroll}
               onClose={() => setShowStats(false)}
+              onStartReview={() => { setShowStats(false); handleStartReview(); }}
             />
           )}
           </AnimatePresence>
@@ -1148,8 +1149,8 @@ export default function ResultsPhase({
           )}
           {/* Scroll-to-top — fades in past ~600px (bottom-left to clear right-side controls) */}
           <ScrollTopButton isMobile={isMobile} bottomOffset={showBulkBar ? 72 : 20} />
-          {/* Mobile "Add quotes" button — thumb reach; steps aside for the bulk bar and the open add panel */}
-          {isMobile && !showBulkBar && !showAddMore && (
+          {/* Mobile "Add quotes" button — thumb reach; steps aside for the bulk bar, the open add panel and inline editing */}
+          {isMobile && !showBulkBar && !showAddMore && !inlineEdit && (
           <button
             className="mobile-fab hov-accent-solid"
             onClick={() => { setShowAddMore(true); setTimeout(() => addMoreRef.current?.focus(), 100); }}

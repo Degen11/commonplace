@@ -140,11 +140,11 @@ export function ShortcutsMenuItem({ onShowShortcuts }) {
   );
 }
 
-export function NewBatchMenuItem({ setConfirmClear }) {
+export function ClearAllMenuItem({ setConfirmClear }) {
   return (
     <Menu.Item className="hdr-overflow-destructive" style={controlStyles.hdrOverflowDestructive} onClick={() => setConfirmClear(true)}>
       <Trash2 size={15} strokeWidth={1.5} />
-      New batch
+      Clear all quotes
     </Menu.Item>
   );
 }
@@ -203,7 +203,7 @@ export function HeaderOverflowItems({
         <>
           <OverflowDivider />
           <OverflowSection>Data</OverflowSection>
-          <NewBatchMenuItem setConfirmClear={setConfirmClear} />
+          <ClearAllMenuItem setConfirmClear={setConfirmClear} />
         </>
       )}
     </>

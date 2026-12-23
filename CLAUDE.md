@@ -100,7 +100,7 @@ src/
     QuickAddBar.jsx            Inline quote add form with dupe detection
     InputPhase.jsx             Landing page — text input, file import, scroll-reveal, formatting preview
     inputPhaseStyles.js        Homepage-specific styles (HP object, plus inputStyles moved out of styles.js), timeline data, reveal transition helper
-    *Styles.js                 One per component with its own styles: processingPhaseStyles, notificationBarsStyles, headerBarStyles, bulkBarStyles, tableViewStyles, toolbarSectionStyles, headerControlsStyles, collectionsSidebarStyles, dupeModalStyles, editFormStyles
+    *Styles.js                 One per component with its own styles: processingPhaseStyles, notificationBarsStyles, headerBarStyles, bulkBarStyles, tableViewStyles, toolbarSectionStyles, headerControlsStyles, collectionsSidebarStyles, dupeModalStyles, editFormStyles, shareImageModalStyles
     UrlImportPanel.jsx         URL import panel — fetch URL, extraction mode selector, preview modal
     ProcessingPhase.jsx        AI identification progress display (ring, per-phase subtitle, elapsed time + ETA on long jobs)
     TableView.jsx              Main table view with inline editing and drag-to-reorder
@@ -113,9 +113,9 @@ src/
     BulkBar.jsx                Bulk actions — one row of ghost buttons: Category/Collection menus and a Source popover (apply via applyBulk overrides), Favorite/Copy/Re-identify, Delete. Favorite sets every selected quote (or unfavorites when all are), never flips a mix. Phones get ✕ + count, then Category, Collection, Favorite, Delete on one row
     EditForm.jsx               Full quote editor: takes the whole table row while editing (`inline`), or sits in the card
     FormatToggle.jsx           "Clean up formatting" switch, shared by the landing page and AddMorePanel (no Base UI, so the landing page stays light)
-    InlineEditors.jsx          Click-to-edit source/category with autocomplete
+    InlineEditors.jsx          Click-to-edit source/category with autocomplete; also exports CategoryOption + catMenuRows, the two-column category menu shared with BulkBar
     CollectionsSidebar.jsx     Collection management sidebar — Collections list (+ / collapse in its header), then a Tools group (Smart group, Find duplicates); quote/source counts live in the results header, not here
-    OnboardingModal.jsx        First-run 3-step walkthrough, shown on first arrival at results (not the landing page)
+    OnboardingModal.jsx        First-run 3-step walkthrough (the last step's tips differ on phones), shown on first arrival at results (not the landing page)
     QuoteActions.jsx           Shared action components (FavBtn, and OverflowMenu, the one ··· menu for table rows and cards)
     ConfidenceTag.jsx          Quiet dot + word beside a source for medium ("unverified") / low ("needs review") matches (high shows nothing)
     HighlightText.jsx          Search term highlighting in table/card views
@@ -125,7 +125,7 @@ src/
     ModalShell.jsx             Shared modal wrapper — Base UI Dialog root/portal/backdrop boilerplate
     EntryReviewModal.jsx       Pre-processing review of split entries before identification — only shown when there's something to review (15+ entries or a 400+ char line), or always if the user hasn't opted out (see `LS_SKIP_REVIEW`)
     CollectionDupeModal.jsx    Collection-level duplicate resolution
-    DupeModal.jsx              Quote duplicate detection modal
+    DupeModal.jsx              Quote duplicate detection modal — tints the words that differ from the saved quote
     EmptyState.jsx             Empty state placeholder UI
     ErrorBoundary.jsx          Top-level React error boundary
     SectionErrorBoundary.jsx   Section-scoped error boundary
@@ -136,7 +136,7 @@ src/
     logoPaths.js               Logo mark geometry, shared by Logo.jsx and api/og.js (favicon.svg / og-image.svg carry copies)
     Wordmark.jsx               "Commonplace" wordmark — traced SVG path, not styled text (see wordmarkPath.js)
     MobileSheet.jsx            Mobile bottom sheet overlay
-    ShareImageModal.jsx        Share image preview/download
+    ShareImageModal.jsx        Share image dialog — style picker with a preview that is the actual rendered PNG (each style rendered once), then share/download
     ShortcutsModal.jsx         Keyboard shortcuts reference
     StatsPanel.jsx             Collection statistics panel
     StatsOverlay.jsx           Stats overlay display
@@ -175,7 +175,7 @@ src/
     identifyBatches.js         identifyInBatches — the one /api/identify batch loop (up to `API_BATCH_CONCURRENCY` = 3 batches in flight, results delivered in order, retry once, report failures), used by useProcessing and batch re-identify
     textFormatting.js          smartSplit, normalize (re-export), similarity + makeSimilarityKey/similarityFromKeys (keyed dupe detection), basicFormat, proper nouns
     parsers.js                 File parsing — Kindle highlights, Readwise, CSV, JSON, Markdown
-    quotes.js                  makeQuote factory, findDuplicateGroups, splitSource (display-only author/work split), isUnknownSource
+    quotes.js                  makeQuote factory, findDuplicateGroups, splitSource (display-only author/work split), isUnknownSource, sourceCounts (distinct sources by name; used by the results header and stats)
     export.js                  Export generators — CSV, JSON, Markdown, plain text, Anki flashcards
     shareImage.js              Generate quote share images via Canvas (2x resolution)
     api.js                     apiRequest (use for all /api calls: headers, timeout, error message), fetchWithTimeout, shared API headers
@@ -188,8 +188,8 @@ src/
     smartRestore.js            Smart session restore logic
     shareLinks.js              Public share URL helpers — getPublicShareId (/c/<id> or legacy #p=<id>), publicShareUrl; canNativeShare/nativeShare (Web Share API on touch devices); copyWithToast (every clipboard copy, success or error toast)
 
-  **/__tests__/                Tests colocated with their modules (58 files, 651 tests; api/__tests__ and src/__tests__/boot.test.js included)
-    components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, DeviceLinkModal, DupeModal, EditForm, HeaderBar, HeaderControls, InputPhase,
+  **/__tests__/                Tests colocated with their modules (59 files, 664 tests; api/__tests__ and src/__tests__/boot.test.js included)
+    components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, CollectionsSidebar, DeviceLinkModal, DupeModal, EditForm, HeaderBar, HeaderControls, InputPhase,
                                MobileSheet, NotificationBars, ProcessingPhase, QuoteActions, ResultsPhase, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
     contexts/                  QuotesContext
     hooks/                     identifyBatch, lookupConfidence, processingDupes, processingErrors, useDndQuotes, useEditState, useLongPress, useProcessing,
@@ -268,7 +268,7 @@ User input → smartSplit() → deduplicate against existing
 npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
-npm run test      # vitest run (58 test files, 651 tests across components, hooks, stores, utils, api)
+npm run test      # vitest run (59 test files, 664 tests across components, hooks, stores, utils, api)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
 npm run wordmark  # Regenerate the traced "Commonplace" wordmark SVG path

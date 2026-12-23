@@ -76,3 +76,6 @@ export function mergeHandlers(a, b) {
   }
   return merged;
 }
+
+/** First letter uppercased, the rest untouched. */
+export const capitalize = s => s.charAt(0).toUpperCase() + s.slice(1);

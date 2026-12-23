@@ -1,8 +1,8 @@
 import { useState, createElement } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { motion, AnimatePresence } from "motion/react";
-import { Sparkles, Layers, Keyboard, CircleCheckBig, ArrowRight } from "lucide-react";
-import { LS_ONBOARDED } from "../config";
+import { Sparkles, Layers, Gauge, ArrowRight } from "lucide-react";
+import { LS_ONBOARDED, MOBILE_BREAKPOINT_PX } from "../config";
 import { loadString, saveString } from "../utils/storage";
 import { CP_ACCENT, FONT_SANS } from "./styles";
 import ModalShell from "./ModalShell";
@@ -15,15 +15,27 @@ const STEPS = [
     body: "Each entry was checked against a local database of 3,700+ quotes, looked up online, or identified by AI. Click any source or category cell to fix it by hand.",
   },
   {
-    Icon: Layers,
+    Icon: Gauge,
     title: "Confidence levels",
     body: "The label beside a source shows how sure we are. Sort by “Needs attention first” to fix the shaky ones.",
     levels: [["Steve Jobs", null, "Confident match"], ["Oscar Wilde", "medium", "Might be wrong"], ["Will Durant", "low", "Likely wrong"]],
   },
   {
-    Icon: Keyboard,
+    Icon: Layers,
     title: "Stay organized",
-    body: "Drag quotes into collections, bulk-select with Shift+click, and export your collection anytime. Press ? to see all keyboard shortcuts.",
+    body: "A few things worth knowing as your library grows.",
+    tips: [
+      ["Group quotes", "Drag them onto a collection"],
+      ["Select several", "Shift+click two checkboxes"],
+      ["Take them with you", "Export, top right"],
+      ["See every shortcut", "Press ?"],
+    ],
+    // No dragging, Shift key or keyboard shortcuts on a phone
+    mobileTips: [
+      ["Select several", "Press and hold a quote"],
+      ["Group quotes", "Select, then Collection"],
+      ["Take them with you", "Export, top right"],
+    ],
   },
 ];
 
@@ -44,6 +56,7 @@ export default function OnboardingModal() {
   if (!show) return null;
 
   const current = STEPS[step];
+  const tips = current.tips && (window.innerWidth < MOBILE_BREAKPOINT_PX ? current.mobileTips : current.tips);
   const isLast = step === STEPS.length - 1;
 
   return (
@@ -75,7 +88,7 @@ export default function OnboardingModal() {
               {current.title}
             </Dialog.Title>
           </div>
-          <Dialog.Description style={{ fontSize: 14, lineHeight: 1.65, color: "var(--cp-text-secondary)", marginBottom: current.example || current.levels ? 14 : 24 }}>
+          <Dialog.Description style={{ fontSize: 14, lineHeight: 1.65, color: "var(--cp-text-secondary)", marginBottom: current.example || current.levels || tips ? 14 : 24 }}>
             {current.body}
           </Dialog.Description>
           {current.levels && (
@@ -85,6 +98,16 @@ export default function OnboardingModal() {
                   <span style={{ fontWeight: 500, color: "var(--cp-text-secondary)" }}>{src}</span>
                   {level && <ConfidenceTag confidence={level} />}
                   <span style={{ marginLeft: "auto", fontSize: 12, color: "var(--cp-text-muted)" }}>{note}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {tips && (
+            <div style={{ border: "1px solid var(--cp-border)", borderRadius: 6, marginBottom: 24 }}>
+              {tips.map(([what, how], i) => (
+                <div key={what} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "2px 8px", padding: "9px 12px", fontSize: 13, whiteSpace: "nowrap", borderTop: i ? "1px solid var(--cp-border)" : "none" }}>
+                  <span style={{ fontWeight: 500, color: "var(--cp-text-secondary)" }}>{what}</span>
+                  <span style={{ marginLeft: "auto", fontSize: 12, color: "var(--cp-text-muted)" }}>{how}</span>
                 </div>
               ))}
             </div>
@@ -111,14 +134,14 @@ export default function OnboardingModal() {
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <button
-                onClick={dismiss}
+                onClick={isLast ? () => setStep(s => s - 1) : dismiss}
                 style={{
                   padding: "8px 10px", borderRadius: 4, border: "none",
                   background: "transparent", color: "var(--cp-text-muted)",
                   fontSize: 13, cursor: "pointer", fontFamily: "inherit",
                 }}
               >
-                Skip
+                {isLast ? "Back" : "Skip"}
               </button>
               <button
                 onClick={next}
@@ -130,7 +153,7 @@ export default function OnboardingModal() {
                   display: "inline-flex", alignItems: "center", gap: 6,
                 }}
               >
-                {isLast ? <><CircleCheckBig size={14} strokeWidth={2} /> Got it</> : <>Next <ArrowRight size={14} strokeWidth={2} /></>}
+                {isLast ? "Start browsing" : <>Next <ArrowRight size={14} strokeWidth={2} /></>}
               </button>
             </div>
           </div>

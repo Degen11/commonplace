@@ -115,7 +115,7 @@ const TableRow = memo(function TableRow({
                   </button>
                 : compact
                   ? <>
-                      <span className="inline-src" style={{ ...tableStyles.srcText, flex: "0 1 auto", fontSize: 11 }} title={q.source} onClick={startEdit}><HighlightText text={q.source} term={searchTerm} /></span>
+                      <span className="inline-src" style={tableStyles.srcCompact} title={q.source} onClick={startEdit}><span style={{ color: "var(--cp-text-secondary)" }}><HighlightText text={primary} term={searchTerm} /></span>{secondary && <>, <HighlightText text={secondary} term={searchTerm} /></>}</span>
                       {showConfidence && <ConfidenceTag confidence={q.confidence} />}
                     </>
                   : <>
@@ -143,7 +143,7 @@ const TableRow = memo(function TableRow({
             >{q.category}</span>
             <ChevronDown className="edit-hint" size={11} strokeWidth={2} color="var(--cp-text-faint)" />
             {isInlineEditing && inlineEditField === "category" && (
-              <InlineCategorySelect current={q.category} allCats={allCats} customCats={customCats} onSave={val => saveInlineField(q.id, "category", val)} onCancel={() => setInlineEdit(null)} />
+              <InlineCategorySelect current={q.category} allCats={allCats} customCats={customCats} onSave={val => saveInlineField(q.id, "category", val)} onCancel={() => setInlineEdit(null)} align="right" />
             )}
           </div>
         );

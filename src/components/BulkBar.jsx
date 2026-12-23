@@ -39,7 +39,8 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
   const favSelected = () => { for (const q of picked) if (allFav || !q.favorite) onFav(q.id); };
   const isReidentifying = reidentifyingIds.size > 0;
   const hasCollections = collections && collections.length > 0;
-  const iconSize = 14;
+  const iconSize = isMobile ? 16 : 14;
+  const iconBtn = { ...bulkStyles.bulkBtn, ...(isMobile ? bulkStyles.bulkIconBtn : {}) };
 
   const applySource = () => {
     if (!srcDraft.trim()) return;
@@ -48,12 +49,17 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
     setSrcOpen(false);
   };
 
-  const popupPositioner = { side: "top", align: "start", sideOffset: 8, style: { zIndex: Z.BULK_BAR + 1 } };
+  const popupPositioner = { side: "top", align: "start", sideOffset: 8, collisionPadding: 16, style: { zIndex: Z.BULK_BAR + 1 } };
 
   return (
     <div className={clsx({ "bulk-bar-mobile": isMobile })} style={bulkStyles.bulkBar} role="toolbar" aria-label="Bulk actions">
-      {/* ── Count + clear ── */}
-      <span style={bulkStyles.bulkN}><strong style={bulkStyles.bulkNCount}>{selected.size}</strong> selected</span>
+      {/* ── Count + clear ── (phones: ✕ and the bare number, so the actions fit on one row) */}
+      {isMobile && (
+        <button className="bulk-btn" aria-label="Clear selection" style={iconBtn} onClick={() => setSelected(new Set())}>
+          <X size={iconSize} strokeWidth={2} />
+        </button>
+      )}
+      <span aria-label={isMobile ? `${selected.size} selected` : undefined} role={isMobile ? "status" : undefined} style={isMobile ? bulkStyles.bulkNMobile : bulkStyles.bulkN}><strong style={bulkStyles.bulkNCount}>{selected.size}</strong>{!isMobile && " selected"}</span>
       {!isMobile && (
         <button className="bulk-btn" style={bulkStyles.bulkClear} onClick={() => setSelected(new Set())}>Clear</button>
       )}
@@ -63,7 +69,7 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
       {/* ── Change fields ── */}
       <Menu.Root open={catOpen} onOpenChange={setCatOpen}>
         <Menu.Trigger className="bulk-btn" style={bulkStyles.bulkBtn}>
-          <Tag size={iconSize} strokeWidth={1.75} /> Category <ChevronDown size={12} strokeWidth={2} style={{ opacity: .5 }} />
+          <Tag size={iconSize} strokeWidth={1.75} /> Category {!isMobile && <ChevronDown size={12} strokeWidth={2} style={{ opacity: .5 }} />}
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner {...popupPositioner}>
@@ -105,10 +111,10 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
         </Popover.Root>
       )}
 
-      {!isMobile && hasCollections && (
+      {hasCollections && (
         <Menu.Root open={colOpen} onOpenChange={setColOpen}>
-          <Menu.Trigger className="bulk-btn" style={bulkStyles.bulkBtn}>
-            <Folder size={iconSize} strokeWidth={1.75} /> Collection <ChevronDown size={12} strokeWidth={2} style={{ opacity: .5 }} />
+          <Menu.Trigger className="bulk-btn" aria-label={isMobile ? "Collection" : undefined} style={iconBtn}>
+            <Folder size={iconSize} strokeWidth={1.75} />{!isMobile && <> Collection <ChevronDown size={12} strokeWidth={2} style={{ opacity: .5 }} /></>}
           </Menu.Trigger>
           <Menu.Portal>
             <Menu.Positioner {...popupPositioner}>
@@ -135,7 +141,7 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
       {!isMobile && <Divider />}
 
       {/* ── Quick actions ── */}
-      <button className="bulk-btn" aria-label={isMobile ? (allFav ? "Unfavorite selected" : "Favorite selected") : undefined} style={bulkStyles.bulkBtn} onClick={favSelected}>
+      <button className="bulk-btn" aria-label={isMobile ? (allFav ? "Unfavorite selected" : "Favorite selected") : undefined} style={iconBtn} onClick={favSelected}>
         <Star size={iconSize} strokeWidth={1.75} />{!isMobile && (allFav ? " Unfavorite" : " Favorite")}
       </button>
       {!isMobile && (
@@ -153,14 +159,9 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
       {!isMobile && <Divider />}
 
       {/* ── Destructive ── */}
-      <button className="bulk-btn bulk-del" aria-label={isMobile ? "Delete selected" : undefined} style={bulkStyles.bulkDelBtn} onClick={onDelete}>
+      <button className="bulk-btn bulk-del" aria-label={isMobile ? "Delete selected" : undefined} style={{ ...bulkStyles.bulkDelBtn, ...(isMobile ? bulkStyles.bulkIconBtn : {}) }} onClick={onDelete}>
         <Trash2 size={iconSize} strokeWidth={1.75} />{!isMobile && " Delete"}
       </button>
-      {isMobile && (
-        <button className="bulk-btn" aria-label="Clear selection" style={bulkStyles.bulkBtn} onClick={() => setSelected(new Set())}>
-          <X size={iconSize} strokeWidth={2} />
-        </button>
-      )}
     </div>
   );
 }

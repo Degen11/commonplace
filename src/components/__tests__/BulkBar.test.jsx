@@ -47,6 +47,21 @@ describe("BulkBar", () => {
     expect(value.onAddToCollection).toHaveBeenCalledWith("c1", ["q1", "q2"]);
   });
 
+  it("on a phone, adds to and removes from collections too", () => {
+    const { value } = renderBar({ isMobile: true, activeCollectionId: "c1" });
+    fireEvent.click(screen.getByRole("button", { name: "Collection" }));
+    fireEvent.click(screen.getByText("Stoic mornings"));
+    expect(value.onAddToCollection).toHaveBeenCalledWith("c1", ["q1", "q2"]);
+    fireEvent.click(screen.getByRole("button", { name: "Collection" }));
+    fireEvent.click(screen.getByText("Remove from this collection"));
+    expect(value.onRemoveFromCollection).toHaveBeenCalledWith("c1", ["q1", "q2"]);
+  });
+
+  it("hides the collection button when there are no collections", () => {
+    renderBar({ isMobile: true, collections: [] });
+    expect(screen.queryByRole("button", { name: "Collection" })).toBeNull();
+  });
+
   it("on a mixed selection, favorites only the quotes that aren't favorites yet", () => {
     const { value } = renderBar({}, {}, ["q1"]);
     fireEvent.click(screen.getByRole("button", { name: /Favorite/ }));

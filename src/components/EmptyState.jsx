@@ -78,7 +78,7 @@ export default function EmptyState({
           </p>
           <p style={{ fontSize: 13, lineHeight: 1.55, color: "var(--cp-text-muted)", marginBottom: 20, maxWidth: 340 }}>
             {isMobile
-              ? "In All quotes, open a quote’s ··· menu and tap Add to collection."
+              ? "In All quotes, open a quote’s ··· menu and tap Add to collection, or press and hold to pick several."
               : "In All quotes, drag a quote onto this collection in the sidebar, or tick a few and pick Collection."}
           </p>
           {onBrowseAll && (

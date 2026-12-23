@@ -110,7 +110,7 @@ src/
     TooltipLayer.jsx           Renders every .ui-tip/data-tip tooltip in one fixed-position portal (mounted in App)
     ThemeToggleButton.jsx      Icon-button theme toggle — split out of HeaderControls so the landing page doesn't load Base UI
     MiniHeader.jsx             Sticky header on scroll
-    BulkBar.jsx                Bulk actions — one row of ghost buttons: Category/Collection menus and a Source popover (apply via applyBulk overrides), Favorite/Copy/Re-identify, Delete. Favorite sets every selected quote (or unfavorites when all are), never flips a mix
+    BulkBar.jsx                Bulk actions — one row of ghost buttons: Category/Collection menus and a Source popover (apply via applyBulk overrides), Favorite/Copy/Re-identify, Delete. Favorite sets every selected quote (or unfavorites when all are), never flips a mix. Phones get ✕ + count, then Category, Collection, Favorite, Delete on one row
     EditForm.jsx               Full quote editor: takes the whole table row while editing (`inline`), or sits in the card
     FormatToggle.jsx           "Clean up formatting" switch, shared by the landing page and AddMorePanel (no Base UI, so the landing page stays light)
     InlineEditors.jsx          Click-to-edit source/category with autocomplete
@@ -188,7 +188,7 @@ src/
     smartRestore.js            Smart session restore logic
     shareLinks.js              Public share URL helpers — getPublicShareId (/c/<id> or legacy #p=<id>), publicShareUrl; canNativeShare/nativeShare (Web Share API on touch devices); copyWithToast (every clipboard copy, success or error toast)
 
-  **/__tests__/                Tests colocated with their modules (58 files, 649 tests; api/__tests__ and src/__tests__/boot.test.js included)
+  **/__tests__/                Tests colocated with their modules (58 files, 651 tests; api/__tests__ and src/__tests__/boot.test.js included)
     components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, DeviceLinkModal, DupeModal, EditForm, HeaderBar, HeaderControls, InputPhase,
                                MobileSheet, NotificationBars, ProcessingPhase, QuoteActions, ResultsPhase, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
     contexts/                  QuotesContext
@@ -268,7 +268,7 @@ User input → smartSplit() → deduplicate against existing
 npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
-npm run test      # vitest run (58 test files, 649 tests across components, hooks, stores, utils, api)
+npm run test      # vitest run (58 test files, 651 tests across components, hooks, stores, utils, api)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
 npm run wordmark  # Regenerate the traced "Commonplace" wordmark SVG path

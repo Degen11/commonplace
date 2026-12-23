@@ -10,6 +10,7 @@ export const Z = {
   TOOLTIP_LAYER:  1500,
   BULK_BAR:       500,
   MODAL:          1000,
+  SHEET_POPUP:    1001, // menus opened from a bottom sheet, which sits at MODAL
   TOAST:          2000,
 };
 

@@ -1,49 +1,57 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { X, Loader, Download, Share } from "lucide-react";
 import { generateShareImage, IMAGE_STYLES } from "../utils/shareImage";
 import { downloadBlob } from "../utils/export";
 import { canNativeShare, nativeShare } from "../utils/shareLinks";
 import { Dialog } from "@base-ui/react/dialog";
-import { splitSource } from "../utils/quotes";
-import { FONT_SANS } from "./styles";
+import { FONT_SANS, btnSm } from "./styles";
+import { shareImageStyles } from "./shareImageModalStyles";
+import useLatestRef from "../hooks/useLatestRef";
 import ModalShell from "./ModalShell";
 
-const STYLE_NOTES = { classic: "Cream and blue", dark: "Charcoal and gold", minimal: "White and black" };
 const STYLE_KEYS = Object.keys(IMAGE_STYLES);
+const NOT_READY = {};
 
 export default function ShareImageModal({ quote, onClose, showToast }) {
-  const [generating, setGenerating] = useState(null);
+  const [picked, setPicked] = useState(STYLE_KEYS[0]);
+  // The preview is the real file, so what you see is what you save. One entry per
+  // style once it's rendered: { blob, url }, or { failed: true }.
+  const [images, setImages] = useState({});
+  const { blob, url, failed } = images[picked] ?? NOT_READY;
 
-  const handleSelect = async (styleKey) => {
-    setGenerating(styleKey);
-    try {
-      const blob = await generateShareImage(quote, styleKey);
-      const name = `commonplace-quote-${styleKey}.png`;
-      const file = new File([blob], name, { type: "image/png" });
-      if (canNativeShare({ files: [file] })) {
-        try {
-          // Cancelled: keep the modal open so another style can be picked
-          if (await nativeShare({ files: [file] }) === "shared") onClose();
-          return;
-        } catch { /* sheet refused (e.g. tap too old after rendering): download instead */ }
-      }
-      downloadBlob(blob, name);
-      showToast("Image saved!", null, null, "success");
-      onClose();
-    } catch {
-      showToast("Couldn't generate image.", null, null, "error");
-    } finally {
-      setGenerating(null);
+  useEffect(() => {
+    if (blob || failed) return;
+    let stale = false;
+    generateShareImage(quote, picked)
+      .then(png => ({ blob: png, url: URL.createObjectURL(png) }), () => ({ failed: true }))
+      .then(result => {
+        if (stale) { if (result.url) URL.revokeObjectURL(result.url); return; }
+        setImages(prev => ({ ...prev, [picked]: result }));
+      });
+    return () => { stale = true; };
+  }, [blob, failed, picked, quote]);
+
+  const imagesRef = useLatestRef(images);
+  useEffect(() => () => {
+    for (const shown of Object.values(imagesRef.current)) if (shown?.url) URL.revokeObjectURL(shown.url);
+  }, [imagesRef]);
+
+  const handleSave = async () => {
+    const name = `commonplace-quote-${picked}.png`;
+    const file = new File([blob], name, { type: "image/png" });
+    if (canNativeShare({ files: [file] })) {
+      try {
+        // Cancelled: keep the modal open so another style can be picked
+        if (await nativeShare({ files: [file] }) === "shared") onClose();
+        return;
+      } catch { /* sheet refused: download instead */ }
     }
+    downloadBlob(blob, name);
+    showToast("Image saved!", null, null, "success");
+    onClose();
   };
 
-  const shareIcon = canNativeShare()
-    ? <Share size={14} strokeWidth={2} />
-    : <Download size={14} strokeWidth={2} />;
-
-  const previewText = (quote.text || "").length > 60
-    ? quote.text.slice(0, 60) + "\u2026"
-    : (quote.text || "");
+  const canShare = canNativeShare();
 
   return (
     <ModalShell
@@ -57,7 +65,7 @@ export default function ShareImageModal({ quote, onClose, showToast }) {
         display: "flex", justifyContent: "space-between", alignItems: "center",
         padding: "16px 20px 12px", borderBottom: "1px solid var(--cp-border)",
       }}>
-        <Dialog.Title render={<h2 />} style={{ fontSize: 16, fontWeight: 700, color: "var(--cp-text-secondary)", fontFamily: FONT_SANS }}>
+        <Dialog.Title render={<h2 />} style={{ fontSize: 16, fontWeight: 700, color: "var(--cp-text)", fontFamily: FONT_SANS }}>
           Share as image
         </Dialog.Title>
         <Dialog.Close
@@ -67,79 +75,37 @@ export default function ShareImageModal({ quote, onClose, showToast }) {
           <X size={16} strokeWidth={2} />
         </Dialog.Close>
       </div>
-      <div style={{ padding: "16px 20px 20px", display: "flex", flexDirection: "column", gap: 8 }}>
-        {STYLE_KEYS.map(key => {
-          const theme = IMAGE_STYLES[key];
-          const isGenerating = generating === key;
-          return (
-            <button
-              key={key}
-              onClick={() => !generating && handleSelect(key)}
-              disabled={!!generating}
-              style={{
-                display: "flex", alignItems: "center", gap: 16,
-                padding: "12px 16px 12px 12px", borderRadius: 6,
-                border: "1px solid var(--cp-border)",
-                background: "var(--cp-bg-card)",
-                cursor: generating ? (isGenerating ? "wait" : "not-allowed") : "pointer",
-                opacity: generating && !isGenerating ? 0.5 : 1,
-                transition: "all .15s ease",
-                textAlign: "left",
-                fontFamily: "inherit",
-              }}
-              className="dd-opt"
-            >
-              {/* Mini preview swatch */}
-              <div style={{
-                width: 88, height: 88, borderRadius: 6, flexShrink: 0,
-                background: theme.bg, border: `1px solid ${theme.border}`,
-                display: "flex", flexDirection: "column", justifyContent: "center",
-                padding: "10px 10px 8px", overflow: "hidden", position: "relative",
-              }}>
-                <div style={{
-                  position: "absolute", top: 0, left: 0, right: 0, height: 3,
-                  background: theme.accent,
-                }} />
-                {isGenerating && (
-                  <div style={{
-                    position: "absolute", inset: 0, background: "rgba(0,0,0,0.35)",
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    borderRadius: 4,
-                  }}>
-                    <Loader size={20} strokeWidth={2} color="#fff" className="spin" />
-                  </div>
-                )}
-                <div style={{
-                  fontSize: 8, fontStyle: "italic", color: theme.text,
-                  lineHeight: 1.35, overflow: "hidden", flexShrink: 0, display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 4,
-                  fontFamily: "'Playfair Display', Georgia, serif",
-                }}>
-                  {previewText}
-                </div>
-                <div style={{
-                  fontSize: 6, color: theme.attr, marginTop: 4, flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-                  fontFamily: FONT_SANS,
-                }}>
-                  — {quote.source ? splitSource(quote.source).primary : "Unknown"}
-                </div>
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: "var(--cp-text-secondary)" }}>
-                  {theme.label}
-                </div>
-                <div style={{ fontSize: 12, color: "var(--cp-text-muted)", marginTop: 2 }}>
-                  {isGenerating ? "Generating image…" : STYLE_NOTES[key]}
-                </div>
-              </div>
-              <div style={{ flexShrink: 0, color: "var(--cp-accent)", display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 500 }}>
-                {isGenerating
-                  ? <Loader size={16} strokeWidth={2} className="spin" />
-                  : <>{shareIcon}{canNativeShare() ? "Share" : "Download"}</>
-                }
-              </div>
-            </button>
-          );
-        })}
+      <div style={{ padding: "16px 20px 0", display: "flex", flexDirection: "column", alignItems: "center", gap: 16 }}>
+        <div style={shareImageStyles.preview}>
+          {url
+            ? <img src={url} alt={`${IMAGE_STYLES[picked].label} image of this quote`} style={shareImageStyles.previewImg} />
+            : failed
+              ? <>
+                  <span>Couldn’t create the image.</span>
+                  <button style={btnSm} onClick={() => setImages(prev => ({ ...prev, [picked]: undefined }))}>Try again</button>
+                </>
+              : <Loader size={20} strokeWidth={2} className="spin" aria-label="Creating image" />}
+        </div>
+        <div role="group" aria-label="Style" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(92px, 1fr))", gap: 8, width: "100%" }}>
+          {STYLE_KEYS.map(key => {
+            const t = IMAGE_STYLES[key];
+            const on = key === picked;
+            return (
+              <button key={key} aria-pressed={on} onClick={() => setPicked(key)} style={on ? shareImageStyles.styleBtnOn : shareImageStyles.styleBtn}>
+                <span aria-hidden="true" style={{ ...shareImageStyles.swatch, background: t.bg, border: `1px solid ${t.border}` }}>
+                  <span style={{ width: 3, height: 12, borderRadius: 2, background: t.accent }} />
+                </span>
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "16px 20px 20px" }}>
+        <span style={{ fontSize: 13, color: "var(--cp-text-muted)" }}>PNG, 2160 px wide</span>
+        <button className="hov-accent-solid" onClick={handleSave} disabled={!blob} style={{ ...shareImageStyles.saveBtn, ...(blob ? {} : { opacity: 0.5, cursor: "default" }) }}>
+          {canShare ? <Share size={14} strokeWidth={2} /> : <Download size={14} strokeWidth={2} />}{canShare ? "Share" : "Download"}
+        </button>
       </div>
     </ModalShell>
   );

@@ -1,7 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { styles, CP_ACCENT } from "./styles";
 import { dupeModalStyles } from "./dupeModalStyles";
-import { Search } from "lucide-react";
 import ModalShell from "./ModalShell";
 import { pluralize } from "../utils/helpers";
 
@@ -20,12 +19,9 @@ function DupeModalInner({ pendingDupes, dupeDecisions, setDupeDecision, onContin
       popupStyle={{ ...styles.dupeModalBox, maxHeight: "85vh", display: "flex", flexDirection: "column" }}
     >
       <div style={{ ...styles.dupeModalHeader, padding: "18px 24px 14px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-          <Search size={16} color="var(--cp-text-secondary)" strokeWidth={2} />
-          <Dialog.Title render={<div />} style={{ ...styles.dupeModalTitle, marginBottom: 0 }}>Possible duplicates</Dialog.Title>
-        </div>
+        <Dialog.Title render={<div />} style={{ ...styles.dupeModalTitle, color: "var(--cp-text)", marginBottom: 4 }}>Possible duplicates</Dialog.Title>
         <Dialog.Description style={styles.dupeModalSub}>
-          We found {pluralize(pendingDupes.length, "entry", "entries")} similar to ones already in your collection.
+          {pluralize(pendingDupes.length, "entry looks", "entries look")} like quotes you already have. Differences are highlighted.
         </Dialog.Description>
       </div>
 
@@ -45,59 +41,17 @@ function DupeModalInner({ pendingDupes, dupeDecisions, setDupeDecision, onContin
               overflow: "hidden",
               boxShadow: "0 2px 8px rgba(0,0,0,0.02)",
             }}>
-              {/* Comparison header */}
-              <div className="dupe-compare" style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                borderBottom: "1px solid var(--cp-border)",
-                background: "var(--cp-bg-panel)",
-              }}>
-                <div style={{
-                  padding: "8px 16px",
-                  fontSize: 11,
-                  fontWeight: 600,
-                  color: "var(--cp-text-muted)",
-                  letterSpacing: 0.5,
-                  borderRight: "1px solid var(--cp-border)",
-                }}>
-                  EXISTING
+              {/* Side by side, or stacked on phones. The 1px gap shows through as the divider */}
+              <div className="dupe-compare" style={dupeModalStyles.compare}>
+                <div style={{ background: "var(--cp-bg-panel)" }}>
+                  <div style={dupeModalStyles.colLabel}>In your collection</div>
+                  <div style={dupeModalStyles.text}>“{dupe.matchedText}”</div>
+                  {dupe.matchedSource && <div style={dupeModalStyles.source}>— {dupe.matchedSource}</div>}
                 </div>
-                <div style={{
-                  padding: "8px 16px",
-                  fontSize: 11,
-                  fontWeight: 600,
-                  color: "var(--cp-text-muted)",
-                  letterSpacing: 0.5,
-                }}>
-                  NEW
-                </div>
-              </div>
-
-              {/* Content */}
-              <div className="dupe-compare" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", maxHeight: 200, overflowY: "auto" }}>
-                <div style={{
-                  padding: 16,
-                  background: "var(--cp-bg-panel)",
-                  borderRight: "1px solid var(--cp-border)",
-                }}>
-                  <div style={{ fontSize: 14, color: "var(--cp-text)", lineHeight: 1.5, marginBottom: 6 }}>
-                    “{dupe.matchedText}”
-                  </div>
-                  {dupe.matchedSource && (
-                    <div style={{ fontSize: 12, color: "var(--cp-text-muted)" }}>
-                      — {dupe.matchedSource}
-                    </div>
-                  )}
-                </div>
-                <div style={{ padding: 16, background: "var(--cp-bg-card)" }}>
-                  <div style={{ fontSize: 14, color: "var(--cp-text)", lineHeight: 1.5, marginBottom: 6 }}>
-                    “{dupe.incoming.text}”
-                  </div>
-                  {dupe.incoming.hint && (
-                    <div style={{ fontSize: 12, color: "var(--cp-text-muted)" }}>
-                      — {dupe.incoming.hint}
-                    </div>
-                  )}
+                <div style={{ background: "var(--cp-bg-card)" }}>
+                  <div style={dupeModalStyles.colLabel}>New entry</div>
+                  <div style={dupeModalStyles.text}>“<Changes from={dupe.matchedText} to={dupe.incoming.text} />”</div>
+                  {dupe.incoming.hint && <div style={dupeModalStyles.source}>— <Changes from={dupe.matchedSource} to={dupe.incoming.hint} /></div>}
                 </div>
               </div>
 
@@ -110,6 +64,7 @@ function DupeModalInner({ pendingDupes, dupeDecisions, setDupeDecision, onContin
                 borderTop: "1px solid var(--cp-border)",
                 justifyContent: "flex-end",
               }}>
+                {isMerge && <span style={dupeModalStyles.mergeNote}>Will be added with the source “{dupe.incoming.hint} / {dupe.matchedSource}”</span>}
                 <button
                   onClick={() => setDupeDecision(i, "keep")}
                   aria-pressed={isKeep}
@@ -156,7 +111,7 @@ function DupeModalInner({ pendingDupes, dupeDecisions, setDupeDecision, onContin
           fontSize: 13,
           color: "var(--cp-text-muted)",
         }}>
-          {keptCount} added, {pendingDupes.length - keptCount} skipped
+          {pendingDupes.length > keptCount && `${pluralize(pendingDupes.length - keptCount, "entry", "entries")} will be skipped`}
         </span>
         <button
           onClick={onContinue}
@@ -173,9 +128,20 @@ function DupeModalInner({ pendingDupes, dupeDecisions, setDupeDecision, onContin
           }}
           className="hov-accent-solid"
         >
-          Continue
+          {keptCount === 0 ? "Skip and continue" : `Add ${pluralize(keptCount, "entry", "entries")}`}
         </button>
       </div>
     </ModalShell>
   );
+}
+
+// Curly vs straight quotes aren't a difference worth pointing at
+const sameWord = w => w.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"');
+
+// Tints the words in the new entry that the saved quote doesn't have
+function Changes({ from, to }) {
+  const known = new Set((from || "").split(/\s+/).map(sameWord));
+  return to.split(/(\s+)/).map((w, i) => /\S/.test(w) && !known.has(sameWord(w))
+    ? <mark key={i} style={dupeModalStyles.changed}>{w}</mark>
+    : w);
 }

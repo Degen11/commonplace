@@ -58,7 +58,7 @@ export const baseCSS = `
     --cp-accent:#3C5775;
     --cp-error-bg:#FEF2F2;--cp-error-border:#FECACA;--cp-error-text:#991B1B;
     --cp-warning-bg:#FFF7ED;--cp-warning-border:#FDBA74;--cp-warning-text:#9A3412;
-    --cp-destructive:#EB5757;--cp-destructive-hover:#D64545;
+    --cp-destructive:#DC2626;--cp-destructive-hover:#B91C1C;
     --cp-info:#2563EB;--cp-info-bg:rgba(59,130,246,0.08);--cp-info-border:rgba(59,130,246,0.3);
     --cp-danger:#DC2626;--cp-danger-bg:rgba(220,38,38,0.08);--cp-danger-border:rgba(220,38,38,0.3);
     --cp-bulk-bg:rgba(30,42,56,0.95);--cp-bulk-border:rgba(255,255,255,0.08);--cp-bulk-divider:rgba(255,255,255,0.12);
@@ -84,7 +84,7 @@ export const baseCSS = `
     --cp-accent:#90B4D4;
     --cp-error-bg:rgba(127,29,29,0.2);--cp-error-border:rgba(220,38,38,0.3);--cp-error-text:#FCA5A5;
     --cp-warning-bg:rgba(154,52,18,0.15);--cp-warning-border:rgba(234,88,12,0.3);--cp-warning-text:#FDBA74;
-    --cp-destructive:#EF4444;--cp-destructive-hover:#DC2626;
+    --cp-destructive:#DC2626;--cp-destructive-hover:#B91C1C;
     --cp-info:#7EB8FF;--cp-info-bg:rgba(126,184,255,0.1);--cp-info-border:rgba(126,184,255,0.35);
     --cp-danger:#F87171;--cp-danger-bg:rgba(248,113,113,0.1);--cp-danger-border:rgba(248,113,113,0.35);
     --cp-bulk-bg:rgba(50,50,50,0.95);--cp-bulk-border:rgba(255,255,255,0.08);--cp-bulk-divider:rgba(255,255,255,0.1);
@@ -111,7 +111,7 @@ export const baseCSS = `
       --cp-accent:#90B4D4;
       --cp-error-bg:rgba(127,29,29,0.2);--cp-error-border:rgba(220,38,38,0.3);--cp-error-text:#FCA5A5;
       --cp-warning-bg:rgba(154,52,18,0.15);--cp-warning-border:rgba(234,88,12,0.3);--cp-warning-text:#FDBA74;
-      --cp-destructive:#EF4444;--cp-destructive-hover:#DC2626;
+      --cp-destructive:#DC2626;--cp-destructive-hover:#B91C1C;
     --cp-info:#7EB8FF;--cp-info-bg:rgba(126,184,255,0.1);--cp-info-border:rgba(126,184,255,0.35);
     --cp-danger:#F87171;--cp-danger-bg:rgba(248,113,113,0.1);--cp-danger-border:rgba(248,113,113,0.35);
       --cp-bulk-bg:rgba(50,50,50,0.95);--cp-bulk-border:rgba(255,255,255,0.08);--cp-bulk-divider:rgba(255,255,255,0.1);
@@ -594,8 +594,12 @@ export const baseCSS = `
   /* Touch-only devices (phones and tablets alike): hover styles above are gated
      behind @media(hover:hover) so taps don't leave rows/cards stuck highlighted
      or lifted. Reveal what hover would normally reveal, and drop tooltips. */
+  .coll-menu{display:none}
   @media(hover:none){
     .overflow-btn{opacity:1 !important}
+    .coll-menu{display:block}
+    .coll-hover{display:none !important}
+    .coll-count{opacity:1 !important}
     .edit-hint{opacity:0.4 !important}
     .qcard .ca{opacity:1 !important}
   }
@@ -624,7 +628,7 @@ export const baseCSS = `
     .overflow-btn::before,.attention-dismiss::before,.bar-dismiss::before{content:"";position:absolute;inset:min(0px,calc((44px - 100%) / -2))}
     .add-cat-btn{min-height:44px !important;min-width:44px !important}
     .overflow-menu-item,.overflow-menu-item-destructive,.hdr-overflow-item,.dd-opt{min-height:44px}
-    .filter-chip,.reset-btn,.clear-filters-btn,.load-more-btn{min-height:44px}
+    .filter-chip,.reset-btn,.clear-filters-btn,.load-more-btn,.sidebar-field-btn{min-height:44px}
     .bulk-bar-mobile button,.bulk-bar-mobile select{min-height:44px}
   }
 
@@ -756,6 +760,10 @@ export const styles = {
   editCancel:{padding:"4px 8px",borderRadius:6,border:"none",background:"transparent",color:"var(--cp-text-muted)",fontSize:12,cursor:"pointer",fontFamily:"inherit"},
 
   // Inline field editing (source / category)
+  // Two-column category menu, shared by the bulk bar and the inline category picker
+  catMenu:{display:"grid",gridTemplateColumns:"1fr 1fr",gridAutoFlow:"column",gap:"0 4px",width:300,maxWidth:"calc(100vw - 32px)",maxHeight:"min(400px, 60vh)",overflowY:"auto"},
+  catOpt:{display:"flex",alignItems:"center",gap:8,minWidth:0,minHeight:32,padding:"0 10px",border:"none",borderRadius:4,background:"transparent",fontSize:13,fontFamily:"inherit",color:"var(--cp-text-secondary)",textAlign:"left",cursor:"pointer"},
+  catOptDot:{width:7,height:7,borderRadius:"50%",opacity:.6,flexShrink:0},
   inlineSrcInput:{border:`1px solid ${CP_ACCENT}`,borderRadius:4,padding:"2px 6px",fontSize:12,fontFamily:"inherit",color:"var(--cp-text-secondary)",width:"100%",background:"var(--cp-bg-card)",transition:"border-color .15s ease, box-shadow .15s ease"},
 
   // Modal — #9 removed shadow (overlay provides depth)

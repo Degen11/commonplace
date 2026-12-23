@@ -41,8 +41,8 @@ vi.mock("../ResultsPhase", () => ({
       "Results Phase",
       // Mirrors ResultsPhase's AddMorePanel submit: processEntries(text, appendMode=true, formatting)
       React.createElement("button", { onClick: () => processEntries("One more quote", true, false) }, "Add more"),
-      // Mirrors ResultsPhase's confirmed "Start fresh"
-      React.createElement("button", { onClick: onClearReset }, "Start fresh"),
+      // Mirrors ResultsPhase's confirmed "Clear quotes"
+      React.createElement("button", { onClick: onClearReset }, "Clear quotes"),
     );
   },
 }));
@@ -432,12 +432,12 @@ describe("App — phase transitions", () => {
     expect(screen.getByTestId("results-phase")).toBeDefined();
   });
 
-  it("'Start fresh' from results returns to an empty input phase and resets processing", async () => {
+  it("'Clear quotes' from results returns to an empty input phase and resets processing", async () => {
     storeState.quotes = [{ id: "1", text: "existing", source: "Author", category: "Book", confidence: "high" }];
     renderApp();
     await act(async () => {});
 
-    fireEvent.click(screen.getByText("Start fresh"));
+    fireEvent.click(screen.getByText("Clear quotes"));
     await act(async () => {});
 
     expect(screen.getByTestId("input-phase")).toBeDefined();

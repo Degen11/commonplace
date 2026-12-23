@@ -127,3 +127,17 @@ export function splitSource(source) {
 export function isUnknownSource(source) {
   return !source || !source.trim() || source === UNKNOWN_SOURCE;
 }
+
+/**
+ * [name, count] per source, most quoted first. Grouped by name, so "J.R.R. Tolkien"
+ * and "J.R.R. Tolkien, The Hobbit" are one source; quotes without one are left out.
+ */
+export function sourceCounts(quotes) {
+  const counts = new Map();
+  for (const { source } of quotes) {
+    if (source === "Unknown" || isUnknownSource(source)) continue;
+    const { primary } = splitSource(source);
+    counts.set(primary, (counts.get(primary) || 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]);
+}

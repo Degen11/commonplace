@@ -48,6 +48,18 @@ describe("useViewPreferences — getComputedStats", () => {
     expect(stats.topSrcs[0]).toEqual(["Seneca", 2]); // most-frequent source first
   });
 
+  it("counts a person once, with or without the work's title", () => {
+    const quotes = [
+      q("1", "one", { source: "J.R.R. Tolkien" }),
+      q("2", "two", { source: "J.R.R. Tolkien, The Hobbit" }),
+      q("3", "three", { source: "Seneca" }),
+    ];
+    const { result } = renderHook(() => useViewPreferences(quotes));
+    const stats = result.current.getComputedStats();
+    expect(stats.topSrcs).toEqual([["J.R.R. Tolkien", 2], ["Seneca", 1]]);
+    expect(stats.sourceCount).toBe(2);
+  });
+
   it("leaves quotes without a real source out of the top sources", () => {
     const quotes = [
       q("1", "one", { source: "Unknown source" }),

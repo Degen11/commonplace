@@ -6,7 +6,7 @@ import { Z } from "../data/constants";
 export default function StatsOverlay({
   quotes, computedStats, cc, customCats,
   headerVisible, preserveScroll,
-  onClose,
+  onClose, onStartReview,
 }) {
   useScrollLock();
   const handleClose = () => {
@@ -46,7 +46,7 @@ export default function StatsOverlay({
         exit={{ opacity: 0, scale: 0.97, y: 4, transition: { duration: 0.12, ease: "easeIn" } }}
         style={{ maxWidth: "min(90vw, 720px)", width: "100%" }}
       >
-        <StatsPanel quotes={quotes} computedStats={computedStats} cc={cc} customCats={customCats} onClose={handleClose} />
+        <StatsPanel quotes={quotes} computedStats={computedStats} cc={cc} customCats={customCats} onClose={handleClose} onStartReview={onStartReview} />
       </motion.div>
     </motion.div>
   );

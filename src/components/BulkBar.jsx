@@ -4,8 +4,8 @@ import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
 import { styles } from "./styles";
 import { bulkStyles } from "./bulkBarStyles";
-import { sourceInputProps } from "./InlineEditors";
-import { Z, getCatColor } from "../data/constants";
+import { sourceInputProps, CategoryOption, catMenuRows } from "./InlineEditors";
+import { Z } from "../data/constants";
 import { X, RefreshCw, FolderMinus, FolderPlus, Folder, Trash2, Star, Copy, Tag, PenLine, ChevronDown } from "lucide-react";
 import { useQuotesStore } from "../stores/quotesStore";
 import { useResultsContext } from "../contexts/ResultsContext";
@@ -73,11 +73,10 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner {...popupPositioner}>
-            <Menu.Popup style={{ ...bulkStyles.bulkMenu, ...bulkStyles.bulkCatMenu, gridTemplateRows: `repeat(${Math.ceil(allCats.length / 2)}, auto)` }}>
+            <Menu.Popup style={{ ...bulkStyles.bulkMenu, ...styles.catMenu, gridTemplateRows: catMenuRows(allCats.length) }}>
               {allCats.map(c => (
-                <Menu.Item key={c} className="dd-opt" style={bulkStyles.bulkCatOpt} onClick={() => applyBulk({ category: c })}>
-                  <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: getCatColor(c, customCats).text, opacity: .6, flexShrink: 0 }} />
-                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c}</span>
+                <Menu.Item key={c} className="dd-opt" style={styles.catOpt} onClick={() => applyBulk({ category: c })}>
+                  <CategoryOption name={c} customCats={customCats} />
                 </Menu.Item>
               ))}
             </Menu.Popup>

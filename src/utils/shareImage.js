@@ -53,6 +53,11 @@ export async function generateShareImage(q, styleName = "classic") {
   const W = 1080, PAD = 72;
   const MIN_H = 1080;
 
+  // Canvas text doesn't wait for a font to load, and nothing else on the page uses
+  // Playfair, so ask for the exact faces or the first image comes out in Georgia.
+  await Promise.all([
+    "italic 48px 'Playfair Display'", "bold 48px 'Playfair Display'", "400 26px 'Satoshi'",
+  ].map(f => document.fonts.load(f).catch(() => {})));
   await document.fonts.ready;
 
   // Use an offscreen canvas to measure text before deciding final height

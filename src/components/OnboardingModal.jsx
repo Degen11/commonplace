@@ -1,7 +1,7 @@
 import { useState, createElement } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { motion, AnimatePresence } from "motion/react";
-import { Sparkles, Layers, Gauge, ArrowRight } from "lucide-react";
+import { ListChecks, Layers, Gauge, ArrowRight } from "lucide-react";
 import { LS_ONBOARDED, MOBILE_BREAKPOINT_PX } from "../config";
 import { loadString, saveString } from "../utils/storage";
 import { CP_ACCENT, FONT_SANS, CP_ACCENT_ON } from "./styles";
@@ -10,7 +10,7 @@ import ConfidenceTag from "./ConfidenceTag";
 
 const STEPS = [
   {
-    Icon: Sparkles,
+    Icon: ListChecks,
     title: "Your quotes, organized",
     body: "Each entry was checked against a local database of 3,700+ quotes, looked up online, or identified by AI. Click any source or category cell to fix it by hand.",
   },

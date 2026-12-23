@@ -5,7 +5,7 @@ import { Popover } from "@base-ui/react/popover";
 import { useDroppable } from "@dnd-kit/core";
 import {
   Plus, Trash2, ChevronLeft, ChevronRight, Library, Pencil, X,
-  Bookmark, Wand2, Loader2, Copy, Download, Ellipsis,
+  Bookmark, Shapes, Loader2, Copy, Download, Ellipsis,
 } from "lucide-react";
 import { FONT_SANS, styles } from "./styles";
 import { ICON_OPTIONS, getIcon } from "./collectionIcons";
@@ -627,7 +627,7 @@ export default function CollectionsSidebar({
                 onClick={() => setIsSmartGrouping(true)}
                 style={sidebarStyles.sidebarToolBtn}
               >
-                <Wand2 size={14} strokeWidth={1.75} style={sidebarStyles.sidebarToolIcon} /> Smart group
+                <Shapes size={14} strokeWidth={1.75} style={sidebarStyles.sidebarToolIcon} /> Smart group
               </button>
             )}
           </div>

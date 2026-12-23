@@ -1,6 +1,6 @@
 import {
   FolderOpen, Heart, Bookmark, Star, Flame, Zap, Lightbulb, BookOpen,
-  Coffee, Music, Feather, Leaf, Globe, Sparkles, GraduationCap, Rocket,
+  Coffee, Music, Feather, Leaf, Globe, Mountain, GraduationCap, Rocket,
   Quote, Compass, Crown, Gem,
 } from "lucide-react";
 
@@ -19,7 +19,7 @@ export const ICON_OPTIONS = [
   { name: "Feather", Component: Feather },
   { name: "Leaf", Component: Leaf },
   { name: "Globe", Component: Globe },
-  { name: "Sparkles", Component: Sparkles },
+  { name: "Mountain", Component: Mountain },
   { name: "GraduationCap", Component: GraduationCap },
   { name: "Rocket", Component: Rocket },
   { name: "Quote", Component: Quote },
@@ -29,6 +29,8 @@ export const ICON_OPTIONS = [
 ];
 
 const ICON_MAP = Object.fromEntries(ICON_OPTIONS.map(i => [i.name, i.Component]));
+// No longer offered, but collections saved with it still need an icon
+ICON_MAP.Sparkles = Mountain;
 
 export function getIcon(iconName) {
   return ICON_MAP[iconName] || FolderOpen;

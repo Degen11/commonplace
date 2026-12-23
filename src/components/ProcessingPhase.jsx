@@ -4,7 +4,7 @@ import { styles, FONT_SANS, CLR_AMBER, CLR_EMERALD, CLR_VIOLET } from "./styles"
 import CatDot from "./CatDot";
 import { processingStyles } from "./processingPhaseStyles";
 import { getCatColor } from "../data/constants";
-import { ArrowRight, CircleCheckBig, Database, Globe, Sparkles, TriangleAlert } from "lucide-react";
+import { ArrowRight, Bot, CircleCheckBig, Database, Globe, TriangleAlert } from "lucide-react";
 import Logo from "./Logo";
 import Wordmark from "./Wordmark";
 import { pluralize } from "../utils/helpers";
@@ -191,7 +191,7 @@ export default function ProcessingPhase({
                 )}
                 {stats.api > 0 && (
                   <div style={statChipStyle}>
-                    <Sparkles size={13} strokeWidth={1.5} color={CLR_VIOLET} />
+                    <Bot size={13} strokeWidth={1.5} color={CLR_VIOLET} />
                     {stats.api} identified by AI
                   </div>
                 )}

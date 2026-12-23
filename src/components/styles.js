@@ -588,7 +588,7 @@ export const baseCSS = `
     .mobile-sort-drop{left:auto !important;right:0 !important;min-width:180px !important}
 
     /* BulkBar responsive — allow wrapping on mobile */
-    .bulk-bar-mobile{flex-wrap:wrap !important;width:calc(100vw - 16px) !important;gap:6px !important;padding:10px !important;bottom:8px !important}
+    .bulk-bar-mobile{flex-wrap:wrap !important;width:calc(100vw - 16px) !important;gap:2px !important;padding:6px !important;bottom:8px !important}
   }
 
   /* Touch-only devices (phones and tablets alike): hover styles above are gated

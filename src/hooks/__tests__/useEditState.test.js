@@ -75,7 +75,6 @@ describe("useEditState", () => {
       expect(result.current.selected).toEqual(new Set());
       expect(result.current.bulkEditCat).toBe("");
       expect(result.current.bulkEditSource).toBe("");
-      expect(result.current.reviewQueue).toEqual([]);
       expect(result.current.confirmBulkDel).toBe(false);
       expect(result.current.savedPulse).toBe(null);
       expect(result.current.lastSelectedIndex.current).toBe(null);
@@ -145,50 +144,6 @@ describe("useEditState", () => {
       // Not an empty source stamped "high"
       expect(q1.source).toBe("Maybe Seneca");
       expect(q1.confidence).toBe("low");
-    });
-
-    it("advances review queue after saving", () => {
-      const quotes = [
-        makeQuote("q1", { confidence: "low" }),
-        makeQuote("q2", { confidence: "low" }),
-        makeQuote("q3", { confidence: "low" }),
-      ];
-      const localProps = createDefaultProps(quotes);
-      // Mock querySelector to return null (no DOM in test)
-      vi.spyOn(document, "querySelector").mockReturnValue(null);
-
-      const { result } = renderHook(() => useEditState(localProps));
-
-      // Set up review queue manually
-      act(() => result.current.setReviewQueue(["q1", "q2", "q3"]));
-      act(() => result.current.startEditing("q1"));
-      act(() => result.current.saveEdit("q1", "Fixed text", "Known source", "Book"));
-
-      // q1 should be removed from queue
-      expect(result.current.reviewQueue).toEqual(["q2", "q3"]);
-
-      // After timeout, next item should be opened for editing
-      act(() => vi.advanceTimersByTime(200));
-      expect(result.current.editingId).toBe("q2");
-
-      document.querySelector.mockRestore();
-    });
-
-    it("shows success toast when review queue is completed", () => {
-      const localProps = createDefaultProps();
-      const { result } = renderHook(() => useEditState(localProps));
-
-      act(() => result.current.setReviewQueue(["q1"]));
-      act(() => result.current.startEditing("q1"));
-      act(() => result.current.saveEdit("q1", "Fixed", "Source", "Book"));
-
-      expect(result.current.reviewQueue).toEqual([]);
-      expect(localProps.showToast).toHaveBeenCalledWith(
-        "Review complete — all quotes updated!",
-        null,
-        null,
-        "success"
-      );
     });
   });
 
@@ -535,101 +490,6 @@ describe("useEditState", () => {
       rerender({ ...props, quotes: newQuotes, filtered: newQuotes, visibleFiltered: newQuotes });
 
       expect(result.current.inlineEdit).toBe(null);
-    });
-  });
-
-  // ── 12. Review queue cleanup ──
-
-  describe("review queue cleanup", () => {
-    it("removes deleted quote IDs from the review queue", () => {
-      const { result, rerender } = renderHook(
-        (p) => useEditState(p),
-        { initialProps: props }
-      );
-
-      act(() => result.current.setReviewQueue(["q1", "q2", "q3"]));
-      expect(result.current.reviewQueue).toEqual(["q1", "q2", "q3"]);
-
-      const newQuotes = [makeQuote("q1"), makeQuote("q3")];
-      rerender({ ...props, quotes: newQuotes, filtered: newQuotes, visibleFiltered: newQuotes });
-
-      expect(result.current.reviewQueue).toEqual(["q1", "q3"]);
-    });
-  });
-
-  // ── 13. startReviewFlow ──
-
-  describe("startReviewFlow", () => {
-    it("returns attention IDs sorted by confidence (low before medium)", () => {
-      const quotes = [
-        makeQuote("q1", { confidence: "high", category: "Book" }),
-        makeQuote("q2", { confidence: "medium", category: "Film" }),
-        makeQuote("q3", { confidence: "low", category: "Book" }),
-        makeQuote("q4", { confidence: "low", category: "Unknown" }),
-      ];
-      const localProps = createDefaultProps(quotes);
-      vi.spyOn(document, "querySelector").mockReturnValue(null);
-
-      const { result } = renderHook(() => useEditState(localProps));
-
-      let attentionIds;
-      act(() => {
-        attentionIds = result.current.startReviewFlow();
-      });
-
-      // Only low confidence and Unknown category should be included
-      expect(attentionIds).toContain("q3");
-      expect(attentionIds).toContain("q4");
-      expect(attentionIds).not.toContain("q1"); // high confidence, known category
-      // q2 is medium confidence, not low, and not Unknown category
-      expect(attentionIds).not.toContain("q2");
-
-      // Low confidence items should come first (CONF_ORDER: low=0)
-      expect(attentionIds[0]).toBe("q3");
-
-      // Review queue should be set
-      expect(result.current.reviewQueue).toEqual(attentionIds);
-
-      document.querySelector.mockRestore();
-    });
-
-    it("includes Unknown category quotes regardless of confidence", () => {
-      const quotes = [
-        makeQuote("q1", { confidence: "high", category: "Unknown" }),
-        makeQuote("q2", { confidence: "high", category: "Book" }),
-      ];
-      const localProps = createDefaultProps(quotes);
-      vi.spyOn(document, "querySelector").mockReturnValue(null);
-
-      const { result } = renderHook(() => useEditState(localProps));
-
-      let attentionIds;
-      act(() => {
-        attentionIds = result.current.startReviewFlow();
-      });
-
-      expect(attentionIds).toContain("q1");
-      expect(attentionIds).not.toContain("q2");
-
-      document.querySelector.mockRestore();
-    });
-
-    it("opens the first attention item for editing after timeout", () => {
-      const quotes = [
-        makeQuote("q1", { confidence: "low" }),
-        makeQuote("q2", { confidence: "low" }),
-      ];
-      const localProps = createDefaultProps(quotes);
-      vi.spyOn(document, "querySelector").mockReturnValue(null);
-
-      const { result } = renderHook(() => useEditState(localProps));
-
-      act(() => result.current.startReviewFlow());
-      act(() => vi.advanceTimersByTime(200));
-
-      expect(result.current.editingId).toBe("q1");
-
-      document.querySelector.mockRestore();
     });
   });
 });

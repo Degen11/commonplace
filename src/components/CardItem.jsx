@@ -73,6 +73,59 @@ const CardItem = memo(function CardItem({
   const gestureProps = isMobile ? mergeHandlers(longPress, swipeHandlers) : listeners;
   const interactionProps = isEd || isInlineEditing ? {} : gestureProps;
 
+  // ── Pieces both layouts share ──
+  const editingSource = isInlineEditing && inlineEditField === "source";
+  const sourcePulse = clsx({ "save-pulse": isSavedPulse && savedPulseField === "source" });
+
+  const sourceField = editingSource
+    ? <InlineSourceInput initial={unknown ? "" : q.source} onSave={val => saveInlineField(q.id, "source", val)} onCancel={() => setInlineEdit(null)} showHint={false} />
+    : unknown
+      ? <button className="add-src-btn" style={styles.addSrcBtn} onClick={startSourceEdit}>
+          <Plus size={11} strokeWidth={2.5} aria-hidden="true" /> Add source
+        </button>
+      : <span className="inline-src" style={styles.srcStack} onClick={startSourceEdit}>
+          <span style={styles.srcPrimary}>
+            <HighlightText text={primary} term={searchTerm} />
+            {showConfidence && <ConfidenceTag confidence={q.confidence} />}
+          </span>
+          {!isMobile && secondary && <span style={styles.srcSecondary}><HighlightText text={secondary} term={searchTerm} /></span>}
+        </span>;
+
+  const categoryField = (
+    <div style={{ position: "relative", flexShrink: 0 }}>
+      <span className={clsx("inline-cat", { "save-pulse": isSavedPulse && savedPulseField === "category" })} style={{ ...styles.tag, background: col.bg, color: col.text, display: "inline-flex", alignItems: "center", gap: 2 }} onClick={e => { e.stopPropagation(); if (!isEd) setInlineEdit({ id: q.id, field: "category" }); }} title="Click to change category">{q.category}</span>
+      {!isMobile && <ChevronDown className="edit-hint" size={10} strokeWidth={2} color={col.text} style={{ position: "absolute", left: "calc(100% + 4px)", top: "50%", marginTop: -5 }} />}
+      {isInlineEditing && inlineEditField === "category" && (
+        <InlineCategorySelect current={q.category} allCats={allCats} customCats={customCats} onSave={val => saveInlineField(q.id, "category", val)} onCancel={() => setInlineEdit(null)} />
+      )}
+    </div>
+  );
+
+  const checkbox = (
+    <div
+      className="check-div card-chk"
+      style={{ ...styles.check, ...(isSel ? styles.checkOn : {}), width: isMobile ? 22 : 16, height: isMobile ? 22 : 16 }}
+      role="checkbox"
+      aria-checked={isSel}
+      aria-label="Select quote"
+      tabIndex={0}
+      onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }}
+      onClick={(e) => { e.currentTarget.blur(); toggleSel(q.id, e.shiftKey); }}
+      onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleSel(q.id, e.shiftKey); } }}
+    >
+      {isSel && <Check size={isMobile ? 14 : 10} strokeWidth={3} color="#fff" />}
+    </div>
+  );
+
+  const menu = (
+    <OverflowMenu
+      q={q}
+      actionProps={actionProps}
+      isOpen={menuOpen}
+      onToggle={() => setMenuOpen(prev => !prev)}
+    />
+  );
+
   return (
     <div ref={setNodeRef} style={{ position: "relative", borderRadius: 6, ...(isInlineEditing && inlineEditField === "category" ? { zIndex: 1 } : {}), ...(isDragging ? { opacity: 0.35, transform: "scale(0.97)", filter: "grayscale(0.3)", transition: "opacity .2s, transform .2s, filter .2s" } : {}) }}>
       {/* Swipe hint background — only rendered during active swipe */}
@@ -98,6 +151,7 @@ const CardItem = memo(function CardItem({
       {...attributes}
       style={{
         ...cardStyles.card,
+        ...(isMobile ? cardStyles.cardMobile : {}),
         ...(isSel ? { outline: "2px solid var(--cp-info)", outlineOffset: -2 } : {}),
         ...(needsAtt && sortBy === "confidence" ? { background: "var(--cp-bg-attention)" } : {}),
         ...(isDeleting ? { animation: "exitSlideLeft .18s ease forwards" } : {}),
@@ -122,65 +176,43 @@ const CardItem = memo(function CardItem({
             <p style={{ ...cardStyles.txt, ...(isMobile ? cardStyles.txtMobile : {}), cursor: "text" }} onClick={() => { if (!isEd) startEditing(q.id); }}>
               {(() => { const full = displayText(q); const truncatable = full.length > QUOTE_TRUNCATE_CHARS; const shown = truncatable && !expanded ? full.slice(0, QUOTE_TRUNCATE_CHARS).replace(/\s+\S*$/, "") + "\u2026" : full; return (<><HighlightText text={shown} term={searchTerm} />{truncatable && (<button onClick={e => { e.stopPropagation(); setExpanded(v => !v); }} style={{ background: "none", border: "none", color: "var(--cp-text-muted)", cursor: "pointer", fontSize: 12, fontFamily: "inherit", padding: "0 4px", marginLeft: 4, opacity: 0.7 }}>{expanded ? "less" : "more"}</button>)}</>); })()}
             </p>
-            <div className={clsx({ "save-pulse": isSavedPulse && savedPulseField === "source" })} style={cardStyles.srcRow}>
-              {isInlineEditing && inlineEditField === "source"
-                ? <InlineSourceInput initial={unknown ? "" : q.source} onSave={val => saveInlineField(q.id, "source", val)} onCancel={() => setInlineEdit(null)} showHint={false} />
-                : unknown
-                  ? <button className="add-src-btn" style={styles.addSrcBtn} onClick={startSourceEdit}>
-                      <Plus size={11} strokeWidth={2.5} aria-hidden="true" /> Add source
-                    </button>
-                  : <>
-                      <span className="inline-src" style={styles.srcStack} onClick={startSourceEdit}>
-                        <span style={styles.srcPrimary}>
-                          <HighlightText text={primary} term={searchTerm} />
-                          {showConfidence && <ConfidenceTag confidence={q.confidence} />}
-                        </span>
-                        {secondary && <span style={styles.srcSecondary}><HighlightText text={secondary} term={searchTerm} /></span>}
-                      </span>
-                      <Pencil className="edit-hint" size={10} strokeWidth={1.5} color="var(--cp-text-faint)" />
-                    </>
-              }
-            </div>
+            {!isMobile && (
+              <div className={sourcePulse} style={cardStyles.srcRow}>
+                {sourceField}
+                {!editingSource && !unknown && <Pencil className="edit-hint" size={10} strokeWidth={1.5} color="var(--cp-text-faint)" />}
+              </div>
+            )}
           </>
         )
       }
-      {!(isEd && !isMobile) && (
+      {isMobile ? (
+        /* Phones: source over category and work, actions beside both, so more cards fit */
+        <div style={cardStyles.metaMobile}>
+          {checkbox}
+          <div style={cardStyles.metaLines}>
+            <div className={sourcePulse} style={cardStyles.srcRow}>{sourceField}</div>
+            <div style={cardStyles.catRow}>
+              {categoryField}
+              {!editingSource && secondary && <span style={cardStyles.workLine}><HighlightText text={secondary} term={searchTerm} /></span>}
+            </div>
+          </div>
+          <div style={cardStyles.actsMobile}>
+            <FavBtn q={q} onFav={actionProps.onFav} />
+            {menu}
+          </div>
+        </div>
+      ) : !isEd && (
         <div style={cardStyles.foot}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-            <div
-              className="check-div card-chk"
-              style={{ ...styles.check, ...(isSel ? styles.checkOn : {}), width: isMobile ? 22 : 16, height: isMobile ? 22 : 16 }}
-              role="checkbox"
-              aria-checked={isSel}
-              aria-label="Select quote"
-              tabIndex={0}
-              onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }}
-              onClick={(e) => { e.currentTarget.blur(); toggleSel(q.id, e.shiftKey); }}
-              onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleSel(q.id, e.shiftKey); } }}
-            >
-              {isSel && <Check size={isMobile ? 14 : 10} strokeWidth={3} color="#fff" />}
-            </div>
-            <div style={{ position: "relative" }}>
-              <span className={clsx("inline-cat", { "save-pulse": isSavedPulse && savedPulseField === "category" })} style={{ ...styles.tag, background: col.bg, color: col.text, display: "inline-flex", alignItems: "center", gap: 2, ...(isMobile ? { padding: "4px 10px", fontSize: 12 } : {}) }} onClick={e => { e.stopPropagation(); if (!isEd) setInlineEdit({ id: q.id, field: "category" }); }} title="Click to change category">{q.category}</span>
-              <ChevronDown className="edit-hint" size={10} strokeWidth={2} color={col.text} style={{ position: "absolute", left: "calc(100% + 4px)", top: "50%", marginTop: -5 }} />
-              {isInlineEditing && inlineEditField === "category" && (
-                <InlineCategorySelect current={q.category} allCats={allCats} customCats={customCats} onSave={val => saveInlineField(q.id, "category", val)} onCancel={() => setInlineEdit(null)} />
-              )}
-            </div>
+            {checkbox}
+            {categoryField}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 2, marginRight: -6 }}>
             {/* A saved favorite is information, so it stays at full strength */}
-            <div className="ca" style={{ ...cardStyles.acts, ...(isMobile || q.favorite ? { opacity: 1 } : {}) }}>
+            <div className="ca" style={{ ...cardStyles.acts, ...(q.favorite ? { opacity: 1 } : {}) }}>
               <FavBtn q={q} onFav={actionProps.onFav} />
             </div>
-            <div className="ca" style={{ ...cardStyles.acts, ...(isMobile ? { opacity: 1 } : {}) }}>
-              <OverflowMenu
-                q={q}
-                actionProps={actionProps}
-                isOpen={menuOpen}
-                onToggle={() => setMenuOpen(prev => !prev)}
-              />
-            </div>
+            <div className="ca" style={cardStyles.acts}>{menu}</div>
           </div>
         </div>
       )}

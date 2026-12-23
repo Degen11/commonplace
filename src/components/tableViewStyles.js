@@ -35,5 +35,13 @@ export const tableStyles = {
 
   favMark:{display:"inline-block",verticalAlign:"-1px",marginLeft:6,color:"var(--cp-fav-accent)"},
 
-  rowAct:{flex:"0 0 36px",display:"flex",justifyContent:"flex-end",alignItems:"center",position:"relative"},
+  // Padding and matching negative margin: a bigger click target, same layout
+  colSort:{display:"inline-flex",alignItems:"center",gap:4,padding:"6px 8px",margin:"-6px -8px",borderRadius:4,cursor:"pointer",color:"var(--cp-text-muted)",userSelect:"none"},
+
+  colSortOn:{color:"var(--cp-text)",fontWeight:700},
+
+  colSortArrow:{color:"var(--cp-accent)",flexShrink:0},
+
+  // Its width lives in baseCSS (.row-act): the hover buttons need room only where they show
+  rowAct:{display:"flex",justifyContent:"flex-end",alignItems:"center",position:"relative"},
 };

@@ -1,20 +1,10 @@
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { loadString } from "../utils/storage";
+import { formatRelativeTime } from "../utils/helpers";
 import { LS_SYNC_ENGAGED } from "../config";
 import { Z } from "../data/constants";
 import { CLR_GREEN } from "./styles";
-
-function formatRelativeTime(date) {
-  if (!date) return null;
-  const seconds = Math.round((Date.now() - date.getTime()) / 1000);
-  if (seconds < 10) return "just now";
-  if (seconds < 60) return `${seconds}s ago`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  return `${hours}h ago`;
-}
 
 export default function SyncPill({ syncStatus, lastSynced, onManualSync, onOpenSync, pillStyles }) {
   const [hovered, setHovered] = useState(false);

@@ -19,7 +19,7 @@ vi.mock("../../utils/storage", () => ({
 
 function setup(props = {}) {
   const showToast = vi.fn();
-  render(<DeviceLinkModal onClose={vi.fn()} syncStatus="synced" onRetry={vi.fn()} showToast={showToast} {...props} />);
+  render(<DeviceLinkModal onClose={vi.fn()} syncStatus="synced" quoteCount={24} lastSynced={new Date()} onSyncNow={vi.fn()} showToast={showToast} {...props} />);
   return { showToast };
 }
 
@@ -86,5 +86,23 @@ describe("DeviceLinkModal", () => {
     setup();
     expect(screen.getByText(/Cloud sync is unavailable/i)).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: "Device code to link" })).toBeNull();
+  });
+});
+
+describe("DeviceLinkModal — backup status", () => {
+  it("says what is backed up and syncs on demand", () => {
+    const onSyncNow = vi.fn();
+    setup({ onSyncNow });
+    expect(screen.getByRole("status").textContent).toBe("24 quotes backed up just now");
+    fireEvent.click(screen.getByRole("button", { name: "Sync now" }));
+    expect(onSyncNow).toHaveBeenCalledOnce();
+  });
+
+  it("doesn't claim a backup that failed or hasn't happened", () => {
+    for (const syncStatus of ["error", "idle"]) {
+      setup({ syncStatus });
+      expect(screen.getByRole("status").textContent).not.toMatch(/backed up/);
+      cleanup();
+    }
   });
 });

@@ -32,3 +32,22 @@ describe("OverflowMenu", () => {
     for (const label of ["Favorite", "Re-identify", "Delete"]) expect(screen.getByText(label)).toBeDefined();
   });
 });
+
+describe("OverflowMenu collections", () => {
+  it("ticks the collections a quote is in, and a click adds or removes it", () => {
+    const onAddToCollection = vi.fn(), onRemoveFromCollection = vi.fn();
+    render(<OverflowMenu q={q} isOpen onToggle={vi.fn()} actionProps={{
+      reidentifying: new Set(), onAddToCollection, onRemoveFromCollection,
+      collections: [{ id: "c1", name: "Mornings", quoteIds: ["q1"] }, { id: "c2", name: "Films", quoteIds: [] }],
+    }} />);
+    expect(screen.getByText("In 1")).toBeDefined();
+    fireEvent.click(screen.getByText("Collections"));
+
+    const [mornings, films] = screen.getAllByRole("menuitemcheckbox");
+    expect([mornings, films].map(x => x.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    fireEvent.click(films);
+    expect(onAddToCollection).toHaveBeenCalledWith("c2", ["q1"]);
+    fireEvent.click(mornings);
+    expect(onRemoveFromCollection).toHaveBeenCalledWith("c1", ["q1"]);
+  });
+});

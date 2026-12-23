@@ -366,6 +366,18 @@ export const baseCSS = `
   /* Keyboard reveal: without this, tabbing lands a focus ring on an invisible button */
   .overflow-btn:focus-visible{opacity:1}
   .qrow:focus-within .overflow-btn,.qcard:focus-within .overflow-btn{opacity:1}
+  /* Row buttons: Copy and favorite join the ··· menu on row hover or focus. The
+     column reserves their space, so they never cover the category. */
+  .row-act{flex:0 0 36px}
+  .row-quick{display:none}
+  @media(hover:hover) and (min-width:641px){
+    .row-act{flex-basis:82px}
+    .row-quick{display:inline-flex;opacity:0;transition:opacity .12s ease}
+    .qrow:hover .row-quick,.qrow:focus-within .row-quick{opacity:1}
+    .col-sort:hover{color:var(--cp-text) !important}
+  }
+  .col-sort:focus-visible,.export-scope:focus-visible{outline:2px solid var(--cp-focus-ring);outline-offset:0}
+
   .overflow-menu-item svg{transition:color .15s ease}
   @media(hover:hover){
     .overflow-menu-item:hover{background:var(--cp-bg-hover) !important}
@@ -622,7 +634,9 @@ export const baseCSS = `
      checkboxes get an invisible ::before hit area so the layout doesn't shift;
      rows in menus and the mobile bulk bar grow for real. */
   @media(pointer:coarse){
-    .check-div,.checkbox-visual,.overflow-btn,.attention-dismiss,.bar-dismiss{position:relative}
+    .check-div,.checkbox-visual,.overflow-btn,.attention-dismiss,.bar-dismiss,.cards-mobile .inline-cat{position:relative}
+    .cards-mobile .inline-cat::before{content:"";position:absolute;inset:-5px -6px -12px}
+    .export-scope,.review-chip,.review-btn{min-height:44px}
     .check-div::before{content:"";position:absolute;inset:-11px}
     .checkbox-visual::before{content:"";position:absolute;inset:-14px}
     .overflow-btn::before,.attention-dismiss::before,.bar-dismiss::before{content:"";position:absolute;inset:min(0px,calc((44px - 100%) / -2))}
@@ -791,4 +805,11 @@ export const cardStyles = {
   txt:{fontSize:15,lineHeight:1.55,color:"var(--cp-text)",marginBottom:10,whiteSpace:"pre-wrap"},
   txtMobile:{fontSize:17,lineHeight:1.5,letterSpacing:"-0.005em"},
   srcRow:{display:"flex",alignItems:"center",gap:6,minWidth:0},
+  // Phones: the buttons bring their own 44px of height, hence the tighter bottom
+  cardMobile:{padding:"14px 16px 10px"},
+  metaMobile:{display:"flex",alignItems:"center",gap:8},
+  metaLines:{flex:1,minWidth:0,display:"flex",flexDirection:"column",gap:5},
+  catRow:{display:"flex",alignItems:"center",gap:8,minWidth:0},
+  workLine:{minWidth:0,fontSize:12,color:"var(--cp-text-muted)",lineHeight:1.4,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"},
+  actsMobile:{display:"flex",flexShrink:0,marginRight:-12},
 };

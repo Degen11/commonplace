@@ -10,10 +10,10 @@ const GROUPS = [
   { entries: [entry("d"), entry("e")], minScore: 0.7, maxScore: 0.85 },
 ];
 
-function setup(dupeGroups = GROUPS) {
+function setup(dupeGroups = GROUPS, props = {}) {
   const onClose = vi.fn();
   const onDeleteQuotes = vi.fn();
-  render(<CollectionDupeModal dupeGroups={dupeGroups} onClose={onClose} onDeleteQuotes={onDeleteQuotes} />);
+  render(<CollectionDupeModal dupeGroups={dupeGroups} onClose={onClose} onDeleteQuotes={onDeleteQuotes} {...props} />);
   return { onClose, onDeleteQuotes };
 }
 
@@ -92,7 +92,7 @@ describe("CollectionDupeModal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("'Keep first, remove rest' keeps the first entry of each unresolved group", () => {
+  it("'Keep suggested, remove rest' keeps the first entry when nothing sets the versions apart", () => {
     const { onDeleteQuotes, onClose } = setup();
 
     // Resolve group 2 first — it must not be touched again
@@ -101,10 +101,24 @@ describe("CollectionDupeModal", () => {
     // Let the effect that syncs the resolved-groups ref run
     act(() => {});
 
-    fireEvent.click(screen.getByText("Keep first, remove rest"));
+    fireEvent.click(screen.getByText("Keep suggested, remove rest"));
 
     expect(onDeleteQuotes).toHaveBeenCalledTimes(1);
     expect(onDeleteQuotes).toHaveBeenCalledWith(["b", "c"]);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("suggests the version that is a favorite or in collections, and keeps that one in bulk", () => {
+    const { onDeleteQuotes } = setup(GROUPS, {
+      quotes: [{ id: "b", favorite: true }],
+      collections: [{ id: "c1", quoteIds: ["c", "e"] }],
+    });
+    expect(screen.getByText("Favorite")).toBeDefined();
+    expect(screen.getAllByText("In 1 collection")).toHaveLength(2);
+    expect(screen.getAllByText("Suggested")).toHaveLength(2);
+
+    fireEvent.click(screen.getByText("Keep suggested, remove rest"));
+    // The favorite beats the one that's only in a collection
+    expect(onDeleteQuotes).toHaveBeenCalledWith(["a", "c", "d"]);
   });
 });

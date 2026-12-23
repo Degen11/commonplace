@@ -123,6 +123,11 @@ export function splitSource(source) {
   return { primary: s, secondary: "" };
 }
 
+/** The one rule for "needs review": a low-confidence match, or no category. */
+export function needsReview(q) {
+  return q.confidence === "low" || q.category === "Unknown";
+}
+
 /** True when a quote has no real attribution yet. */
 export function isUnknownSource(source) {
   return !source || !source.trim() || source === UNKNOWN_SOURCE;

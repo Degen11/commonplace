@@ -14,7 +14,7 @@ export default function ResultsModals({
   shareImageQuote, setShareImageQuote, showToast,
   confirmClear, setConfirmClear, handleClear, quotesLength, onExportBeforeClear,
   confirmBulkDel, setConfirmBulkDel, bulkDel, selectedSize,
-  collectionDupes, setCollectionDupes, handleDupeDeleteBatch,
+  collectionDupes, setCollectionDupes, handleDupeDeleteBatch, quotes, collections,
 }) {
   return (
     <>
@@ -22,6 +22,8 @@ export default function ResultsModals({
         dupeGroups={collectionDupes}
         onClose={() => setCollectionDupes([])}
         onDeleteQuotes={handleDupeDeleteBatch}
+        quotes={quotes}
+        collections={collections}
       />
 
       {showShortcuts && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}

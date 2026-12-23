@@ -1,7 +1,13 @@
-import { X, Library } from "lucide-react";
+import { useState } from "react";
+import { X, Library, Check } from "lucide-react";
 import { getCatColor } from "../data/constants";
 import { styles, CP_ACCENT } from "./styles";
-import { pluralize } from "../utils/helpers";
+import { emptyStyles } from "./emptyStateStyles";
+import { pluralize, toggleInSet } from "../utils/helpers";
+import { splitSource, isUnknownSource } from "../utils/quotes";
+import { displayText } from "../utils/export";
+
+const STARTER_COUNT = 4;
 
 // Inline SVG illustration — empty collection (open folder with documents)
 function EmptyCollectionIllustration() {
@@ -54,6 +60,61 @@ function NoResultsIllustration() {
   );
 }
 
+// An empty collection offers a few of your own quotes to start it with
+function CollectionStarter({ name, quotes, onAdd, onBrowseAll, isMobile }) {
+  const [picked, setPicked] = useState(new Set());
+  const picks = [...quotes].sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite)).slice(0, STARTER_COUNT);
+  // Quotes can disappear while this is open (another tab, a sync)
+  const pickedIds = picks.filter(q => picked.has(q.id)).map(q => q.id);
+
+  return (
+    <div style={emptyStyles.starter}>
+      <p style={emptyStyles.title}>Start “{name}” with a few quotes</p>
+      <p style={emptyStyles.starterHint}>
+        {picks[0].favorite ? "Your favorites come first. " : ""}
+        {isMobile
+          ? "You can add more any time from a quote’s ··· menu."
+          : "You can drag more in from All quotes any time."}
+      </p>
+      <div role="group" aria-label="Quotes to add" style={emptyStyles.starterList}>
+        {picks.map((q, i) => {
+          const on = picked.has(q.id);
+          return (
+            <button
+              key={q.id}
+              type="button"
+              role="checkbox"
+              aria-checked={on}
+              className="starter-row"
+              onClick={() => setPicked(p => toggleInSet(p, q.id))}
+              style={{ ...emptyStyles.starterRow, ...(i > 0 ? emptyStyles.starterRowRule : {}), ...(on ? emptyStyles.starterRowOn : {}) }}
+            >
+              <span aria-hidden="true" style={{ ...styles.check, ...(on ? styles.checkOn : {}) }}>
+                {on && <Check size={10} strokeWidth={3} color="#fff" />}
+              </span>
+              <span style={{ minWidth: 0 }}>
+                <span style={emptyStyles.starterText}>{displayText(q)}</span>
+                {!isUnknownSource(q.source) && <span style={emptyStyles.starterSource}>{splitSource(q.source).primary}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
+        <button
+          className="hov-accent-solid"
+          disabled={pickedIds.length === 0}
+          onClick={() => onAdd(pickedIds)}
+          style={{ ...emptyStyles.starterAdd, ...(pickedIds.length === 0 ? { opacity: 0.4, cursor: "default" } : {}) }}
+        >
+          {pickedIds.length > 0 ? `Add ${pluralize(pickedIds.length, "quote")}` : "Add quotes"}
+        </button>
+        <button className="hdr-btn" onClick={onBrowseAll} style={emptyStyles.starterBrowse}>Browse all quotes</button>
+      </div>
+    </div>
+  );
+}
+
 export default function EmptyState({
   catFilter, setCatFilter,
   favFilter, setFavFilter,
@@ -64,9 +125,18 @@ export default function EmptyState({
   activeCollectionName,
   onBrowseAll,
   isMobile,
+  libraryQuotes = [], onAddQuotes,
 }) {
   const hasFilters = catFilter !== "All" || search || favFilter;
-  const isCollectionEmpty = activeCollectionName && !hasFilters;
+  const isCollectionEmpty = activeCollectionName && !hasFilters && totalCount === 0;
+
+  if (isCollectionEmpty && libraryQuotes.length > 0) {
+    return (
+      <div style={{ ...styles.empty, padding: "32px 0" }}>
+        <CollectionStarter name={activeCollectionName} quotes={libraryQuotes} onAdd={onAddQuotes} onBrowseAll={onBrowseAll} isMobile={isMobile} />
+      </div>
+    );
+  }
 
   return (
     <div style={{ ...styles.empty, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
@@ -78,7 +148,7 @@ export default function EmptyState({
           </p>
           <p style={{ fontSize: 13, lineHeight: 1.55, color: "var(--cp-text-muted)", marginBottom: 20, maxWidth: 340 }}>
             {isMobile
-              ? "In All quotes, open a quote’s ··· menu and tap Add to collection, or press and hold to pick several."
+              ? "In All quotes, open a quote’s ··· menu and tap Collections, or press and hold to pick several."
               : "In All quotes, drag a quote onto this collection in the sidebar, or tick a few and pick Collection."}
           </p>
           {onBrowseAll && (

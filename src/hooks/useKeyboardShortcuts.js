@@ -19,13 +19,12 @@ export default function useKeyboardShortcuts({
   showShortcuts, setShowShortcuts,
   showStats, showAddMore,
   showQuickInput, setShowQuickInput,
-  reviewQueue, setReviewQueue,
+  reviewOpen,
   selAll,
   visible, filtered, hasMore, loadMore,
   onFav, handleDelete, bulkDel,
   setEditingId, setSearch,
   lastSelectedIndex,
-  showToast,
 }) {
   // Pack all readable state into a single ref — avoids re-registering the
   // keydown listener on every state change while keeping reads fresh.
@@ -33,13 +32,16 @@ export default function useKeyboardShortcuts({
     phase, search, editingId, inlineEdit,
     selected, confirmClear, confirmBulkDel,
     showExport, showSort, showShortcuts, showStats, showAddMore, showQuickInput,
-    reviewQueue, selAll, visible, filtered, hasMore, loadMore, onFav, handleDelete, bulkDel,
+    reviewOpen, selAll, visible, filtered, hasMore, loadMore, onFav, handleDelete, bulkDel,
   });
 
   useEffect(() => {
     const handler = (e) => {
       if (e.target.matches("input, textarea, select")) return;
       const s = stateRef.current;
+
+      // The review dialog has its own keys, including Escape
+      if (s.reviewOpen) return;
 
       // Block all shortcuts except Escape when not in results phase
       if (s.phase !== "results" && e.key !== "Escape") return;
@@ -61,7 +63,6 @@ export default function useKeyboardShortcuts({
         }
         if (s.editingId) {
           setEditingId(null);
-          if (s.reviewQueue.length > 0) { setReviewQueue([]); showToast("Review paused"); }
           return;
         }
         if (s.search) {
@@ -151,7 +152,7 @@ export default function useKeyboardShortcuts({
 
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [stateRef, showToast, setEditingId, setSelected, setReviewQueue, setSearch,
+  }, [stateRef, setEditingId, setSelected, setSearch,
       setConfirmBulkDel, setConfirmClear, setShowExport, setShowSort,
       setShowShortcuts, setShowQuickInput, lastSelectedIndex]);
 }

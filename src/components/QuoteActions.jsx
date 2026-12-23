@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useState, createElement } from "react";
 import { Menu } from "@base-ui/react/menu";
 import clsx from "clsx";
 import { Star, Copy, Check, RefreshCw, Trash2, Share2, Ellipsis, FolderPlus, FolderMinus, ChevronRight } from "lucide-react";
 import { styles, CLR_EMERALD } from "./styles";
+import { getIcon } from "./collectionIcons";
+import { quoteActionStyles } from "./quoteActionsStyles";
 import { COPY_PULSE_MS } from "../config";
 import { Z } from "../data/constants";
 
@@ -35,7 +37,21 @@ export function FavBtn({ q, onFav }) {
   );
 }
 
-// showFavorite: the table has no star button of its own, so its menu carries the item.
+export function CopyBtn({ q, onCopy, copied }) {
+  return (
+    <button
+      className="act-btn ui-tip"
+      data-tip={copied ? "Copied" : "Copy quote"}
+      aria-label="Copy quote"
+      style={{ ...styles.actBtn, "--hover-color": "var(--cp-text)", ...(copied ? { color: CLR_EMERALD } : {}) }}
+      onClick={e => { e.stopPropagation(); onCopy(q); }}
+    >
+      {copied ? <Check size={16} strokeWidth={2} /> : <Copy size={16} strokeWidth={1.5} />}
+    </button>
+  );
+}
+
+// showFavorite: the table's star button only shows on hover, so its menu carries the item too.
 export function OverflowMenu({ q, actionProps, isOpen, onToggle, showFavorite = false }) {
   const [copyAnim, setCopyAnim] = useState(false);
   const [shareAnim, setShareAnim] = useState(false);
@@ -44,13 +60,14 @@ export function OverflowMenu({ q, actionProps, isOpen, onToggle, showFavorite = 
 
   const isReidentifying = actionProps.reidentifying.has(q.id);
   const collections = actionProps.collections || [];
+  const inCount = collections.filter(c => c.quoteIds.includes(q.id)).length;
 
   const menuItemStyle = styles.overflowMenuItem;
   const menuContentStyle = {
     background: "var(--cp-bg-card)",
     borderRadius: 6,
     boxShadow: "0 4px 16px rgba(0,0,0,.12), 0 0 0 1px rgba(0,0,0,.06)",
-    minWidth: 172,
+    minWidth: 220,
     zIndex: Z.DROPDOWN,
     padding: 4,
     animation: "menuIn .14s ease",
@@ -132,35 +149,42 @@ export function OverflowMenu({ q, actionProps, isOpen, onToggle, showFavorite = 
                       <span>Remove from collection</span>
                     </Menu.Item>
                   )}
-                  <div style={{ position: "relative" }}>
-                    <button
-                      className="overflow-menu-item"
-                      style={{ ...menuItemStyle, justifyContent: "space-between", background: "none", border: "none", width: "100%", fontFamily: "inherit" }}
-                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowCollections(prev => !prev); }}
-                    >
-                      <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                        <FolderPlus size={14} strokeWidth={1.5} />
-                        <span>Add to collection</span>
-                      </span>
-                      <ChevronRight size={12} strokeWidth={2} style={{ transform: showCollections ? "rotate(90deg)" : "none", transition: "transform .12s" }} />
-                    </button>
-                    {showCollections && (
-                      <div style={{ padding: "2px 4px 2px 24px" }}>
-                        {collections.map(c => (
-                          <Menu.Item
+                  <Menu.Item
+                    className="overflow-menu-item"
+                    closeOnClick={false}
+                    aria-expanded={showCollections}
+                    style={menuItemStyle}
+                    onClick={() => setShowCollections(prev => !prev)}
+                  >
+                    <FolderPlus size={14} strokeWidth={1.5} />
+                    <span>Collections</span>
+                    {inCount > 0 && <span style={quoteActionStyles.inCount}>In {inCount}</span>}
+                    <ChevronRight size={12} strokeWidth={2} style={{ ...quoteActionStyles.chevron, ...(inCount > 0 ? { marginLeft: 0 } : {}), ...(showCollections ? { transform: "rotate(90deg)" } : {}) }} />
+                  </Menu.Item>
+                  {showCollections && (
+                    <div style={quoteActionStyles.collectionList}>
+                      {collections.map(c => {
+                        const on = c.quoteIds.includes(q.id);
+                        return (
+                          <Menu.CheckboxItem
                             key={c.id}
                             className="overflow-menu-item"
-                            style={{ ...menuItemStyle, fontSize: 12, padding: "6px 10px" }}
-                            onClick={() => {
-                              actionProps.onAddToCollection(c.id, [q.id]);
-                            }}
+                            checked={on}
+                            closeOnClick={false}
+                            style={{ ...menuItemStyle, ...(on ? quoteActionStyles.collectionOn : {}) }}
+                            onCheckedChange={next => (next ? actionProps.onAddToCollection : actionProps.onRemoveFromCollection)(c.id, [q.id])}
                           >
-                            {c.name}
-                          </Menu.Item>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                            <span aria-hidden="true" style={{ ...styles.check, ...(on ? styles.checkOn : {}) }}>
+                              {on && <Check size={10} strokeWidth={3} color="#fff" />}
+                            </span>
+                            <span style={quoteActionStyles.collectionName}>{c.name}</span>
+                            {createElement(getIcon(c.icon), { size: 13, strokeWidth: 1.5, style: quoteActionStyles.collectionIcon })}
+                          </Menu.CheckboxItem>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <Menu.Separator style={styles.overflowMenuDivider} />
                 </>
               )}
               <Menu.Item

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, cleanup } from "@testing-library/react";
+import { render, cleanup, fireEvent, screen } from "@testing-library/react";
 
 // jsdom has no layout, so the real window virtualizer would render no rows —
 // hand back one virtual item per quote instead.
@@ -53,7 +53,7 @@ beforeEach(() => {
     actionProps: { reidentifying: new Set(), collections: [], onCopy: vi.fn(), onShareImage: vi.fn(), onFav: vi.fn() },
     compact: false, showConfidence: true,
     columnOrder: ["content", "source", "category"], setColumnOrder: vi.fn(),
-    sortBy: "default", isMobile: false,
+    sortBy: "default", setSortBy: vi.fn(), isMobile: false,
     savedPulse: null, deletingId: null,
     searchTerm: "", newQuoteHighlight: null,
   };
@@ -106,5 +106,27 @@ describe("TableView — drag stability", () => {
   it("renders every row the virtual rows hook hands back", () => {
     const { container } = renderTable();
     expect([...container.querySelectorAll(".qrow")].map(el => el.dataset.id)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("TableView — sorting from the headers", () => {
+  it("a header click sorts by that column, and a second one goes back to the default order", () => {
+    renderTable();
+    fireEvent.click(screen.getByRole("button", { name: "Sort by source" }));
+    expect(ctx.value.setSortBy).toHaveBeenLastCalledWith("source");
+
+    cleanup();
+    ctx.value = { ...ctx.value, sortBy: "source" };
+    renderTable();
+    const header = screen.getByRole("button", { name: "Sort by source" });
+    expect(header.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.keyDown(header, { key: "Enter" });
+    expect(ctx.value.setSortBy).toHaveBeenLastCalledWith("default");
+  });
+
+  it("rows have Copy and favorite buttons", () => {
+    const { row } = renderTable();
+    fireEvent.click(row("b").querySelector('[aria-label="Copy quote"]'));
+    expect(ctx.value.actionProps.onCopy).toHaveBeenCalledWith(QUOTES[1]);
   });
 });

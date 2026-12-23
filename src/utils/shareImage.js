@@ -1,10 +1,18 @@
+import { splitSource } from "./quotes";
+
+// Attribution: the author in the text color, the work under it in `attr`
+const AUTHOR_FONT = "500 40px 'Satoshi', -apple-system, sans-serif";
+const WORK_FONT = "400 32px 'Satoshi', -apple-system, sans-serif";
+const AUTHOR_LINE_H = 50;
+const WORK_LINE_H = 42;
+
 export const IMAGE_STYLES = {
   classic: {
     label: "Classic",
     bg: "#FAF8F4",
     accent: "#3C5775",
     text: "#1A1814",
-    attr: "#9A9590",
+    attr: "#6B6761",
     border: "#E8E3DA",
     quoteMark: "rgba(60,87,117,0.07)",
     brandColor: "#3C5775",
@@ -14,7 +22,7 @@ export const IMAGE_STYLES = {
     bg: "#1A1D23",
     accent: "#C9A87C",
     text: "#E8E3DA",
-    attr: "#8A8580",
+    attr: "#B5B0A8",
     border: "#2E3238",
     quoteMark: "rgba(201,168,124,0.08)",
     brandColor: "#C9A87C",
@@ -24,7 +32,7 @@ export const IMAGE_STYLES = {
     bg: "#FFFFFF",
     accent: "#222222",
     text: "#222222",
-    attr: "#888888",
+    attr: "#666666",
     border: "#E5E5E5",
     quoteMark: "rgba(0,0,0,0.03)",
     brandColor: "#222222",
@@ -56,7 +64,7 @@ export async function generateShareImage(q, styleName = "classic") {
   // Canvas text doesn't wait for a font to load, and nothing else on the page uses
   // Playfair, so ask for the exact faces or the first image comes out in Georgia.
   await Promise.all([
-    "italic 48px 'Playfair Display'", "bold 48px 'Playfair Display'", "400 26px 'Satoshi'",
+    "italic 48px 'Playfair Display'", "bold 48px 'Playfair Display'", "500 40px 'Satoshi'", "400 32px 'Satoshi'",
   ].map(f => document.fonts.load(f).catch(() => {})));
   await document.fonts.ready;
 
@@ -81,16 +89,12 @@ export async function generateShareImage(q, styleName = "classic") {
   const blockH = lines.length * lineH;
 
   // Measure attribution lines
-  const attrLineH = 38;
-  let attrLines = [];
-  if (q.source) {
-    mCtx.font = `400 26px 'Satoshi', -apple-system, sans-serif`;
-    const dash = "\u2014 ";
-    const dashW = mCtx.measureText(dash).width;
-    const attrMaxW = textMaxW - dashW;
-    attrLines = wrapText(mCtx, q.source, attrMaxW);
-  }
-  const attrBlockH = Math.max(attrLines.length, 1) * attrLineH;
+  const { primary: author, secondary: work } = splitSource(q.source);
+  mCtx.font = AUTHOR_FONT;
+  const authorLines = wrapText(mCtx, author, textMaxW);
+  mCtx.font = WORK_FONT;
+  const workLines = wrapText(mCtx, work, textMaxW);
+  const attrBlockH = authorLines.length * AUTHOR_LINE_H + workLines.length * WORK_LINE_H;
 
   // Calculate required height: top padding + quote mark area + quote + gap + attribution + gap + branding + bottom padding
   const quoteMarkSpace = 180;
@@ -142,26 +146,21 @@ export async function generateShareImage(q, styleName = "classic") {
 
   // Draw attribution (wrapped)
   const attrStartY = textStartY + blockH + gapAfterQuote;
-  if (attrLines.length > 0) {
-    ctx.font = `400 26px 'Satoshi', -apple-system, sans-serif`;
-    const dash = "\u2014 ";
-    const dashW = ctx.measureText(dash).width;
-
-    // Draw dash on first line
-    ctx.fillStyle = theme.accent;
-    ctx.fillText(dash, textX, attrStartY);
-
-    // Draw attribution text lines
-    ctx.fillStyle = theme.attr;
-    attrLines.forEach((line, i) => {
-      const x = i === 0 ? textX + dashW : textX;
-      ctx.fillText(line, x, attrStartY + i * attrLineH);
-    });
-  }
+  ctx.fillStyle = theme.text;
+  ctx.font = AUTHOR_FONT;
+  authorLines.forEach((line, i) => {
+    ctx.fillText(line, textX, attrStartY + i * AUTHOR_LINE_H);
+  });
+  ctx.fillStyle = theme.attr;
+  ctx.font = WORK_FONT;
+  const workStartY = attrStartY + authorLines.length * AUTHOR_LINE_H - 4;
+  workLines.forEach((line, i) => {
+    ctx.fillText(line, textX, workStartY + i * WORK_LINE_H);
+  });
 
   // Left accent bar alongside quote text
   const barTop = textStartY - lineH + 10;
-  const barBottom = attrStartY + (attrLines.length - 1) * attrLineH + 8;
+  const barBottom = textStartY + blockH - lineH + 12;
   ctx.fillStyle = theme.accent;
   ctx.beginPath();
   ctx.roundRect(PAD + 4, barTop, accentBarW, barBottom - barTop, accentBarW / 2);

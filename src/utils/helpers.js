@@ -79,3 +79,15 @@ export function mergeHandlers(a, b) {
 
 /** First letter uppercased, the rest untouched. */
 export const capitalize = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** "just now", "40s ago", "5m ago", "3h ago". Null without a date. */
+export function formatRelativeTime(date) {
+  if (!date) return null;
+  const seconds = Math.round((Date.now() - date.getTime()) / 1000);
+  if (seconds < 10) return "just now";
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours}h ago`;
+}

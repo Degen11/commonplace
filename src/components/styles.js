@@ -594,8 +594,12 @@ export const baseCSS = `
   /* Touch-only devices (phones and tablets alike): hover styles above are gated
      behind @media(hover:hover) so taps don't leave rows/cards stuck highlighted
      or lifted. Reveal what hover would normally reveal, and drop tooltips. */
+  .coll-menu{display:none}
   @media(hover:none){
     .overflow-btn{opacity:1 !important}
+    .coll-menu{display:block}
+    .coll-hover{display:none !important}
+    .coll-count{opacity:1 !important}
     .edit-hint{opacity:0.4 !important}
     .qcard .ca{opacity:1 !important}
   }

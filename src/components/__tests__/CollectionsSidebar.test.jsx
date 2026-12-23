@@ -59,4 +59,35 @@ describe("CollectionsSidebar", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Group" })); });
     expect(onAutoGroup).toHaveBeenCalledWith("courage");
   });
+
+  describe("in the mobile sheet, where nothing can hover", () => {
+    const pick = async (props, item) => {
+      const fns = setup({ isMobileSheet: true, ...props });
+      fireEvent.click(screen.getByRole("button", { name: "More actions for Toasts" }));
+      const target = await screen.findByRole("menuitem", { name: item });
+      await act(async () => { fireEvent.click(target); });
+      expect(fns.setActiveCollectionId).not.toHaveBeenCalled(); // using the menu doesn't open the collection
+      return fns;
+    };
+
+    it("renames from the menu", async () => {
+      const { renameCollection } = await pick({}, "Rename");
+      fireEvent.change(screen.getByLabelText("Collection name"), { target: { value: "Speeches" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(renameCollection).toHaveBeenCalledWith("c1", "Speeches");
+    });
+
+    it("asks before deleting from the menu", async () => {
+      const { deleteCollection } = await pick({}, "Delete");
+      expect(deleteCollection).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+      expect(deleteCollection).toHaveBeenCalledWith("c1");
+    });
+
+    it("exports from the menu", async () => {
+      const onExportCollection = vi.fn();
+      await pick({ onExportCollection }, "Export as CSV");
+      expect(onExportCollection).toHaveBeenCalledWith("c1");
+    });
+  });
 });

@@ -114,7 +114,7 @@ src/
     EditForm.jsx               Full quote editor: takes the whole table row while editing (`inline`), or sits in the card
     FormatToggle.jsx           "Clean up formatting" switch, shared by the landing page and AddMorePanel (no Base UI, so the landing page stays light)
     InlineEditors.jsx          Click-to-edit source/category with autocomplete; also exports CategoryOption + catMenuRows, the two-column category menu shared with BulkBar
-    CollectionsSidebar.jsx     Collection management sidebar — Collections list (+ / collapse in its header), then a Tools group (Smart group, Find duplicates); quote/source counts live in the results header, not here
+    CollectionsSidebar.jsx     Collection management sidebar — Collections list (+ / collapse in its header), then a Tools group (Smart group, Find duplicates); quote/source counts live in the results header, not here. Rows show export/rename/delete on hover; the mobile sheet and touch tablets get a ··· menu instead
     OnboardingModal.jsx        First-run 3-step walkthrough (the last step's tips differ on phones), shown on first arrival at results (not the landing page)
     QuoteActions.jsx           Shared action components (FavBtn, and OverflowMenu, the one ··· menu for table rows and cards)
     ConfidenceTag.jsx          Quiet dot + word beside a source for medium ("unverified") / low ("needs review") matches (high shows nothing)
@@ -188,7 +188,7 @@ src/
     smartRestore.js            Smart session restore logic
     shareLinks.js              Public share URL helpers — getPublicShareId (/c/<id> or legacy #p=<id>), publicShareUrl; canNativeShare/nativeShare (Web Share API on touch devices); copyWithToast (every clipboard copy, success or error toast)
 
-  **/__tests__/                Tests colocated with their modules (59 files, 664 tests; api/__tests__ and src/__tests__/boot.test.js included)
+  **/__tests__/                Tests colocated with their modules (59 files, 667 tests; api/__tests__ and src/__tests__/boot.test.js included)
     components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, CollectionsSidebar, DeviceLinkModal, DupeModal, EditForm, HeaderBar, HeaderControls, InputPhase,
                                MobileSheet, NotificationBars, ProcessingPhase, QuoteActions, ResultsPhase, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
     contexts/                  QuotesContext
@@ -268,7 +268,7 @@ User input → smartSplit() → deduplicate against existing
 npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
-npm run test      # vitest run (59 test files, 664 tests across components, hooks, stores, utils, api)
+npm run test      # vitest run (59 test files, 667 tests across components, hooks, stores, utils, api)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
 npm run wordmark  # Regenerate the traced "Commonplace" wordmark SVG path
@@ -331,7 +331,8 @@ Z.MINI_HEADER     60    Mini-header (sticky)
 Z.DROPDOWN        100   Dropdowns
 Z.TOOLTIP         200   SyncPill popover
 Z.BULK_BAR        500   Bulk action bar
-Z.MODAL           1000  Modals
+Z.MODAL           1000  Modals and bottom sheets
+Z.SHEET_POPUP     1001  Menus and popovers opened from a bottom sheet
 Z.TOOLTIP_LAYER   1500  .ui-tip bubbles (TooltipLayer portal): above modals, below toasts
 Z.TOAST           2000  Toasts
 ```

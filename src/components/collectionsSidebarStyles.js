@@ -20,5 +20,6 @@ export const sidebarStyles = {
   deleteBox:{padding:8,margin:"2px 0",border:"1px solid var(--cp-border)",borderRadius:6,background:"var(--cp-bg-card)",fontSize:13,lineHeight:1.4},
   deleteNote:{fontSize:12,color:"var(--cp-text-muted)",marginTop:2},
   boxBtn:{...smallBtn,padding:"5px 10px"},
+  menuPopup:{background:"var(--cp-bg-card)",border:"1px solid var(--cp-border)",borderRadius:6,boxShadow:"var(--cp-shadow-md)",minWidth:160,padding:4,animation:"menuIn .14s ease",transformOrigin:"var(--transform-origin)"},
   sidebarToolIcon:{color:"var(--cp-text-muted)",flexShrink:0},
 };

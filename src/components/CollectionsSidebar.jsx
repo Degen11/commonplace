@@ -1,14 +1,15 @@
 import { useState, useRef, useEffect, createElement } from "react";
 import { motion } from "motion/react";
+import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
 import { useDroppable } from "@dnd-kit/core";
 import {
   Plus, Trash2, ChevronLeft, ChevronRight, Library, Pencil, X,
   FolderOpen, Heart, Bookmark, Star, Flame, Zap, Lightbulb, BookOpen,
   Coffee, Music, Feather, Leaf, Globe, Sparkles, GraduationCap, Rocket,
-  Quote, Compass, Crown, Gem, Wand2, Loader2, Copy, Download,
+  Quote, Compass, Crown, Gem, Wand2, Loader2, Copy, Download, Ellipsis,
 } from "lucide-react";
-import { CP_ACCENT_MUTED, FONT_SANS } from "./styles";
+import { CP_ACCENT_MUTED, FONT_SANS, styles } from "./styles";
 import { sidebarStyles } from "./collectionsSidebarStyles";
 import AnimatedNumber from "./AnimatedNumber";
 import { capitalize, pluralize } from "../utils/helpers";
@@ -67,17 +68,60 @@ function IconPickerGrid({ current, onSelect, onClose }) {
   ));
 }
 
+// ── ··· menu: the row's hover actions, for screens you can't hover on ──
+function CollectionMenu({ name, onExport, onRename, onDelete, zIndex }) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger
+        className="overflow-btn act-btn"
+        aria-label={`More actions for ${name}`}
+        style={{ ...styles.actBtn, color: "var(--cp-text-muted)", margin: "-4px -5px -4px 0" }}
+        onClick={e => e.stopPropagation()}
+      >
+        <Ellipsis size={16} strokeWidth={2} />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner side="bottom" align="end" sideOffset={4} style={{ zIndex }}>
+          {/* Rename and Delete swap the row for a field or a question that takes focus
+              itself, so closing the menu mustn't pull focus back */}
+          <Menu.Popup finalFocus={false} style={sidebarStyles.menuPopup} onClick={e => e.stopPropagation()}>
+            {onExport && (
+              <Menu.Item className="overflow-menu-item" style={styles.overflowMenuItem} onClick={onExport}>
+                <Download size={14} strokeWidth={1.5} />
+                <span>Export as CSV</span>
+              </Menu.Item>
+            )}
+            <Menu.Item className="overflow-menu-item" style={styles.overflowMenuItem} onClick={onRename}>
+              <Pencil size={14} strokeWidth={1.5} />
+              <span>Rename</span>
+            </Menu.Item>
+            <Menu.Separator style={styles.overflowMenuDivider} />
+            <Menu.Item className="overflow-menu-item-destructive" style={styles.overflowMenuItemDestructive} onClick={onDelete}>
+              <Trash2 size={14} strokeWidth={1.5} />
+              <span>Delete</span>
+            </Menu.Item>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
 // ── Single collection row ──
 function CollectionRow({
   c, isActive, isEditing, editName, setEditName, handleRename, setEditingId,
   confirmDeleteId, setConfirmDeleteId, deleteCollection, setActiveCollectionId,
   iconPickerId, setIconPickerId, updateCollectionIcon, quoteCounts,
-  onExportCollection,
+  onExportCollection, isMobileSheet,
 }) {
   const count = quoteCounts[c.id] || 0;
   const icon = getIcon(c.icon);
   const [hovered, setHovered] = useState(false);
   const { setNodeRef, isOver: dragOver } = useDroppable({ id: `collection:${c.id}` });
+  const popupZ = isMobileSheet ? Z.SHEET_POPUP : Z.DROPDOWN;
+  const startRename = () => { setHovered(false); setEditingId(c.id); setEditName(c.name); };
+  const askDelete = () => setConfirmDeleteId(c.id);
+  const exportCsv = onExportCollection && count > 0 ? () => onExportCollection(c.id) : null;
 
   if (isEditing) {
     return (
@@ -147,7 +191,7 @@ function CollectionRow({
           {createElement(icon, { size: 14, strokeWidth: 1.5, color: isActive ? "var(--cp-accent)" : "var(--cp-text-muted)" })}
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Positioner side="top" align="start" sideOffset={6} style={{ zIndex: Z.DROPDOWN }}>
+          <Popover.Positioner side="top" align="start" sideOffset={6} style={{ zIndex: popupZ }}>
             <Popover.Popup style={{
               background: "var(--cp-bg-card)", border: "1px solid var(--cp-border)", borderRadius: 6,
               boxShadow: "var(--cp-shadow-md)", padding: 8,
@@ -171,14 +215,18 @@ function CollectionRow({
         {c.name}
       </span>
       {/* Count — always in the same spot */}
-      <span style={{
+      <span className="coll-count" style={{
         fontSize: 11, color: "var(--cp-text-muted)", flexShrink: 0, minWidth: 20, textAlign: "right",
-        opacity: hovered ? 0 : 1, transition: "opacity .1s",
+        opacity: hovered && !isMobileSheet ? 0 : 1, transition: "opacity .1s",
       }}>
         {count}
       </span>
+      {/* Always there in the mobile sheet; in the sidebar, only on touch tablets */}
+      <span className={isMobileSheet ? undefined : "coll-menu"}>
+        <CollectionMenu name={c.name} onExport={exportCsv} onRename={startRename} onDelete={askDelete} zIndex={popupZ} />
+      </span>
       {/* Edit/delete overlay — appears on hover in same position as count */}
-      <div style={{
+      {!isMobileSheet && <div className="coll-hover" style={{
         position: "absolute", right: 0, top: 0, bottom: 0,
         display: "flex", alignItems: "center", gap: 2,
         paddingLeft: 12, paddingRight: 6,
@@ -186,12 +234,12 @@ function CollectionRow({
         opacity: hovered ? 1 : 0, pointerEvents: hovered ? "auto" : "none",
         transition: "opacity .1s",
       }}>
-        {onExportCollection && count > 0 && (
+        {exportCsv && (
           <button
             className="ui-tip ui-tip-left"
             data-tip="Export as CSV"
             aria-label={`Export ${c.name} as CSV`}
-            onClick={e => { e.stopPropagation(); onExportCollection(c.id); }}
+            onClick={e => { e.stopPropagation(); exportCsv(); }}
             style={{ background: "none", border: "none", cursor: "pointer", color: "var(--cp-text-muted)", padding: 2 }}
           >
             <Download size={12} strokeWidth={1.5} />
@@ -201,7 +249,7 @@ function CollectionRow({
           className="ui-tip ui-tip-left"
           data-tip="Rename"
           aria-label="Rename collection"
-          onClick={e => { e.stopPropagation(); setEditingId(c.id); setEditName(c.name); }}
+          onClick={e => { e.stopPropagation(); startRename(); }}
           style={{ background: "none", border: "none", cursor: "pointer", color: "var(--cp-text-muted)", padding: 2 }}
         >
           <Pencil size={12} strokeWidth={1.5} />
@@ -210,12 +258,12 @@ function CollectionRow({
           className="ui-tip ui-tip-left"
           data-tip="Delete"
           aria-label="Delete collection"
-          onClick={e => { e.stopPropagation(); setConfirmDeleteId(c.id); }}
+          onClick={e => { e.stopPropagation(); askDelete(); }}
           style={{ background: "none", border: "none", cursor: "pointer", color: "var(--cp-text-muted)", padding: 2 }}
         >
           <Trash2 size={12} strokeWidth={1.5} />
         </button>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -552,6 +600,7 @@ export default function CollectionsSidebar({
               updateCollectionIcon={updateCollectionIcon}
               quoteCounts={quoteCounts}
               onExportCollection={onExportCollection}
+              isMobileSheet={isMobileSheet}
             />
           </motion.div>
         ))}

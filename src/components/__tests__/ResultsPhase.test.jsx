@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act, cleanup } from "@testing-library/react";
 
 // ── Browser API stubs ─────────────────────────────────────────────────────────
 
@@ -97,7 +97,7 @@ vi.mock("../CardItem", () => ({
 }));
 
 vi.mock("../HeaderBar", () => ({
-  default: function MockHeaderBar({ search, onSearchChange }) {
+  default: function MockHeaderBar({ search, onSearchChange, onOpenCollections }) {
     return React.createElement("div", { "data-testid": "header-bar" },
       React.createElement("input", {
         "data-testid": "search-input",
@@ -105,13 +105,24 @@ vi.mock("../HeaderBar", () => ({
         onChange: e => onSearchChange(e.target.value),
         placeholder: "Search",
       }),
+      React.createElement("button", { onClick: onOpenCollections }, "Open collections"),
     );
   },
 }));
 
 vi.mock("../NotificationBars", () => ({ default: () => null, AttentionNotice: () => null }));
-vi.mock("../ResultsModals", () => ({ default: () => null }));
-vi.mock("../CollectionsSidebar", () => ({ default: () => null }));
+vi.mock("../ResultsModals", () => ({
+  default: ({ collectionDupes }) => collectionDupes
+    ? React.createElement("div", { "data-testid": "dupe-modal" })
+    : null,
+}));
+vi.mock("../CollectionsSidebar", () => ({
+  default: ({ isMobileSheet, onFindDupes, onAutoGroup }) => isMobileSheet
+    ? React.createElement("div", { "data-testid": "mobile-sidebar" },
+        React.createElement("button", { onClick: onFindDupes }, "Find duplicates"),
+        React.createElement("button", { onClick: () => onAutoGroup("love").catch(() => {}) }, "Smart group"))
+    : null,
+}));
 vi.mock("../MiniHeader", () => ({ default: () => null }));
 vi.mock("../StatsOverlay", () => ({ default: () => null }));
 vi.mock("../AddMorePanel", () => ({ default: () => null }));
@@ -122,7 +133,7 @@ vi.mock("../EmptyState", () => ({
   },
 }));
 vi.mock("../QuickAddBar", () => ({ default: () => null }));
-vi.mock("../MobileSheet", () => ({ default: () => null }));
+vi.mock("../MobileSheet", () => ({ default: ({ isOpen, children }) => (isOpen ? children : null) }));
 vi.mock("../Footer", () => ({ default: () => null }));
 vi.mock("../BulkBar", () => ({ default: () => null }));
 vi.mock("../ToolbarSection", () => ({
@@ -253,5 +264,53 @@ describe("ResultsPhase — with quotes", () => {
     render(<ResultsPhase {...makeProps()} />);
     // TableView is rendered; rows depend on the virtual list (mocked as empty)
     expect(screen.getByTestId("table-view")).toBeDefined();
+  });
+});
+
+describe("ResultsPhase: tools in the mobile collections sheet", () => {
+  const originalInnerWidth = window.innerWidth;
+
+  beforeEach(() => {
+    Object.defineProperty(window, "innerWidth", { writable: true, configurable: true, value: 390 });
+    storeState.quotes = [
+      makeQuote({ id: "q1", text: "Not all those who wander are lost." }),
+      makeQuote({ id: "q2", text: "Not all who wander are lost." }),
+    ];
+    storeState.createCollection.mockReturnValue({ id: "c1", name: "Love" });
+  });
+
+  afterEach(() => {
+    cleanup();
+    Object.defineProperty(window, "innerWidth", { writable: true, configurable: true, value: originalInnerWidth });
+  });
+
+  function openSheet(props) {
+    cleanup();
+    render(<ResultsPhase {...makeProps(props)} />);
+    fireEvent.click(screen.getByText("Open collections"));
+    expect(screen.getByTestId("mobile-sidebar")).toBeDefined();
+  }
+
+  it("closes the sheet when Find duplicates opens its dialog", () => {
+    openSheet();
+    fireEvent.click(screen.getByText("Find duplicates"));
+    expect(screen.getByTestId("dupe-modal")).toBeDefined();
+    expect(screen.queryByTestId("mobile-sidebar")).toBeNull();
+  });
+
+  it("closes the sheet once Smart group has made a collection", async () => {
+    let finish;
+    openSheet({ autoGroup: () => new Promise(resolve => { finish = resolve; }) });
+    fireEvent.click(screen.getByText("Smart group"));
+    // Its spinner lives in the sheet, so the sheet stays while it works
+    expect(screen.getByTestId("mobile-sidebar")).toBeDefined();
+    await act(async () => { finish(["q1"]); });
+    expect(screen.queryByTestId("mobile-sidebar")).toBeNull();
+  });
+
+  it("keeps the sheet open when Smart group fails, so its error is visible", async () => {
+    openSheet({ autoGroup: () => Promise.reject(new Error("No luck")) });
+    await act(async () => { fireEvent.click(screen.getByText("Smart group")); });
+    expect(screen.getByTestId("mobile-sidebar")).toBeDefined();
   });
 });

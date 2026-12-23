@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { styles } from "./styles";
 import { editFormStyles } from "./editFormStyles";
+import { isUnknownSource } from "../utils/quotes";
 import { sourceInputProps } from "./InlineEditors";
 import { normalize } from "../utils/textFormatting";
 import { smartRestore } from "../utils/smartRestore";
@@ -48,9 +49,11 @@ function findSuggestion(text, db) {
   return null;
 }
 
-export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobile }) {
+export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobile, inline = false }) {
   const [text, setText] = useState(q.text);
-  const [source, setSource] = useState(q.source);
+  // A missing source starts as an empty field, not as the words "Unknown source" to delete first
+  const missingSource = isUnknownSource(q.source);
+  const [source, setSource] = useState(missingSource ? "" : q.source);
   const [category, setCategory] = useState(q.category);
   const [dismissed, setDismissed] = useState(false);
   const [localDb, setLocalDb] = useState(null);
@@ -74,11 +77,11 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
 
   return (
     <div
-      style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: inCard ? 8 : 0 }}
+      style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: inCard ? 8 : 0 }}
       onClick={e => e.stopPropagation()}
     >
       <textarea
-        style={{ ...styles.textarea, minHeight: isMobile ? 100 : 40, fontSize: isMobile ? 15 : 13, padding: isMobile ? 12 : 8, lineHeight: isMobile ? 1.7 : 1.6 }}
+        style={{ ...styles.textarea, minHeight: isMobile ? 100 : 40, fontSize: isMobile ? 15 : 13, padding: isMobile ? 12 : "7px 10px", borderRadius: 4, display: "block", lineHeight: isMobile ? 1.7 : 1.6 }}
         value={text}
         onChange={e => { setText(e.target.value); setDismissed(false); }}
         onKeyDown={e => {
@@ -86,11 +89,13 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
           if (e.key === "Escape") { e.stopPropagation(); onCancel(); }
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onSave(q.id, text, source, category); }
         }}
-        autoFocus
+        aria-label="Quote text"
+        autoFocus={!(inline && missingSource)}
       />
 
       <div style={{
         display:"grid",
+        marginTop: suggestion ? 0 : -8, // collapsed, it shouldn't add a second gap
         gridTemplateRows: suggestion ? "1fr" : "0fr",
         transition:"grid-template-rows .15s ease",
       }}>
@@ -149,10 +154,12 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
 
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <input
-          style={{ ...editFormStyles.source, ...(isMobile ? { fontSize: 14, padding: "8px 10px" } : {}) }}
+          style={{ ...editFormStyles.source, ...(inline ? { flex: "1 1 200px" } : {}), ...(isMobile ? { fontSize: 14, padding: "8px 10px" } : {}) }}
           value={source}
           onChange={e => setSource(e.target.value)}
-          placeholder="Source…"
+          placeholder="Source (author, film, book…)"
+          aria-label="Source"
+          autoFocus={inline && missingSource}
           {...sourceInputProps}
           enterKeyHint="done"
           onKeyDown={e => {
@@ -161,6 +168,7 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
           }}
         />
         <select
+          aria-label="Category"
           style={{ ...editFormStyles.category, ...(isMobile ? { fontSize: 14, padding: "8px 26px 8px 10px" } : {}) }}
           value={category}
           onChange={e => setCategory(e.target.value)}

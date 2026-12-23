@@ -35,7 +35,8 @@ export function FavBtn({ q, onFav }) {
   );
 }
 
-export function OverflowMenu({ q, actionProps, isOpen, onToggle }) {
+// showFavorite: the table has no star button of its own, so its menu carries the item.
+export function OverflowMenu({ q, actionProps, isOpen, onToggle, showFavorite = false }) {
   const [copyAnim, setCopyAnim] = useState(false);
   const [shareAnim, setShareAnim] = useState(false);
   const [showCollections, setShowCollections] = useState(false);
@@ -78,30 +79,24 @@ export function OverflowMenu({ q, actionProps, isOpen, onToggle }) {
           <Menu.Positioner side="bottom" align="end" sideOffset={4} style={{ zIndex: Z.DROPDOWN }}>
             <Menu.Popup style={menuContentStyle} onClick={e => e.stopPropagation()}>
               <Menu.Item
-                className="overflow-menu-item overflow-copy"
+                className="overflow-menu-item"
                 closeOnClick={false}
                 style={{ ...menuItemStyle, ...(localCopied ? { color: CLR_EMERALD } : {}) }}
                 onClick={() => {
                   if (!localCopied) {
-                    setLocalCopied(true);
                     setCopyAnim(true);
                     setTimeout(() => setCopyAnim(false), 350);
-                    setTimeout(() => setLocalCopied(false), COPY_PULSE_MS);
-                    actionProps.onCopy(q);
+                    // Only say "Copied" when the clipboard took it; a refusal shows an error toast
+                    Promise.resolve(actionProps.onCopy(q)).then(ok => {
+                      if (ok === false) return;
+                      setLocalCopied(true);
+                      setTimeout(() => setLocalCopied(false), COPY_PULSE_MS);
+                    });
                   }
                 }}
               >
                 {localCopied ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.5} className={clsx({ "copy-push": copyAnim })} />}
                 <span>{localCopied ? "Copied" : "Copy"}</span>
-              </Menu.Item>
-              <Menu.Item
-                className="overflow-menu-item overflow-reidentify"
-                style={{ ...menuItemStyle, ...(isReidentifying ? { opacity: 0.5, cursor: "wait" } : {}) }}
-                disabled={isReidentifying}
-                onClick={() => { if (!isReidentifying) actionProps.onReidentify(q); }}
-              >
-                <RefreshCw size={14} strokeWidth={1.5} className={clsx({ spin: isReidentifying })} />
-                <span>{isReidentifying ? "Re-identifying…" : "Re-identify"}</span>
               </Menu.Item>
               <Menu.Item
                 className="overflow-menu-item overflow-share"
@@ -114,11 +109,17 @@ export function OverflowMenu({ q, actionProps, isOpen, onToggle }) {
                 }}
               >
                 <Share2 size={14} strokeWidth={1.5} className={clsx({ "share-lift": shareAnim })} />
-                <span>Share</span>
+                <span>Share as image</span>
               </Menu.Item>
+              {showFavorite && (
+                <Menu.Item className="overflow-menu-item" style={menuItemStyle} onClick={() => actionProps.onFav(q.id)}>
+                  <Star size={14} fill={q.favorite ? "#F59E0B" : "none"} color={q.favorite ? "#F59E0B" : "currentColor"} strokeWidth={1.5} />
+                  <span>{q.favorite ? "Unfavorite" : "Favorite"}</span>
+                </Menu.Item>
+              )}
+              <Menu.Separator style={styles.overflowMenuDivider} />
               {collections.length > 0 && (
                 <>
-                  <Menu.Separator style={styles.overflowMenuDivider} />
                   {actionProps.activeCollectionId && (
                     <Menu.Item
                       className="overflow-menu-item"
@@ -162,6 +163,15 @@ export function OverflowMenu({ q, actionProps, isOpen, onToggle }) {
                   </div>
                 </>
               )}
+              <Menu.Item
+                className="overflow-menu-item overflow-reidentify"
+                style={{ ...menuItemStyle, ...(isReidentifying ? { opacity: 0.5, cursor: "wait" } : {}) }}
+                disabled={isReidentifying}
+                onClick={() => { if (!isReidentifying) actionProps.onReidentify(q); }}
+              >
+                <RefreshCw size={14} strokeWidth={1.5} className={clsx({ spin: isReidentifying })} />
+                <span>{isReidentifying ? "Re-identifying…" : "Re-identify"}</span>
+              </Menu.Item>
               <Menu.Separator style={styles.overflowMenuDivider} />
               <Menu.Item
                 className="overflow-menu-item-destructive"

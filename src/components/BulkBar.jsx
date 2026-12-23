@@ -5,8 +5,9 @@ import { Popover } from "@base-ui/react/popover";
 import { styles } from "./styles";
 import { bulkStyles } from "./bulkBarStyles";
 import { sourceInputProps } from "./InlineEditors";
-import { Z } from "../data/constants";
+import { Z, getCatColor } from "../data/constants";
 import { X, RefreshCw, FolderMinus, FolderPlus, Folder, Trash2, Star, Copy, Tag, PenLine, ChevronDown } from "lucide-react";
+import { useQuotesStore } from "../stores/quotesStore";
 import { useResultsContext } from "../contexts/ResultsContext";
 
 function Divider() {
@@ -20,7 +21,7 @@ function Divider() {
 export default function BulkBar({ onDelete, onBatchReIdentify }) {
   const {
     selected, setSelected,
-    allCats, applyBulk,
+    allCats, customCats, applyBulk,
     reidentifyingIds,
     onFav,
     collections, activeCollectionId, isMobile,
@@ -31,6 +32,11 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
   const [colOpen, setColOpen] = useState(false);
   const [srcOpen, setSrcOpen] = useState(false);
   const [srcDraft, setSrcDraft] = useState("");
+  // onFav toggles, so on a mixed selection only touch the quotes that need it
+  const quotes = useQuotesStore(s => s.quotes);
+  const picked = quotes.filter(q => selected.has(q.id));
+  const allFav = picked.length > 0 && picked.every(q => q.favorite);
+  const favSelected = () => { for (const q of picked) if (allFav || !q.favorite) onFav(q.id); };
   const isReidentifying = reidentifyingIds.size > 0;
   const hasCollections = collections && collections.length > 0;
   const iconSize = 14;
@@ -61,9 +67,12 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner {...popupPositioner}>
-            <Menu.Popup style={bulkStyles.bulkMenu}>
+            <Menu.Popup style={{ ...bulkStyles.bulkMenu, ...bulkStyles.bulkCatMenu, gridTemplateRows: `repeat(${Math.ceil(allCats.length / 2)}, auto)` }}>
               {allCats.map(c => (
-                <Menu.Item key={c} className="dd-opt" style={styles.sortOpt} onClick={() => applyBulk({ category: c })}>{c}</Menu.Item>
+                <Menu.Item key={c} className="dd-opt" style={bulkStyles.bulkCatOpt} onClick={() => applyBulk({ category: c })}>
+                  <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: getCatColor(c, customCats).text, opacity: .6, flexShrink: 0 }} />
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c}</span>
+                </Menu.Item>
               ))}
             </Menu.Popup>
           </Menu.Positioner>
@@ -126,8 +135,8 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
       {!isMobile && <Divider />}
 
       {/* ── Quick actions ── */}
-      <button className="bulk-btn" aria-label={isMobile ? "Toggle favorite on selected" : undefined} style={bulkStyles.bulkBtn} onClick={() => { for (const id of selected) onFav(id); }}>
-        <Star size={iconSize} strokeWidth={1.75} />{!isMobile && " Favorite"}
+      <button className="bulk-btn" aria-label={isMobile ? (allFav ? "Unfavorite selected" : "Favorite selected") : undefined} style={bulkStyles.bulkBtn} onClick={favSelected}>
+        <Star size={iconSize} strokeWidth={1.75} />{!isMobile && (allFav ? " Unfavorite" : " Favorite")}
       </button>
       {!isMobile && (
         <>

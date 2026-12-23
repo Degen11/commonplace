@@ -343,8 +343,8 @@ export const inputStyles = {
 
   // Input tabs
   tabRow:{display:"flex",alignItems:"center",gap:22,padding:"0 20px",borderBottom:"1px solid var(--cp-border-light)"},
-  tabBtn:{display:"inline-flex",alignItems:"center",gap:7,padding:"14px 0 12px",marginBottom:-1,border:"none",borderBottom:"2px solid transparent",borderRadius:0,fontSize:13,fontWeight:500,cursor:"pointer",fontFamily:"inherit",background:"transparent",color:"var(--cp-text-muted)",transition:"color .15s, border-color .15s"},
-  tabBtnActive:{color:"var(--cp-text)",borderBottomColor:"var(--cp-text)"},
+  tabBtn:{display:"inline-flex",alignItems:"center",gap:7,padding:"14px 0 12px",marginBottom:-1,borderWidth:"0 0 2px",borderStyle:"solid",borderColor:"transparent",borderRadius:0,fontSize:13,fontWeight:500,cursor:"pointer",fontFamily:"inherit",background:"transparent",color:"var(--cp-text-muted)",transition:"color .15s, border-color .15s"},
+  tabBtnActive:{color:"var(--cp-text)",borderColor:"var(--cp-text)"},
   importPane:{padding:20},
 
   bigTextarea:{display:"block",width:"100%",border:"none",borderRadius:0,padding:"18px 20px",fontSize:14,fontFamily:"inherit",color:"var(--cp-text-secondary)",resize:"vertical",minHeight:240,lineHeight:1.7,background:"var(--cp-bg-card)",transition:"border-color .15s ease, box-shadow .15s ease"},

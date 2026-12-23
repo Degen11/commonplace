@@ -1,17 +1,17 @@
 import { useState, useRef, useEffect, memo } from "react";
 import useWindowVirtualRows from "../hooks/useWindowVirtualRows";
 import { useSortable } from "@dnd-kit/sortable";
-import { Menu } from "@base-ui/react/menu";
+import { OverflowMenu } from "./QuoteActions";
 import EditForm from "./EditForm";
 import { InlineSourceInput, InlineCategorySelect } from "./InlineEditors";
 import useLongPress from "../hooks/useLongPress";
 import { displayText } from "../utils/export";
-import { getCatColor, Z } from "../data/constants";
+import { getCatColor } from "../data/constants";
 import clsx from "clsx";
-import { styles, CLR_EMERALD, CP_ACCENT_40 } from "./styles";
+import { styles, CP_ACCENT_40 } from "./styles";
 import { tableStyles } from "./tableViewStyles";
 import { QUOTE_TRUNCATE_CHARS } from "../config";
-import { Pencil, ChevronDown, GripVertical, Check, Star, Copy, Share2, Ellipsis, Plus } from "lucide-react";
+import { Pencil, ChevronDown, GripVertical, Check, Star, Plus } from "lucide-react";
 import { splitSource, isUnknownSource } from "../utils/quotes";
 import HighlightText from "./HighlightText";
 import ConfidenceTag from "./ConfidenceTag";
@@ -35,70 +35,6 @@ const ROW_HEIGHT_ESTIMATE = 48;
 const ROW_HEIGHT_COMPACT_ESTIMATE = 34;
 const VIRTUALIZER_OVERSCAN = 15;
 
-
-// ── Slim row actions — ··· button with fav/copy/share dropdown ──
-function RowActions({ q, actionProps, isOpen, onToggle }) {
-  const [localCopied, setLocalCopied] = useState(false);
-
-  const menuContentStyle = {
-    background: "var(--cp-bg-card)",
-    borderRadius: 6,
-    boxShadow: "0 4px 16px rgba(0,0,0,.12), 0 0 0 1px rgba(0,0,0,.06)",
-    minWidth: 172,
-    zIndex: Z.DROPDOWN,
-    padding: 4,
-    animation: "menuIn .14s ease",
-    transformOrigin: "var(--transform-origin)",
-  };
-
-  return (
-    <div style={tableStyles.rowAct}>
-      <Menu.Root open={isOpen} onOpenChange={(open) => { if (open !== isOpen) { onToggle(); if (open) setLocalCopied(false); } }}>
-        <Menu.Trigger
-          className="overflow-btn act-btn"
-          style={{ ...styles.actBtn, "--hover-color": "var(--cp-text-secondary)" }}
-          aria-label="Row actions"
-          onClick={e => e.stopPropagation()}
-        >
-          <Ellipsis size={16} strokeWidth={2} />
-        </Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Positioner side="bottom" align="end" sideOffset={4} style={{ zIndex: Z.DROPDOWN }}>
-            <Menu.Popup style={menuContentStyle} onClick={e => e.stopPropagation()}>
-              <Menu.Item
-                className="overflow-menu-item overflow-copy"
-                closeOnClick={false}
-                style={{ ...styles.overflowMenuItem, ...(localCopied ? { color: CLR_EMERALD } : {}) }}
-                onClick={() => { if (!localCopied) { setLocalCopied(true); actionProps.onCopy(q); } }}
-              >
-                {localCopied ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.5} />}
-                <span>{localCopied ? "Copied" : "Copy"}</span>
-              </Menu.Item>
-              <Menu.Item
-                className="overflow-menu-item overflow-share"
-                closeOnClick={false}
-                style={styles.overflowMenuItem}
-                onClick={() => { actionProps.onShareImage(q); }}
-              >
-                <Share2 size={14} strokeWidth={1.5} />
-                <span>Share as image</span>
-              </Menu.Item>
-              <Menu.Separator style={styles.overflowMenuDivider} />
-              <Menu.Item
-                className={clsx({ "overflow-menu-item-fav": q.favorite, "overflow-menu-item": !q.favorite })}
-                style={styles.overflowMenuItem}
-                onClick={() => { actionProps.onFav(q.id); }}
-              >
-                <Star size={14} fill={q.favorite ? "#F59E0B" : "none"} color={q.favorite ? "#F59E0B" : "currentColor"} strokeWidth={1.5} className="fav-pop" />
-                <span>{q.favorite ? "Unfavorite" : "Favorite"}</span>
-              </Menu.Item>
-            </Menu.Popup>
-          </Menu.Positioner>
-        </Menu.Portal>
-      </Menu.Root>
-    </div>
-  );
-}
 
 // React.memo stays on purpose. TableView re-renders on every scroll step (the
 // virtualizer hands it new rows), and the React Compiler can't memoize per
@@ -145,7 +81,7 @@ const TableRow = memo(function TableRow({
           <div key="content" style={COL_BASE.content}
             onClick={() => { if (!isEd) setEditingId(q.id); }}>
             {isEd
-              ? <EditForm q={q} allCats={allCats} onSave={saveEdit} onCancel={() => setEditingId(null)} />
+              ? <div style={{ flex: 1, minWidth: 0 }}><EditForm q={q} allCats={allCats} onSave={saveEdit} onCancel={() => setEditingId(null)} inline /></div>
               : compact
                 ? <p title={full} style={{ ...tableStyles.entryTextCompact, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><HighlightText text={full} term={searchTerm} />{q.favorite && <Star aria-label="Favorite" size={compact ? 11 : 12} fill="currentColor" strokeWidth={1.5} style={tableStyles.favMark} />}</p>
                 : <p title={truncatable && !expanded ? full : undefined} style={tableStyles.entryText}>
@@ -256,14 +192,18 @@ const TableRow = memo(function TableRow({
         </div>
       </div>
 
-      {columnOrder.map(colKey => renderColumn(colKey))}
+      {/* The form has its own source and category fields, so it takes the whole row while editing */}
+      {isEd ? renderColumn("content") : columnOrder.map(colKey => renderColumn(colKey))}
 
-      <RowActions
-        q={q}
-        actionProps={actionProps}
-        isOpen={isMenuOpen}
-        onToggle={() => setOpenMenuId(prev => prev === q.id ? null : q.id)}
-      />
+      <div style={tableStyles.rowAct}>
+        <OverflowMenu
+          q={q}
+          actionProps={actionProps}
+          isOpen={isMenuOpen}
+          onToggle={() => setOpenMenuId(prev => prev === q.id ? null : q.id)}
+          showFavorite
+        />
+      </div>
     </div>
   );
 });

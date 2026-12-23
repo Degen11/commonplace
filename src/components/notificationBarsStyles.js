@@ -19,9 +19,9 @@ export const notifStyles = {
 
   attentionDot:{width:7,height:7,borderRadius:"50%",background:CLR_ORANGE,flexShrink:0},
 
-  attentionLink:{background:"none",border:"none",padding:0,cursor:"pointer",fontFamily:"inherit",fontSize:13,fontWeight:500,color:"var(--cp-warning-text)",textDecoration:"underline",textUnderlineOffset:3,textDecorationThickness:1},
+  attentionLink:{background:"none",border:"none",padding:0,cursor:"pointer",fontFamily:"inherit",fontSize:13,fontWeight:500,color:"var(--cp-accent)",textDecoration:"underline",textUnderlineOffset:3,textDecorationThickness:1},
 
-  attentionDismiss:{background:"none",border:"none",color:"var(--cp-text-faint)",cursor:"pointer",lineHeight:1,padding:"4px",borderRadius:4,opacity:0.7,display:"inline-flex",alignItems:"center",transition:"opacity .12s"},
+  attentionDismiss:{background:"none",border:"none",color:"var(--cp-text-muted)",cursor:"pointer",width:24,height:24,padding:0,margin:"-3px 0",borderRadius:4,display:"inline-flex",alignItems:"center",justifyContent:"center"},
 
   shareBanner:{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"10px 14px",background:"var(--cp-info-bg)",border:"1px solid var(--cp-info-border)",borderRadius:6,margin:"12px 0",fontSize:13,color:"var(--cp-info)",flexWrap:"wrap",gap:8},
   shareBannerBtn:{...btnXs,border:"1px solid var(--cp-info)",color:"var(--cp-info)"},

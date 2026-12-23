@@ -24,7 +24,7 @@ Commonplace is a quote collection organizer. Users paste messy text (or import f
 - **TanStack React Query 5** — server state / sync mutations
 - **TanStack React Virtual 3** — virtualized list rendering
 - **motion 12** (Framer Motion successor) — animations via `motion/react`
-- **@base-ui/react 1** — headless Dialog (`ModalShell`), Menu (`QuoteActions`, `ExportDropdown`, `TableView`, `ToolbarSection`, `HeaderControls`), Popover (`QuickAddBar`, `CollectionsSidebar`) — provides focus traps, dismiss behavior, and ARIA semantics
+- **@base-ui/react 1** — headless Dialog (`ModalShell`), Menu (`QuoteActions`, `ExportDropdown`, `BulkBar`, `ToolbarSection`, `HeaderControls`), Popover (`QuickAddBar`, `CollectionsSidebar`, `BulkBar`, `ToolbarSection`) — provides focus traps, dismiss behavior, and ARIA semantics
 - **@dnd-kit** — drag-and-drop reordering (`@dnd-kit/core` 6 + `@dnd-kit/sortable` 10)
 - **@use-gesture/react 10** — touch gesture bindings for `useSwipe` (`useLongPress` uses raw touch events)
 - **react-modal-sheet 5** — mobile bottom sheet (`MobileSheet.jsx`)
@@ -110,12 +110,13 @@ src/
     TooltipLayer.jsx           Renders every .ui-tip/data-tip tooltip in one fixed-position portal (mounted in App)
     ThemeToggleButton.jsx      Icon-button theme toggle — split out of HeaderControls so the landing page doesn't load Base UI
     MiniHeader.jsx             Sticky header on scroll
-    BulkBar.jsx                Bulk actions — one row of ghost buttons: Category/Collection menus and a Source popover (apply via applyBulk overrides), Favorite/Copy/Re-identify, Delete
-    EditForm.jsx               Full quote editor modal
+    BulkBar.jsx                Bulk actions — one row of ghost buttons: Category/Collection menus and a Source popover (apply via applyBulk overrides), Favorite/Copy/Re-identify, Delete. Favorite sets every selected quote (or unfavorites when all are), never flips a mix
+    EditForm.jsx               Full quote editor: takes the whole table row while editing (`inline`), or sits in the card
+    FormatToggle.jsx           "Clean up formatting" switch, shared by the landing page and AddMorePanel (no Base UI, so the landing page stays light)
     InlineEditors.jsx          Click-to-edit source/category with autocomplete
     CollectionsSidebar.jsx     Collection management sidebar — Collections list (+ / collapse in its header), then a Tools group (Smart group, Find duplicates); quote/source counts live in the results header, not here
     OnboardingModal.jsx        First-run 3-step walkthrough, shown on first arrival at results (not the landing page)
-    QuoteActions.jsx           Shared action components (FavBtn, OverflowMenu with pop animation)
+    QuoteActions.jsx           Shared action components (FavBtn, and OverflowMenu, the one ··· menu for table rows and cards)
     ConfidenceTag.jsx          Quiet dot + word beside a source for medium ("unverified") / low ("needs review") matches (high shows nothing)
     HighlightText.jsx          Search term highlighting in table/card views
     AddMorePanel.jsx           Panel for adding more quotes from results
@@ -187,9 +188,9 @@ src/
     smartRestore.js            Smart session restore logic
     shareLinks.js              Public share URL helpers — getPublicShareId (/c/<id> or legacy #p=<id>), publicShareUrl; canNativeShare/nativeShare (Web Share API on touch devices); copyWithToast (every clipboard copy, success or error toast)
 
-  **/__tests__/                Tests colocated with their modules (56 files, 635 tests; api/__tests__ and src/__tests__/boot.test.js included)
-    components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, DeviceLinkModal, DupeModal, HeaderBar, HeaderControls, InputPhase,
-                               MobileSheet, NotificationBars, ProcessingPhase, ResultsPhase, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
+  **/__tests__/                Tests colocated with their modules (58 files, 643 tests; api/__tests__ and src/__tests__/boot.test.js included)
+    components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, DeviceLinkModal, DupeModal, EditForm, HeaderBar, HeaderControls, InputPhase,
+                               MobileSheet, NotificationBars, ProcessingPhase, QuoteActions, ResultsPhase, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
     contexts/                  QuotesContext
     hooks/                     identifyBatch, lookupConfidence, processingDupes, processingErrors, useDndQuotes, useEditState, useLongPress, useProcessing,
                                useQuoteActions, useSync, useViewPreferences
@@ -267,7 +268,7 @@ User input → smartSplit() → deduplicate against existing
 npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
-npm run test      # vitest run (56 test files, 635 tests across components, hooks, stores, utils, api)
+npm run test      # vitest run (58 test files, 643 tests across components, hooks, stores, utils, api)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
 npm run wordmark  # Regenerate the traced "Commonplace" wordmark SVG path

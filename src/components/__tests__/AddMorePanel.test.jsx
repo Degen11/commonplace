@@ -41,6 +41,19 @@ describe("AddMorePanel — tabs", () => {
     expect(tab("Quick add").style.boxShadow).toBe("none");
   });
 
+  it("counts a single entry in the singular", () => {
+    render(<Harness initialInput="Stay hungry, stay foolish." />);
+    expect(screen.getByText("1 entry")).toBeDefined();
+  });
+
+  it("the formatting toggle is a switch that flips", () => {
+    render(<Harness />);
+    const toggle = screen.getByRole("switch", { name: "Clean up formatting" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+  });
+
   it("switching tabs swaps the content and the active style", () => {
     render(<Harness />);
 

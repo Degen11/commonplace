@@ -65,10 +65,11 @@ export default function useQuoteActions({ quotes, setQuotes, allCats, showToast,
     const text = QUOTED_CATS.has(q.category)
       ? `"${q.text}" \u2014 ${q.source}`
       : `${q.text} \u2014 ${q.source}`;
-    copyWithToast(text, showToast, "Quote copied").then(ok => {
-      if (!ok) return;
+    return copyWithToast(text, showToast, "Quote copied").then(ok => {
+      if (!ok) return false;
       setCopiedId(q.id);
       setTimeout(() => { setCopiedId(prev => prev === q.id ? null : prev); }, COPY_PULSE_MS);
+      return true;
     });
   };
 

@@ -63,6 +63,7 @@ export default function EmptyState({
   totalCount,
   activeCollectionName,
   onBrowseAll,
+  isMobile,
 }) {
   const hasFilters = catFilter !== "All" || search || favFilter;
   const isCollectionEmpty = activeCollectionName && !hasFilters;
@@ -72,26 +73,27 @@ export default function EmptyState({
       {isCollectionEmpty ? (
         <>
           <EmptyCollectionIllustration />
-          <p style={{ fontSize: 14, fontWeight: 500, color: "var(--cp-text-muted)", marginBottom: 8 }}>
-            "{activeCollectionName}" is empty
+          <p style={{ fontSize: 16, fontWeight: 700, letterSpacing: "-0.01em", color: "var(--cp-text)", marginBottom: 4 }}>
+            Nothing in “{activeCollectionName}” yet
           </p>
-          <p style={{ fontSize: 13, color: "var(--cp-text-muted)", marginBottom: 16 }}>
-            Drag quotes here or select entries and add them via the bulk bar
+          <p style={{ fontSize: 13, lineHeight: 1.55, color: "var(--cp-text-muted)", marginBottom: 20, maxWidth: 340 }}>
+            {isMobile
+              ? "In All quotes, open a quote’s ··· menu and tap Add to collection."
+              : "In All quotes, drag a quote onto this collection in the sidebar, or tick a few and pick Collection."}
           </p>
           {onBrowseAll && (
             <button
-              className="hdr-btn"
+              className="hov-accent-solid"
               onClick={onBrowseAll}
               style={{
                 display: "inline-flex", alignItems: "center", gap: 6,
-                padding: "8px 20px", borderRadius: 4,
-                border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)",
-                color: "var(--cp-accent)", fontSize: 13, fontWeight: 500,
+                padding: "8px 16px", borderRadius: 4, border: "1px solid transparent",
+                background: CP_ACCENT, color: "#fff", fontSize: 13, fontWeight: 500,
                 cursor: "pointer", fontFamily: "inherit",
               }}
             >
               <Library size={14} strokeWidth={1.5} />
-              Browse all quotes
+              Go to All quotes
             </button>
           )}
         </>

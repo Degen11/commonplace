@@ -190,7 +190,6 @@ export const baseCSS = `
   .hdr-overflow-item[data-highlighted]{background:var(--cp-bg-hover) !important}
   .overflow-menu-item-destructive[data-highlighted],
   .hdr-overflow-destructive[data-highlighted]{background:rgba(220,38,38,0.06) !important}
-  .overflow-menu-item-fav[data-highlighted]{background:rgba(245,158,11,0.08) !important;color:#D97706 !important}
   /* Base UI — Dialog/Popover/Menu reset: prevent Base UI from injecting font overrides */
   [data-base-ui-popup]{font-family:'Satoshi',-apple-system,sans-serif}
 
@@ -370,7 +369,6 @@ export const baseCSS = `
   .overflow-menu-item svg{transition:color .15s ease}
   @media(hover:hover){
     .overflow-menu-item:hover{background:var(--cp-bg-hover) !important}
-    .overflow-copy:hover svg{color:var(--cp-info) !important}
     .overflow-reidentify:hover svg{color:#EA580C !important}
     .overflow-share:hover svg{color:#7C3AED !important}
   }
@@ -456,9 +454,9 @@ export const baseCSS = `
   }
 
   /* Attention bar dismiss hover */
-  .attention-dismiss{transition:opacity .12s ease}
+  .attention-dismiss{transition:color .12s ease}
   @media(hover:hover){
-    .attention-dismiss:hover{opacity:1 !important}
+    .attention-dismiss:hover{color:var(--cp-text) !important}
   }
 
   /* Reset/clear filter button hover */

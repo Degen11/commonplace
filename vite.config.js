@@ -36,7 +36,7 @@ function injectFaqJsonLd() {
 // out rather than guessed.
 const SITE_URL = 'https://commonplace.pro'
 const SITEMAP_PAGES = [
-  { loc: SITE_URL, files: ['index.html', 'src/components/InputPhase.jsx', 'src/components/inputPhaseStyles.js', 'src/data/faq.js'] },
+  { loc: SITE_URL, files: ['index.html', 'src/components/InputPhase.jsx', 'src/components/inputPhaseStyles.js', 'src/data/landing.js', 'src/data/faq.js'] },
   { loc: `${SITE_URL}/privacy`, files: ['public/privacy.html'] },
   { loc: `${SITE_URL}/terms`, files: ['public/terms.html'] },
 ]

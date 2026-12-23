@@ -70,6 +70,7 @@ export const TOP_CATEGORY_PILLS   = 6;    // categories pinned inline before the
 // the PWA manifest theme_color in vite.config.js, and --cp-bg in styles.js.
 export const THEME_COLOR_LIGHT = "#FAF8F4";
 export const THEME_COLOR_DARK  = "#1A1A1A";
+export const THEME_COLOR_LANDING    = "#A5CEF2"; // the landing page hero, in either theme
 
 // Share link hash prefixes
 export const SHARE_HASH_PREFIX  = "s=";  // base64-encoded share data

@@ -109,11 +109,12 @@
 
     <!-- Fonts — self-hosted (public/fonts/), declared via @font-face in baseCSS
          (src/components/styles.js). No third-party font origin on the page
-         anymore; preload the Satoshi weights used above the fold (Light is
-         the hero subhead). -->
-    <link rel="preload" href="/fonts/Satoshi-Light.woff2" as="font" type="font/woff2" crossorigin />
+         anymore; preload the ones used above the fold (Caveat is
+         the handwriting on the hero's notes). -->
     <link rel="preload" href="/fonts/Satoshi-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/Satoshi-Medium.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/Satoshi-Bold.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/Caveat-SemiBold-subset.woff2" as="font" type="font/woff2" crossorigin />
 
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -128,6 +129,10 @@
     <title>Commonplace — Free AI Quote Organizer</title>
   </head>
   <body>
+    <!-- Landing page entrance (styles: "Entrance" in baseCSS). A white sheet with a
+         hole shaped like the logo's bubble, plus the bubble itself filling the hole
+         until it opens. Hidden unless public/boot.js asks for it. -->
+    <div id="cp-intro" hidden aria-hidden="true"><div><svg width="8000" height="8000" viewBox="-800 -800 1600 1600"><g transform="translate(-16 -13.5)"><path fill="#fff" fill-rule="evenodd" d="M-4000 -4000H4000V4000H-4000ZM6 5H26A2 2 0 0 1 28 7V20A2 2 0 0 1 26 22H13.5L8 27V22H6A2 2 0 0 1 4 20V7A2 2 0 0 1 6 5Z"/><g><path fill="#14181F" d="M6 5H26A2 2 0 0 1 28 7V20A2 2 0 0 1 26 22H13.5L8 27V22H6A2 2 0 0 1 4 20V7A2 2 0 0 1 6 5Z"/><path d="M9 11.5H17" pathLength="1" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-dasharray="1"/><path d="M9 16.5H22" pathLength="1" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-dasharray="1"/></g></g></svg></div></div>
     <div id="root"></div>
     <!-- #root is filled with the prerendered landing page at build time
          (scripts/prerender.mjs), so crawlers and no-JS visitors get real content. -->

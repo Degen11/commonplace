@@ -45,8 +45,13 @@ export const baseCSS = `
   @font-face{font-family:'Satoshi';src:url('/fonts/Satoshi-Bold.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}
   @font-face{font-family:'Playfair Display';src:url('/fonts/PlayfairDisplay-Bold.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}
   @font-face{font-family:'Playfair Display';src:url('/fonts/PlayfairDisplay-Italic.woff2') format('woff2');font-weight:400;font-style:italic;font-display:swap}
+  /* Handwriting on the landing page's paper notes only. A subset: it holds just
+     the letters those notes use, so re-cut it from Google Fonts if you add one
+     with a new character (src/data/landing.js). */
+  @font-face{font-family:'Caveat';src:url('/fonts/Caveat-SemiBold-subset.woff2') format('woff2');font-weight:600;font-style:normal;font-display:swap}
 
-  :root{
+  /* .lp is the landing page, which stays light in either theme */
+  :root,.lp{
     color-scheme:light;
     --cp-bg:#FAF8F4;--cp-bg-card:#FFFFFF;--cp-bg-panel:#FAFAFA;--cp-bg-hover:rgba(55,53,47,0.05);
     --cp-bg-tab:#F0EDE6;--cp-bg-input:#FFFFFF;--cp-bg-selected:#F0F7FF;--cp-bg-attention:rgba(234,88,12,0.06);--cp-bg-fav:#FFFDF5;--cp-fav-accent:#F59E0B;
@@ -146,8 +151,6 @@ export const baseCSS = `
   html.dark .cp-hl{background:rgba(250,204,21,0.32);color:#FDE68A}
   @media(prefers-color-scheme:dark){html:not(.light) .cp-hl{background:rgba(250,204,21,0.32);color:#FDE68A}}
   textarea:focus,input:focus,select:focus{outline:none}
-  .paste-area:focus-visible{outline:none}
-  .input-card:has(.paste-area:focus-visible){border-color:var(--cp-border-dim);box-shadow:0 0 0 3px var(--cp-selection-bg),var(--cp-shadow-card)}
   @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
   @keyframes staggerIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
   @keyframes slideD{0%{opacity:0;transform:translateY(-6px)}70%{opacity:1;transform:translateY(1px)}100%{opacity:1;transform:translateY(0)}}
@@ -269,8 +272,6 @@ export const baseCSS = `
   }
   .proc-btn{transition:all .15s ease}
   @media(hover:hover){
-    .try-btn:hover{background:var(--cp-bg-tab) !important}
-    .tab-btn:hover{color:var(--cp-text) !important}
   }
   .drop-zone{transition:all .2s ease}
   .how-card{transition:background .2s ease,transform .2s ease}
@@ -391,7 +392,7 @@ export const baseCSS = `
   }
 
   /* Button press feedback — subtle scale on mousedown */
-  .hdr-btn:active,.proc-btn:active:not(:disabled),.confirm-cancel:active,.confirm-yes:active,.hp-primary:active,.try-btn:active,.bulk-apply:active:not(:disabled),.bulk-btn:active:not(:disabled),.reset-btn:active,.filter-chip:active,.edit-save:active,.edit-cancel:active,.qa-submit:active:not(:disabled),.attention-dismiss:active{transform:scale(0.97) !important;transition:transform .1s ease !important}
+  .hdr-btn:active,.proc-btn:active:not(:disabled),.confirm-cancel:active,.confirm-yes:active,.bulk-apply:active:not(:disabled),.bulk-btn:active:not(:disabled),.reset-btn:active,.filter-chip:active,.edit-save:active,.edit-cancel:active,.qa-submit:active:not(:disabled),.attention-dismiss:active{transform:scale(0.97) !important;transition:transform .1s ease !important}
   .view-btn:active{transform:scale(0.94) !important;transition:transform .1s ease !important}
 
   /* List shuffle — triggered on sort/filter change for smooth staggered re-entrance */
@@ -487,55 +488,113 @@ export const baseCSS = `
     .dupe-compare { grid-template-columns: 1fr !important; }
   }
 
-  /* ═══════════ Homepage redesign ═══════════ */
-  .hp-primary{transition:all .2s ease}
+  /* ═══════════ Landing page ═══════════
+     Light only: .lp repeats the light tokens (see :root above), so a dark
+     theme never reaches it. Colors and one-off styles are in
+     inputPhaseStyles.js; this holds what inline styles can't do: keyframes,
+     hover, and the phone layout (CSS, not JS, so the prerendered markup is
+     already right on a phone). */
+  html:not(.cp-app) body:has(.lp){background:#A5CEF2}
+  .lp a{text-decoration:underline}
+  .lp .lp-link{text-decoration:none}
+  .lp :focus-visible{outline:3px solid #1F5FD6;outline-offset:3px}
+  .lp .lp-on-dark :focus-visible{outline-color:#FFDD55}
+  .lp .lp-paste textarea:focus-visible{outline:none}
+  .lp-paste:has(textarea:focus-visible){box-shadow:0 0 0 3px #1F5FD6}
+  .lp textarea::placeholder,.lp input::placeholder{color:#66707E;opacity:1}
+  .lp-press{transition:transform .15s ease}
   @media(hover:hover){
-    .hp-primary:hover{box-shadow:0 4px 16px rgba(60,87,117,0.3);transform:translateY(-1px)}
-  }
-  @media(hover:hover){
-    html.dark .hp-primary:hover{box-shadow:0 4px 16px rgba(60,87,117,0.5)}
+    .lp .lp-link:hover{text-decoration:underline}
+    .lp-press:hover:not(:disabled){transform:translateY(-2px) rotate(-1deg)}
   }
 
-  /* Hero split → stack on tablet */
-  @media (max-width: 900px) {
-    .hp-hero{grid-template-columns:1fr !important;text-align:center;gap:32px !important;min-height:auto !important;padding:80px 32px 48px !important}
-    .hp-hero-headline{font-size:38px !important;letter-spacing:-1.5px !important}
-    .hp-hero-sub{max-width:none !important;font-size:17px !important}
-    .hp-mini-demo{text-align:left !important}
-    .hp-hero-preview{display:none !important}
-    .hp-hero-trust{justify-content:center}
-    .hp-features-split{grid-template-columns:1fr !important}
-    .hp-how-split{grid-template-columns:1fr !important;text-align:center;gap:32px !important}
-    .hp-section{padding:60px 32px !important}
-  }
-  @media (max-width: 600px) {
-    .hp-features-grid{grid-template-columns:1fr !important}
-    .hp-feature{padding:22px 0 !important;border-right:none !important;border-bottom:1px solid var(--cp-border) !important}
-    .hp-feature:last-child{border-bottom:none !important}
-    .hp-hero-sub{max-width:none !important}
-    .hp-hero-headline{font-size:32px !important;letter-spacing:-1px !important}
-    .hp-hero-sub{font-size:16px !important}
-    .hp-section{padding:48px 20px !important}
-    .hp-hero{padding:80px 20px 40px !important}
-  }
-  @media (max-width: 480px) {
-    .hp-hero-headline{font-size:28px !important}
-  }
+  /* Entrance: the logo's speech bubble pops in, then opens up as a window onto
+     the page. public/boot.js adds .cp-intro (first landing view of a session,
+     unless reduced motion is on) and clears it away when it's done. The
+     cover sits outside #root so React replacing the prerendered page doesn't
+     restart it; --lp-t, how far in it already is, keeps the words and scraps
+     in step across that swap (see introElapsed in InputPhase.jsx). */
+  html.cp-intro #cp-intro{display:block;position:fixed;inset:0;z-index:${Z.INTRO};overflow:hidden;pointer-events:none;visibility:hidden;animation:lpCover 1.5s linear}
+  #cp-intro div{position:absolute;left:50%;top:min(46vh,400px);width:0;height:0}
+  #cp-intro svg{position:absolute;left:-4000px;top:-4000px;overflow:visible;transform:scale(46);transform-origin:50% 50%;animation:lpPop 1.5s cubic-bezier(.7,0,.25,1)}
+  #cp-intro g g{opacity:0;animation:lpInk 1.5s linear}
+  #cp-intro g g path+path{animation:lpLine 1.5s ease-out}
+  html.cp-intro .lp-word{animation:lpRise .7s calc(.92s + var(--d) - var(--lp-t,0s)) cubic-bezier(.2,.9,.25,1) backwards}
+  html.cp-intro .lp-scrap{animation:lpBurst .85s calc(.95s + var(--d) - var(--lp-t,0s)) cubic-bezier(.3,1.25,.4,1) backwards}
+  /* White behind the sheet until the bubble is full size: the sheet itself starts at scale(0) */
+  @keyframes lpCover{0%,38%{visibility:visible;background-color:#fff}38.01%,99%{visibility:visible;background-color:transparent}100%{visibility:hidden}}
+  @keyframes lpPop{0%{transform:scale(0) rotate(-14deg)}28%{transform:scale(1.08)}38%,52%{transform:scale(1)}100%{transform:scale(46)}}
+  @keyframes lpInk{0%,52%{opacity:1}72%,100%{opacity:0}}
+  @keyframes lpLine{0%,30%{stroke-dashoffset:1}50%,100%{stroke-dashoffset:0}}
+  @keyframes lpRise{from{transform:translateY(105%)}}
+  @keyframes lpBurst{from{transform:translate(106%,210px) rotate(calc(var(--r)*3))}}
 
-  /* FAQ accordion — hide native marker, rotate our own chevron on open */
-  .hp-faq-item summary{-webkit-tap-highlight-color:transparent}
-  .hp-faq-item summary::-webkit-details-marker{display:none}
-  .hp-faq-item summary::marker{content:""}
-  .hp-faq-item[open] .hp-faq-chevron{transform:rotate(180deg)}
+  /* Hero desk. Scraps move by transform only: left/top would count as layout shift. */
+  .lp-desk{position:relative;height:604px}
+  .lp-scrap{position:absolute;left:0;top:0;width:32%;height:188px;transform:translate(var(--x),var(--y)) rotate(var(--r));transition:transform .85s var(--d) cubic-bezier(.3,1.25,.4,1)}
+  .lp-scrap-raw{font-size:var(--size)}
+  .lp-scrap-clean{opacity:0;transition:opacity .35s var(--d)}
+  .lp-scrap-quote{font-size:19px;line-height:1.25;font-weight:700;letter-spacing:-.015em}
+  .lp-desk[data-tidy="true"] .lp-scrap{transform:translate(var(--gx),var(--gy))}
+  .lp-desk[data-tidy="true"] .lp-scrap-clean{opacity:1}
 
-  /* Input-card footer → stack on mobile so the primary button isn't
-     squeezed against the meta column; word/char counts are dropped as
-     redundant detail at this width (entry count stays). */
-  @media(max-width:640px){
-    .input-footer{flex-direction:column;align-items:stretch}
-    .input-footer-wordcount{display:none}
-    .input-footer-actions{flex-direction:column;align-items:stretch;width:100%}
-    .input-footer-actions .proc-btn{width:100%;justify-content:center}
+  /* Moving parts further down. The card in "Three places to look" rides from
+     column to column: each step is a column plus the 2.4% gap, in card widths. */
+  .lp-feed{animation:lpFeed 38s linear infinite}
+  .lp-stops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 2.4%}
+  .lp-ride{position:relative;height:104px;margin-top:28px}
+  .lp-slip{position:absolute;left:0;bottom:12px;width:31.7333%;transform:translateX(215.126%);animation:lpRide 9s infinite cubic-bezier(.6,0,.2,1)}
+  .lp-stop-1{animation:lpStop1 9s infinite}.lp-stop-2{animation:lpStop2 9s infinite}.lp-stop-3{animation:lpStop3 9s infinite}
+  .lp-fan-left{animation:lpFanLeft 6s infinite ease-in-out}.lp-fan-right{animation:lpFanRight 6s infinite ease-in-out}
+  .lp-hop{animation:lpHop 2.8s var(--d) infinite ease-in-out}
+  .lp-over{animation:lpOver 5s infinite ease-in-out}
+  .lp-row-in{animation:lpRowIn .35s var(--d) ease-out backwards}
+  @keyframes lpFeed{to{transform:translateX(-50%)}}
+  @keyframes lpRide{0%{transform:none;opacity:0}4%,21%{transform:none;opacity:1}36%,56%{transform:translateX(107.563%);opacity:1}71%,95%{transform:translateX(215.126%);opacity:1}100%{transform:translateX(215.126%);opacity:0}}
+  @keyframes lpStop1{0%,21%{opacity:1}29%,95%{opacity:.68}100%{opacity:1}}
+  @keyframes lpStop2{0%,28%{opacity:.68}36%,56%{opacity:1}64%,100%{opacity:.68}}
+  @keyframes lpStop3{0%,63%{opacity:.68}71%,95%{opacity:1}100%{opacity:.68}}
+  @keyframes lpFanLeft{0%,15%,100%{transform:none}40%,80%{transform:translateX(-25%) rotate(-9deg)}}
+  @keyframes lpFanRight{0%,15%,100%{transform:none}40%,80%{transform:translateX(25%) rotate(9deg)}}
+  @keyframes lpHop{0%,60%,100%{transform:none}30%{transform:translateY(-12px)}}
+  @keyframes lpOver{0%,18%,100%{transform:translate(10px,20px) rotate(3deg)}48%,88%{transform:none}}
+  @keyframes lpRowIn{from{transform:translateY(14px);opacity:0}}
+  .lp[data-paused="true"] .lp-loop,.lp[data-paused="true"] .lp-loop *{animation-play-state:paused}
+
+  /* Library preview */
+  .lp-side{border-width:0 1px 0 0}
+  .lp-pills{flex-wrap:wrap}
+  .lp-list{min-height:384px}
+  .lp-row{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) 124px;grid-template-areas:"q s t"}
+
+  .lp summary{-webkit-tap-highlight-color:transparent}
+  .lp summary::-webkit-details-marker{display:none}
+  .lp summary svg{flex:none;transition:transform .15s ease}
+  .lp details[open] summary svg{transform:rotate(45deg)}
+
+  /* Below this the hero stacks, so the copy and paste box use the full width */
+  @media(max-width:1091px){
+    .lp-paste,.lp-hero-text{max-width:none !important}
+  }
+  @media(min-width:701px) and (max-width:1091px){
+    .lp-headline{font-size:8.7vw !important}
+  }
+  @media(max-width:700px){
+    .lp-nav-links{display:none !important}
+    .lp-desk{height:500px}
+    .lp-scrap{width:48.5%;height:156px;transform:translate(var(--px),var(--py)) rotate(var(--r))}
+    .lp-scrap-raw{font-size:var(--size-phone)}
+    .lp-scrap-quote{font-size:15px}
+    .lp-scrap-wide{display:none}
+    .lp-desk[data-tidy="true"] .lp-scrap{transform:translate(var(--pgx),var(--pgy))}
+    .lp-stops{grid-template-columns:minmax(0,1fr)}
+    .lp-ride{height:72px}
+    .lp-slip{width:100%;transform:none;animation:none}
+    .lp-stop-1,.lp-stop-2,.lp-stop-3{animation:none}
+    .lp-side{border-width:0 0 1px}
+    .lp-pills{flex-wrap:nowrap}
+    .lp-list{min-height:0}
+    .lp-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"q t" "s t"}
   }
 
   /* Dark mode — element-level overrides */
@@ -546,7 +605,7 @@ export const baseCSS = `
     html.dark .overflow-menu-item-destructive:hover{background:rgba(220,38,38,0.12) !important}
     html.dark .proc-btn:hover:not(:disabled){box-shadow:0 2px 8px rgba(0,0,0,.4)}
   }
-  html.dark input,html.dark textarea,html.dark select{background-color:var(--cp-bg-input) !important;color:var(--cp-text) !important}
+  html.dark :is(input,textarea,select):where(:not(.lp *)){background-color:var(--cp-bg-input) !important;color:var(--cp-text) !important}
 
   /* Toast spring entrance animation + type-colored left borders */
   @keyframes toastIconPop{0%{transform:scale(0);opacity:0}50%{transform:scale(1.2)}70%{transform:scale(0.9)}100%{transform:scale(1);opacity:1}}

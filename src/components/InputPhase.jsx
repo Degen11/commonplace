@@ -1,125 +1,50 @@
-import { useEffect, useState, useRef } from "react";
-import { API_HEADERS } from "../utils/api";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
+import { ArrowRight, Plus } from "lucide-react";
+import { API_HEADERS } from "../utils/api";
+import { FAQ_ITEMS } from "../data/faq";
+import { IMPORT_SCRAPS } from "../data/landing";
 import Logo from "./Logo";
 import Wordmark from "./Wordmark";
-import HowItWorksAnimation from "./HowItWorksAnimation";
-import Footer from "./Footer";
-import { styles, CP_ACCENT, FONT_SANS, CLR_EMERALD } from "./styles";
-import { smartSplit, basicFormat } from "../utils/textFormatting";
-import { handleRichTextShortcut } from "../utils/richTextKeys";
-import { EXAMPLE_QUOTES, getCatColor } from "../data/constants";
-import { FAQ_ITEMS } from "../data/faq";
-import {
-  Pencil, Upload, FolderOpen, FileText,
-  TriangleAlert, CircleCheckBig, ArrowRight, ChevronDown,
-  Download, RefreshCw, Search, Tag, Folder,
-  Loader, Lock, Check, ArrowDown, Sparkles,
-} from "lucide-react";
-import FormatToggle from "./FormatToggle";
-import UrlImportPanel from "./UrlImportPanel";
-import { ThemeToggleButton } from "./ThemeToggleButton";
-import { HP, reveal, inputStyles } from "./inputPhaseStyles";
-import { pluralize } from "../utils/helpers";
+import PasteBox from "./PasteBox";
+import ScrapDesk from "./ScrapDesk";
+import LandingLibrary from "./LandingLibrary";
+import { LandingFooter } from "./Footer";
+import { HP, LP, stripLook } from "./inputPhaseStyles";
 
-// ── Scroll-reveal hook ───────────────────────────────────────────────────────
-function useScrollReveal(threshold = 0.15) {
-  const ref = useRef(null);
-  // Start revealed where there's no IntersectionObserver, which includes the
-  // build-time prerender, so the static markup shows every section to
-  // crawlers and to visitors before JS loads.
-  const [visible, setVisible] = useState(() => typeof IntersectionObserver === "undefined");
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const obs = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) { setVisible(true); obs.disconnect(); } },
-      { threshold },
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [threshold]);
-  return [ref, visible];
+const HEADLINE = ["You", "saved", "it", "somewhere."];
+
+const STOPS = [
+  { title: "3,700+ known quotes", text: "Built in, so a match is instant.", result: "Not this one" },
+  { title: "Wikiquote and Open Library", text: "A quick look through the public shelves.", result: "Still nothing" },
+  { title: "Claude, by Anthropic", text: "Reads whatever is left and makes a call.", result: "Simone Weil" },
+];
+
+// The three share-image styles, last one on top
+const PICTURES = [
+  { quote: "“Winter is coming.”", source: "Game of Thrones", className: "lp-fan-left", paper: { background: "#FAF8F4", color: "#1A1814" }, rule: "#3C5775" },
+  { quote: "“War never changes.”", source: "Fallout", className: "lp-fan-right", paper: { background: "#FFFFFF", color: "#222222" }, rule: "#222222" },
+  { quote: "“We tell ourselves stories in order to live.”", source: "Joan Didion", paper: { background: "#1A1D23", color: "#E8E3DA" }, rule: "#C9A87C" },
+];
+
+const FORMATS = ["CSV", "Markdown", "Anki", "JSON", "Notion", "Text"];
+
+// How far the entrance has got when this page mounts. The prerendered page
+// starts it before React loads, so the words and scraps React puts in its
+// place pick up from there instead of starting over. Once the cover is gone
+// only a few words are still settling, and a huge value skips to the end.
+function introElapsed() {
+  if (!document.documentElement.classList.contains("cp-intro")) return "0s";
+  const cover = document.getElementById("cp-intro");
+  if (!cover) return "99s";
+  return `${Math.round(cover.getAnimations?.()[0]?.currentTime ?? 0)}ms`;
 }
 
-// ── Formatting preview — shows before/after for a sample of entries ──────────
-function FormattingPreview({ rawInput }) {
-  // Open by default — previously required a click to see what formatting
-  // was about to change, so most people never looked.
-  const [expanded, setExpanded] = useState(true);
-  const samples = (() => {
-    const lines = smartSplit(rawInput.trim()).slice(0, 5);
-    const diffs = [];
-    for (const line of lines) {
-      const formatted = basicFormat(line);
-      if (formatted !== line) diffs.push({ before: line, after: formatted });
-    }
-    return diffs;
-  })();
-
-  if (samples.length === 0) return null;
-
-  return (
-    <div style={{ marginTop: 2 }}>
-      <button
-        onClick={() => setExpanded(p => !p)}
-        style={{
-          background: "none", border: "none", cursor: "pointer", fontFamily: "inherit",
-          fontSize: 11, color: CP_ACCENT, fontWeight: 500, padding: 0,
-          display: "inline-flex", alignItems: "center", gap: 4,
-        }}
-      >
-        <ChevronDown
-          size={12}
-          strokeWidth={2}
-          style={{ transform: expanded ? "rotate(180deg)" : "rotate(0)", transition: "transform .15s" }}
-        />
-        Preview changes ({pluralize(samples.length, "fix", "fixes")})
-      </button>
-      {expanded && (
-        <div style={{
-          marginTop: 6, padding: "8px 10px",
-          background: "var(--cp-bg-panel)", border: "1px solid var(--cp-border-light)",
-          borderRadius: 6, fontSize: 12, display: "flex", flexDirection: "column", gap: 6,
-          animation: "slideD .15s ease",
-        }}>
-          {samples.map((s, i) => (
-            <div key={i} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <div style={{ color: "var(--cp-text-muted)", textDecoration: "line-through", opacity: 0.7, lineHeight: 1.4, wordBreak: "break-word" }}>{s.before}</div>
-              <div style={{ color: CLR_EMERALD, lineHeight: 1.4, wordBreak: "break-word" }}>{s.after}</div>
-              {i < samples.length - 1 && <div style={{ borderBottom: "1px solid var(--cp-border-light)", margin: "2px 0" }} />}
-            </div>
-          ))}
-          {smartSplit(rawInput.trim()).length > 5 && (
-            <div style={{ fontSize: 11, color: "var(--cp-text-faint)", fontStyle: "italic" }}>Showing first 5 entries…</div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Component ────────────────────────────────────────────────────────────────
-export default function InputPhase({
-  rawInput, setRawInput,
-  inputTab, setInputTab,
-  isDragOver, setIsDragOver,
-  importedFileName,
-  formattingEnabled, setFormattingEnabled,
-  isProcessing,
-  initialLoading,
-  onProcess,
-  onFileImport,
-  fileInputRef,
-  dark,
-  toggleTheme,
-  themeMode,
-}) {
-  // Scroll-reveal refs
-  const [howRef, howVisible] = useScrollReveal();
-  const [faqRef, faqVisible] = useScrollReveal(0.1);
-  const [featuresRef, featuresVisible] = useScrollReveal();
-  const [ctaRef, ctaVisible] = useScrollReveal();
+export default function InputPhase({ rawInput, setInputTab, ...pasteProps }) {
+  const [paused, setPaused] = useState(false);
+  const [elapsed] = useState(introElapsed);
+  const textareaRef = useRef(null);
+  const topRef = useRef(null);
 
   // Pre-warm the /api/identify serverless function on first keystroke.
   // The rejected request still causes the function to initialize (cold-start eliminated).
@@ -137,425 +62,165 @@ export default function InputPhase({
     });
   }, [rawInput]);
 
-  const handleDropZone = (e) => {
-    e.preventDefault();
-    setIsDragOver(false);
-    const file = e.dataTransfer.files[0];
-    if (file) onFileImport(file);
+  const focusPaste = () => {
+    setInputTab("paste");
+    // After the paste tab has rendered, if Import was open
+    requestAnimationFrame(() => textareaRef.current?.focus({ preventScroll: true }));
   };
-
-  // File drops on the paste textarea route to the importer instead of the
-  // browser default (which navigates away). Text drags keep native behavior.
-  const isFileDrag = (e) => e.dataTransfer.types.includes("Files");
-  const pasteDropHandlers = {
-    onDragOver: (e) => { if (isFileDrag(e)) { e.preventDefault(); setIsDragOver(true); } },
-    onDragLeave: () => setIsDragOver(false),
-    onDrop: (e) => { if (isFileDrag(e)) handleDropZone(e); },
-  };
-
-  const scrollTo = (id) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  const backToTop = () => {
+    topRef.current?.scrollIntoView();
+    focusPaste();
   };
 
   return (
-    <div style={{ background: "var(--cp-bg)", minHeight: "100dvh", fontFamily: FONT_SANS }}>
+    <div className="lp" data-paused={paused} style={{ ...HP.page, "--lp-t": elapsed, "--cp-accent": LP.ink }}>
+      {/* No entrance styles here beyond the .cp-intro ones: this is part of the
+          prerendered first paint, and React swaps it for an identical copy. */}
+      <section ref={topRef} style={HP.hero}>
+        <nav style={HP.nav}>
+          <motion.div layoutId="app-logo" style={HP.navBrand} transition={{ type: "spring", stiffness: 350, damping: 30, mass: 0.8 }}>
+            <Logo size={32} color={LP.ink} />
+            <Wordmark height={20} color={LP.ink} />
+          </motion.div>
+          <div className="lp-nav-links" style={{ display: "flex", gap: 28 }}>
+            <a className="lp-link" href="#sources" style={HP.navLink}>How it finds them</a>
+            <a className="lp-link" href="#library" style={HP.navLink}>Your library</a>
+            <a className="lp-link" href="#faq" style={HP.navLink}>Questions</a>
+          </div>
+        </nav>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          FIXED NAV
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <nav style={HP.nav}>
-        <motion.div layoutId="app-logo" style={HP.navBrand} transition={{ type: "spring", stiffness: 350, damping: 30, mass: 0.8 }}>
-          <Logo size={24} />
-          <Wordmark height={17} color="var(--cp-text)" />
-        </motion.div>
-        <div style={{ marginLeft: "auto" }}>
-          <ThemeToggleButton dark={dark} themeMode={themeMode} toggleTheme={toggleTheme} />
+        <div style={HP.heroSplit}>
+          <div style={HP.heroCopy}>
+            <h1 className="lp-headline" style={HP.headline}>
+              {HEADLINE.map((word, i) => (
+                <span key={word}>
+                  <span style={HP.headlineWord}>
+                    <span className="lp-word" style={{ ...HP.headlineInner, "--d": `${i * 0.06}s` }}>{word}</span>
+                  </span>{" "}
+                </span>
+              ))}
+            </h1>
+            <p className="lp-hero-text" style={HP.heroSub}>
+              Commonplace is a free quote organizer. Paste in everything you&rsquo;ve scribbled, highlighted and texted
+              yourself. It works out who said it and files it where you&rsquo;ll find it.
+            </p>
+            <PasteBox
+              {...pasteProps}
+              rawInput={rawInput}
+              setInputTab={setInputTab}
+              textareaRef={textareaRef}
+              onEmptySubmit={focusPaste}
+            />
+            <p className="lp-hero-text" style={HP.heroFinePrint}>
+              Free, no account. Your library lives in your browser, with an anonymous cloud backup. Quotes we can&rsquo;t
+              match go to Claude to find the source.
+            </p>
+          </div>
+          <div style={HP.heroDesk}>
+            <ScrapDesk paused={paused} onPausedChange={setPaused} />
+          </div>
         </div>
-      </nav>
+      </section>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          HERO — split layout: headline left, input card right
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="hp-hero" id="input-section" style={HP.hero}>
-        <div style={HP.heroGlow} />
-
-        {/* Left column — headline & value prop */}
-        <div style={HP.heroLeft}>
-          <h1 className="hp-hero-headline" style={HP.heroHeadline}>
-            <span style={HP.heroProblem}>Free AI quote organizer</span>
-            Your personal<br />library of ideas
-          </h1>
-          <p className="hp-hero-sub" style={HP.heroSub}>
-            Paste messy quotes, phrases, and fragments.
-            We organize everything and identify the sources.
-          </p>
-          <ul className="hp-hero-trust" style={HP.heroTrust}>
-            {["No signup", "Stays in your browser", "Free"].map(t => (
-              <li key={t} style={HP.heroTrustItem}>
-                <Check size={13} strokeWidth={2.25} aria-hidden="true" style={{ color: "var(--cp-accent)" }} /> {t}
-              </li>
-            ))}
-          </ul>
-
-          {/* What you get — a messy line and the quote it turns into */}
-          <div className="hp-hero-preview" style={HP.heroPreview} aria-hidden="true">
-            <span style={HP.heroPreviewRaw}>not all who wander are lost - tolkien</span>
-            <span style={HP.heroPreviewArrow}>
-              <ArrowDown size={13} strokeWidth={2} /> becomes
+      <section aria-label="Places you can import from" className="lp-loop" style={HP.strip}>
+        <div className="lp-feed" style={HP.stripTrack}>
+          {[false, true].map(copy => (
+            <span key={String(copy)} aria-hidden={copy || undefined} style={{ display: "inline-flex" }}>
+              {IMPORT_SCRAPS.map(([label, font, fill], i) => <span key={label} style={stripLook(font, fill, i)}>{label}</span>)}
             </span>
-            <div style={HP.heroPreviewCard}>
-              <span style={HP.heroPreviewQuote}>&ldquo;Not all those who wander are lost.&rdquo;</span>
-              <span style={HP.heroPreviewMeta}>
-                <span style={{ fontWeight: 500, color: "var(--cp-text-secondary)" }}>J.R.R. Tolkien</span>
-                <span style={{ color: "var(--cp-text-muted)", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>The Fellowship of the Ring</span>
-                <span style={{ ...styles.tag, background: getCatColor("Book", []).bg, color: getCatColor("Book", []).text }}>Book</span>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Right column — input card */}
-        <div style={HP.heroRight}>
-          {initialLoading && (
-            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 16px", marginBottom: 16, background: "var(--cp-bg-card)", border: "1px solid var(--cp-border-light)", borderRadius: 6, fontSize: 13, color: "var(--cp-text-muted)" }}>
-              <RefreshCw size={14} strokeWidth={2} className="spin" /> Restoring from cloud&hellip;
-            </div>
-          )}
-
-          {/* No fade-in here (unlike inputStyles.inputCard elsewhere): the card is part of the
-              prerendered first paint, and its placeholder text can be the LCP element. */}
-          <div className="input-card" style={{ ...inputStyles.inputCard, maxWidth: "100%", animation: "none" }}>
-            {/* Tab row */}
-            <div role="tablist" aria-label="Add quotes by" style={inputStyles.tabRow}>
-              <button
-                role="tab"
-                aria-selected={inputTab === "paste"}
-                className="tab-btn"
-                style={{ ...inputStyles.tabBtn, ...(inputTab === "paste" ? inputStyles.tabBtnActive : {}) }}
-                onClick={() => setInputTab("paste")}
-              >
-                <Pencil size={14} strokeWidth={1.5} /> Paste
-              </button>
-              <button
-                role="tab"
-                aria-selected={inputTab === "import"}
-                className="tab-btn"
-                style={{ ...inputStyles.tabBtn, ...(inputTab === "import" ? inputStyles.tabBtnActive : {}) }}
-                onClick={() => setInputTab("import")}
-              >
-                <Upload size={14} strokeWidth={1.5} /> Import file
-              </button>
-            </div>
-
-            {inputTab === "paste" && (
-              <div style={{ position: "relative" }}>
-                <textarea
-                  className="paste-area"
-                  style={{
-                    ...inputStyles.bigTextarea,
-                    ...(isDragOver ? { boxShadow: `inset 0 0 0 2px ${CP_ACCENT}`, background: "var(--cp-bg-selected)" } : {}),
-                  }}
-                  value={rawInput}
-                  onChange={(e) => setRawInput(e.target.value)}
-                  onKeyDown={e => {
-                    if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && rawInput.trim() && !isProcessing) {
-                      e.preventDefault();
-                      onProcess();
-                      return;
-                    }
-                    handleRichTextShortcut(e, rawInput, setRawInput);
-                  }}
-                  aria-label="Paste your quotes"
-                  {...pasteDropHandlers}
-                  placeholder={"Paste quotes here, one per line. Messy is fine, we\u2019ll clean it up."}
-                  rows={8}
-                />
-                {/* Empty-state shortcuts, sitting where the eye already is */}
-                {!rawInput.trim() && !isDragOver && (
-                  <div className="paste-shortcuts" style={inputStyles.pasteShortcuts}>
-                    <button className="try-btn" style={inputStyles.pasteShortcutBtn} onClick={() => setRawInput(EXAMPLE_QUOTES)}>
-                      <Sparkles size={13} strokeWidth={2} aria-hidden="true" /> Try sample quotes
-                    </button>
-                    <button className="try-btn" style={inputStyles.pasteShortcutBtn} onClick={() => setInputTab("import")}>
-                      <Upload size={13} strokeWidth={2} aria-hidden="true" /> Import from Kindle, Readwise, CSV&hellip;
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {inputTab === "import" && (
-              <div style={inputStyles.importPane}>
-              <div
-                className="drop-zone"
-                style={{ ...styles.dropZone, ...(isDragOver ? styles.dropZoneActive : {}) }}
-                onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
-                onDragLeave={() => setIsDragOver(false)}
-                onDrop={handleDropZone}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".txt,.csv,.json,.md"
-                  style={{ display: "none" }}
-                  onChange={(e) => { onFileImport(e.target.files[0]); e.target.value = ""; }}
-                />
-                <div style={{ ...styles.dropIcon, display: "flex", justifyContent: "center", marginBottom: 10 }}>
-                  {isDragOver
-                    ? <FolderOpen size={32} style={{ color: "var(--cp-info)" }} strokeWidth={1.5} />
-                    : <FileText size={32} color="var(--cp-text-muted)" strokeWidth={1.5} />}
-                </div>
-                <div style={styles.dropTitle}>{isDragOver ? "Drop it!" : "Drop a file or click to browse"}</div>
-                <div style={styles.dropSub}>Kindle, Readwise or Notion exports, or any .txt, .csv, .json, .md file</div>
-                {importedFileName && (
-                  <div style={styles.dropFileName}>
-                    <CircleCheckBig size={13} strokeWidth={2} /> {importedFileName} — {rawInput ? smartSplit(rawInput).length : 0} entries loaded
-                  </div>
-                )}
-              </div>
-
-              <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0", color: "var(--cp-text-muted)", fontSize: 12 }}>
-                <div style={{ flex: 1, height: 1, background: "var(--cp-border-light)" }} />
-                <span>or from a web page</span>
-                <div style={{ flex: 1, height: 1, background: "var(--cp-border-light)" }} />
-              </div>
-
-              <UrlImportPanel onLoad={(text) => { setRawInput(text); setInputTab("paste"); }} />
-              </div>
-            )}
-
-            <div className="input-footer" style={inputStyles.inputFooter}>
-              {(() => {
-                const trimmed = rawInput.trim();
-                const count = trimmed ? smartSplit(trimmed).length : 0;
-                const charCount = rawInput.length;
-                const wordCount = trimmed ? trimmed.split(/\s+/).length : 0;
-                const hasFancyChars = /[\u201C\u201D\u2018\u2019\u2014\u2013\u2026]/.test(rawInput);
-                return (
-                  <div className="input-footer-meta" style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, minWidth: 0 }}>
-                    <div style={inputStyles.inputFooterRow}>
-                      <span style={inputStyles.entryMeta}>
-                        {pluralize(count, "entry", "entries")}
-                        {count > 0 && <span className="input-footer-wordcount" style={{ color: "var(--cp-text-faint)", marginLeft: 8, fontSize: 11 }}>{wordCount.toLocaleString()} words &middot; {charCount.toLocaleString()} chars</span>}
-                      </span>
-                      <span aria-hidden="true" style={inputStyles.inputFooterSep} />
-                      <FormatToggle on={formattingEnabled} onChange={setFormattingEnabled} />
-                    </div>
-                    {count > 50 && (
-                      <span style={inputStyles.warnBadge}>
-                        <TriangleAlert size={12} strokeWidth={2} /> {count} entries — will process in {Math.ceil(count / 20)} batches, may take a moment
-                      </span>
-                    )}
-                    {hasFancyChars && !formattingEnabled && (
-                      <span
-                        style={{
-                          display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11,
-                          color: "var(--cp-accent)", background: "var(--cp-bg-selected)", padding: "3px 8px", borderRadius: 50,
-                          fontWeight: 500, cursor: "pointer", border: "1px solid var(--cp-border)",
-                        }}
-                        onClick={() => setFormattingEnabled(true)}
-                      >
-                        Smart quotes detected — enable formatting cleanup?
-                      </span>
-                    )}
-                    {formattingEnabled && count > 0 && <FormattingPreview rawInput={rawInput} />}
-                  </div>
-                );
-              })()}
-              <div className="input-footer-actions" style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "flex-end", flexShrink: 0 }}>
-                <motion.button
-                  layoutId="phase-action"
-                  className="proc-btn ui-tip ui-tip-below"
-                  data-tip="⌘/Ctrl + Enter"
-                  style={{ ...styles.processBtn, display: "flex", alignItems: "center", gap: 6, ...(!rawInput.trim() ? inputStyles.processBtnIdle : {}), ...(isProcessing ? { opacity: 0.6 } : {}) }}
-                  onClick={onProcess}
-                  disabled={!rawInput.trim() || isProcessing}
-                  transition={{ type: "spring", stiffness: 300, damping: 28, mass: 0.9 }}
-                >
-                  {isProcessing ? (
-                    <>
-                      <Loader size={14} strokeWidth={2} className="spin" />
-                      Processing…
-                    </>
-                  ) : <>Organize <ArrowRight size={15} strokeWidth={2} /></>}
-                </motion.button>
-              </div>
-            </div>
-          </div>
-          <p style={HP.heroFinePrint}>
-            <Lock size={13} strokeWidth={1.75} style={{ flexShrink: 0, marginTop: 3 }} />
-            <span>Quotes we can't match are sent to Claude (by Anthropic) to find the source. Nothing else leaves your browser unless you turn on cloud sync.</span>
-          </p>
+          ))}
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          HOW IT WORKS — asymmetric split: text left, animation right
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <section
-        id="how-section"
-        ref={howRef}
-        className="hp-section"
-        style={{ ...HP.section, ...HP.sectionAlt, ...reveal(howVisible) }}
-      >
-        <div style={HP.sectionInner}>
-          <div className="hp-how-split" style={HP.howSplit}>
-            <div style={HP.howLeft}>
-              <div style={HP.sectionLabel}>How it works</div>
-              <h2 style={HP.sectionHeadline}>Paste anything.<br />We handle the rest.</h2>
-              <p style={HP.sectionSub}>
-                Drop in your messy collection of quotes, and watch them transform
-                into an organized, searchable library.
-              </p>
+      <section id="sources" className="lp-loop" style={HP.sources}>
+        <div style={HP.sectionHead}>
+          <h2 style={{ ...HP.h2, flex: "1 1 560px", maxWidth: 860 }}>Three places to look before it gives up.</h2>
+          <p style={HP.sectionIntro}>Most well-known lines match straight away. The rest keep going down the line. If it&rsquo;s only a guess, it&rsquo;s marked as one.</p>
+        </div>
+        <div aria-hidden="true" className="lp-ride">
+          <div className="lp-slip" style={HP.slip}>&ldquo;attention is the rarest and purest form of generosity&rdquo;</div>
+        </div>
+        <div className="lp-stops">
+          {STOPS.map((stop, i) => (
+            <div key={stop.title} className={`lp-stop-${i + 1}`} style={HP.stop}>
+              <h3 style={HP.stopTitle}>{stop.title}</h3>
+              <p style={HP.stopText}>{stop.text}</p>
+              <p style={HP.stopResult}>{stop.result}</p>
             </div>
-            <div style={HP.howRight}>
-              <HowItWorksAnimation active={howVisible} />
-            </div>
-          </div>
+          ))}
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          FAQ — same content as the FAQPage JSON-LD in index.html (src/data/faq.js)
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <section
-        ref={faqRef}
-        className="hp-section"
-        style={{ ...HP.section, ...HP.sectionAlt, ...reveal(faqVisible) }}
-      >
-        <div style={{ ...HP.sectionInner, maxWidth: 720 }}>
-          <div style={{ textAlign: "center", marginBottom: 24 }}>
-            <div style={HP.sectionLabel}>FAQ</div>
-            <h2 style={HP.sectionHeadline}>Questions, answered</h2>
-          </div>
+      <section id="library" style={HP.library}>
+        <div style={HP.sectionHead}>
+          <h2 style={{ ...HP.h2, flex: "1 1 520px" }}>A library you&rsquo;ll open again.</h2>
+          <p style={HP.sectionIntro}>Search it, sort it and favorite the good ones. Group quotes by hand, or let Smart group sort them by theme.</p>
+        </div>
+        <LandingLibrary />
+      </section>
 
-          <div style={HP.faqList}>
-            {FAQ_ITEMS.map((item, i) => (
-              <details key={item.q} className="hp-faq-item" style={{ ...HP.faqItem, ...reveal(faqVisible, 0.08 + i * 0.05) }}>
-                <summary style={HP.faqQuestion}>
-                  <span>{item.q}</span>
-                  <ChevronDown className="hp-faq-chevron" size={16} strokeWidth={2} style={HP.faqChevron} />
-                </summary>
-                <p style={HP.faqAnswer}>{item.a}</p>
-              </details>
+      <section aria-label="What you can do with your quotes" className="lp-loop" style={HP.features}>
+        <div style={{ ...HP.feature, ...HP.featurePicture }}>
+          <div aria-hidden="true" style={HP.pictures}>
+            {PICTURES.map(p => (
+              <div key={p.source} className={p.className} style={{ ...HP.picture, ...p.paper }}>
+                <span style={{ ...HP.pictureQuote, borderLeftColor: p.rule }}>{p.quote}</span>
+                <span style={HP.pictureSource}>{p.source}</span>
+              </div>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════════════
-          FEATURES
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <section
-        ref={featuresRef}
-        className="hp-section"
-        style={{ ...HP.section, ...reveal(featuresVisible) }}
-      >
-        <div className="hp-features-split" style={{ ...HP.sectionInner, ...HP.featuresSplit }}>
           <div>
-            <div style={HP.sectionLabel}>Features</div>
-            <h2 style={{ ...HP.sectionHeadline, marginBottom: 0 }}>From a messy paste to a library you can use</h2>
+            <h3 style={HP.featureTitle}>Make it a picture</h3>
+            <p style={HP.featureText}>Three styles, ready to post or send. Or share a whole collection as a page that stays up for 30 days.</p>
           </div>
-
-          <div className="hp-features-grid" style={HP.featuresGrid}>
-            {[
-              {
-                icon: Search,
-                title: "Finds the source",
-                desc: "Checks 3,700+ known quotes first, then asks Claude about anything it can\u2019t match.",
-                demo: (
-                  <span style={HP.featureDemo}>
-                    <span style={{ color: "var(--cp-text-faint)" }}>you miss 100% of the shots&hellip;</span>
-                    <ArrowRight size={12} strokeWidth={2} aria-hidden="true" />
-                    <span style={{ color: "var(--cp-text)" }}>Wayne Gretzky</span>
-                  </span>
-                ),
-              },
-              {
-                icon: Tag,
-                title: "Sorts and tidies",
-                desc: "Gives every quote a category, cleans up quotes and dashes, and catches duplicates.",
-                demo: (
-                  <span style={{ ...HP.featureDemo, gap: 6 }}>
-                    {["Motivational", "Philosophical", "Book"].map(c => {
-                      const col = getCatColor(c, []);
-                      return <span key={c} style={{ ...styles.tag, background: col.bg, color: col.text }}>{c}</span>;
-                    })}
-                  </span>
-                ),
-              },
-              {
-                icon: Folder,
-                title: "Collections your way",
-                desc: "Group quotes by hand, or let Smart group sort them by theme.",
-                demo: (
-                  <span style={{ ...HP.featureDemo, gap: 14, color: "var(--cp-text-secondary)" }}>
-                    {[["Stoic mornings", 12], ["Wedding toast", 4], ["Book club", 9]].map(([name, n]) => (
-                      <span key={name}>{name} <span style={{ color: "var(--cp-text-faint)" }}>{n}</span></span>
-                    ))}
-                  </span>
-                ),
-              },
-              {
-                icon: Download,
-                title: "Goes where you write",
-                desc: "Export to CSV, Markdown, JSON, plain text or Anki, or share a public link for 30 days.",
-                demo: (
-                  <span style={{ ...HP.featureDemo, gap: 6 }}>
-                    {[".csv", ".md", ".json", "Anki"].map(f => <span key={f} style={HP.featureChip}>{f}</span>)}
-                  </span>
-                ),
-              },
-            ].map((f, i) => {
-              const Icon = f.icon;
-              return (
-                <div
-                  key={f.title}
-                  className={`hp-feature hp-feature-${i % 2 ? "right" : "left"}${i < 2 ? " hp-feature-top" : ""}`}
-                  style={{
-                    ...HP.feature,
-                    ...(i % 2 ? HP.featureRight : HP.featureLeft),
-                    ...(i < 2 ? HP.featureTopRow : {}),
-                    ...reveal(featuresVisible, 0.1 + i * 0.1),
-                  }}
-                >
-                  <Icon size={18} strokeWidth={1.75} style={{ color: "var(--cp-accent)" }} aria-hidden="true" />
-                  <h3 style={HP.featureTitle}>{f.title}</h3>
-                  <p style={HP.featureDesc}>{f.desc}</p>
-                  {f.demo}
-                </div>
-              );
-            })}
+        </div>
+        <div style={HP.featureStack}>
+          <div style={{ ...HP.feature, ...HP.featureRow, background: LP.pink }}>
+            <div style={HP.featureCopy}>
+              <h3 style={HP.featureTitle}>Lose the duplicates</h3>
+              <p style={HP.featureText}>Saved it twice? Commonplace finds the pair and suggests which one to keep.</p>
+            </div>
+            <div aria-hidden="true" style={HP.dupes}>
+              <div style={{ ...HP.dupe, top: 8, background: LP.paper }}><b>to infinity and beyond</b><br />Toy Story</div>
+              <div className="lp-over" style={{ ...HP.dupe, top: 48, background: LP.yellow }}><b>&ldquo;To infinity and beyond!&rdquo;</b><br />Toy Story<span style={HP.dupeKeep}>Keep</span></div>
+            </div>
+          </div>
+          <div style={{ ...HP.feature, ...HP.featureRow, background: LP.green }}>
+            <div style={HP.featureCopy}>
+              <h3 style={HP.featureTitle}>Take it anywhere</h3>
+              <p style={HP.featureText}>Export a collection or the lot. Markdown opens in Obsidian, and a formatted copy pastes into Notion.</p>
+            </div>
+            <div aria-hidden="true" style={HP.formats}>
+              {FORMATS.map((f, i) => <div key={f} className="lp-hop" style={{ ...HP.format, "--d": `${i * 0.18}s` }}>{f}</div>)}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          FINAL CTA
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <section
-        ref={ctaRef}
-        className="hp-section"
-        style={{ ...HP.section, ...HP.sectionAlt, ...reveal(ctaVisible) }}
-      >
-        <div style={{ ...HP.sectionInner, textAlign: "center", maxWidth: 600, margin: "0 auto" }}>
-          <h2 style={{ ...HP.sectionHeadline, fontSize: 36, marginBottom: 16 }}>
-            Start building your library
-          </h2>
-          <p style={{ ...HP.sectionSub, marginBottom: 32, margin: "0 auto 32px" }}>
-            Free. No account. No signup required.
-          </p>
-          <button className="hp-primary" style={HP.heroPrimary} onClick={() => scrollTo("input-section")}>
-            Start organizing <ArrowRight size={16} strokeWidth={2} style={{ marginLeft: 6 }} />
-          </button>
+      {/* Same content as the FAQPage JSON-LD in index.html (src/data/faq.js) */}
+      <section id="faq" className="lp-on-dark" style={HP.faq}>
+        <div style={HP.faqHead}><h2 style={HP.h2}>Good questions.</h2></div>
+        <div style={HP.faqList}>
+          {FAQ_ITEMS.map((item, i) => (
+            <details key={item.q} open={i === 0} style={HP.faqItem}>
+              <summary style={HP.faqQuestion}>
+                {item.q}
+                <Plus size={22} strokeWidth={2.5} aria-hidden="true" />
+              </summary>
+              <p style={HP.faqAnswer}>{item.a}</p>
+            </details>
+          ))}
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          FOOTER
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <Footer styles={styles} />
+      <section aria-label="Get started" style={HP.closing}>
+        <h2 style={HP.closingTitle}>Go find that note.</h2>
+        <button type="button" className="lp-press" style={HP.closingButton} onClick={backToTop}>
+          Organize my quotes <ArrowRight size={20} strokeWidth={2.5} aria-hidden="true" />
+        </button>
+      </section>
+
+      <LandingFooter />
     </div>
   );
 }

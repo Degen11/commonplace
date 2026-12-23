@@ -50,11 +50,11 @@ Commonplace is a quote collection organizer. Users paste messy text (or import f
 public/                       Static assets
   favicon.svg                 Source artwork for all app icons
   favicon.ico, *.png          Generated icons — regenerate via `npm run icons`, don't hand-edit
-  fonts/                      Self-hosted Satoshi + Playfair Display .woff2 files (see @font-face in styles.js)
+  fonts/                      Self-hosted Satoshi + Playfair Display + Caveat (subset) .woff2 files (see @font-face in styles.js)
   og-image.svg, og-image.png  Default share-card image — .png regenerated via `npm run og-image`, don't hand-edit
   privacy.html, terms.html    Static legal pages (served at /privacy, /terms via `cleanUrls` in vercel.json)
   404.html                    Real 404 page (Vercel serves it for unmatched paths; there's no catch-all rewrite)
-  boot.js                     Render-blocking pre-paint script: saved theme class + hides the prerendered landing markup for returning visitors / share links
+  boot.js                     Render-blocking pre-paint script: saved theme class, hides the prerendered landing markup for returning visitors / share links, starts the landing entrance for everyone else
   robots.txt                  SEO file (sitemap.xml is generated at build time — see vite.config.js)
 
 scripts/
@@ -98,17 +98,21 @@ src/
     ResultsModals.jsx          All modal dialogs for results phase (shortcuts, share image, confirm clear/delete, dupe modal)
     NotificationBars.jsx       Status/notification bars (shared view, API errors, processing stats); also exports AttentionNotice, the quiet one-line attention/review notice rendered under the header title
     QuickAddBar.jsx            Inline quote add form with dupe detection
-    InputPhase.jsx             Landing page — text input, file import, scroll-reveal, formatting preview
-    inputPhaseStyles.js        Homepage-specific styles (HP object, plus inputStyles moved out of styles.js), timeline data, reveal transition helper
+    InputPhase.jsx             Landing page — nav, hero, and the sections below it. Light only, in either theme
+    PasteBox.jsx               The landing page's paste / import card (samples, file drop, formatting preview, Organize button)
+    ScrapDesk.jsx              The hero's messy notes that sort themselves into tidy cards, with Tidy up / Pause
+    LandingLibrary.jsx         Clickable sample library on the landing page
+    CategoryTag.jsx            Landing page category tag: pale tint, ink text, colored dot
+    inputPhaseStyles.js        Landing page styles (`LP` palette, `HP`, and one object per landing component). Keyframes, hover and the phone layout are the `lp-*` classes in `baseCSS`
     *Styles.js                 One per component with its own styles: processingPhaseStyles, notificationBarsStyles, headerBarStyles, bulkBarStyles, tableViewStyles, toolbarSectionStyles, headerControlsStyles, collectionsSidebarStyles, dupeModalStyles, editFormStyles, shareImageModalStyles, collectionDupeModalStyles, deviceLinkModalStyles, emptyStateStyles, quoteActionsStyles, reviewModalStyles
-    UrlImportPanel.jsx         URL import panel — fetch URL, extraction mode selector, preview modal
+    UrlImportPanel.jsx         URL import on the landing page's Import tab — fetch, then the preview modal (where the extraction mode is picked)
     ProcessingPhase.jsx        AI identification progress display (ring, per-phase subtitle, elapsed time + ETA on long jobs)
     TableView.jsx              Main table view with inline editing and drag-to-reorder. Column headers sort on click (again for default order) and reorder on drag; rows show Copy and favorite beside ··· on hover (`.row-quick`)
     CardItem.jsx               Card view — quote first, then source (split into two lines via `splitSource`), then category + actions; on phones category and work share the line under the author, with the actions beside both, and checkboxes stay hidden until selection mode (long-press)
     HeaderBar.jsx              Results header — logo, toolbar (sync pill, view toggle, export, solid "Add quotes" primary, overflow menu incl. theme), collection title + counts. On mobile: icon-only export/overflow, the title doubles as the collection switcher, and "Add quotes" is a floating button rendered by ResultsPhase
     HeaderControls.jsx         Shared header building blocks (theme/view toggles, overflow-menu items) composed by HeaderBar and MiniHeader
     TooltipLayer.jsx           Renders every .ui-tip/data-tip tooltip in one fixed-position portal (mounted in App)
-    ThemeToggleButton.jsx      Icon-button theme toggle — split out of HeaderControls so the landing page doesn't load Base UI
+    ThemeToggleButton.jsx      Icon-button theme toggle — its own file, so nothing importing it has to load Base UI
     MiniHeader.jsx             Sticky header on scroll
     BulkBar.jsx                Bulk actions — one row of ghost buttons: Category/Collection menus and a Source popover (apply via applyBulk overrides), Favorite/Copy/Re-identify, Delete. Favorite sets every selected quote (or unfavorites when all are), never flips a mix. Phones get ✕ + count, then Category, Collection, Favorite, Delete on one row
     EditForm.jsx               Full quote editor: takes the whole table row while editing (`inline`), or sits in the card
@@ -132,8 +136,7 @@ src/
     ErrorBoundary.jsx          Top-level React error boundary
     SectionErrorBoundary.jsx   Section-scoped error boundary
     ExportDropdown.jsx         Export format menu; inside a collection a switch picks that collection (default) or all quotes
-    Footer.jsx                 App footer
-    HowItWorksAnimation.jsx    Onboarding animation sequence
+    Footer.jsx                 App footer, and `LandingFooter`
     Logo.jsx                   Folded speech-bubble icon mark
     logoPaths.js               Logo mark geometry, shared by Logo.jsx and api/og.js (favicon.svg / og-image.svg carry copies)
     Wordmark.jsx               "Commonplace" wordmark — traced SVG path, not styled text (see wordmarkPath.js)
@@ -171,6 +174,7 @@ src/
     constants.js               Categories, colors, confidence levels, example quotes, sanitization
     localQuotes.js             3,700+ curated quotes — lazy-loaded via dynamic import. Gives each entry a normalized key `k` (via `normalize()`; `t` stays as written, for display) and builds LOCAL_MAP, ENTRY_WORDSETS (Map<entry,Set<word>>) and WORD_INDEX (inverted word→entries map) from `k` at module init. Compare against `k`, never `t`
     faq.js                     Shared FAQ content — renders as a visible section on the landing page AND generates index.html's FAQPage JSON-LD at build time (see vite.config.js), so the two can't drift
+    landing.js                 Landing page sample data — the hero's notes (which the library preview reuses), sample collections, import strip
 
   utils/
     normalize.js               normalize() — the single text normalizer, imported by textFormatting.js, localQuotes.js and api/_shared.js
@@ -190,7 +194,7 @@ src/
     smartRestore.js            Smart session restore logic
     shareLinks.js              Public share URL helpers — getPublicShareId (/c/<id> or legacy #p=<id>), publicShareUrl; canNativeShare/nativeShare (Web Share API on touch devices); copyWithToast (every clipboard copy, success or error toast)
 
-  **/__tests__/                Tests colocated with their modules (62 files, 678 tests; api/__tests__ and src/__tests__/boot.test.js included)
+  **/__tests__/                Tests colocated with their modules (62 files, 687 tests; api/__tests__ and src/__tests__/boot.test.js included)
     components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, CollectionsSidebar, DeviceLinkModal, DupeModal, EditForm, EmptyState, ExportDropdown, HeaderBar, HeaderControls, InputPhase,
                                MobileSheet, NotificationBars, ProcessingPhase, QuoteActions, ResultsPhase, ReviewModal, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
     contexts/                  QuotesContext
@@ -270,7 +274,7 @@ User input → smartSplit() → deduplicate against existing
 npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
-npm run test      # vitest run (62 test files, 678 tests across components, hooks, stores, utils, api)
+npm run test      # vitest run (62 test files, 687 tests across components, hooks, stores, utils, api)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
 npm run wordmark  # Regenerate the traced "Commonplace" wordmark SVG path
@@ -287,8 +291,8 @@ vercel dev        # Test serverless functions locally
 - **Tooltips** — use the `.ui-tip` class with `data-tip="..."` (variants: `ui-tip-below`, `ui-tip-left`, `ui-tip-right`), not the native `title` attribute. `TooltipLayer.jsx` (mounted once in `App.jsx`) renders the bubble in a `position:fixed` portal on `<body>`, positioned from the trigger and kept on screen, so overflow/clip containers and stacking contexts can't cut it off: don't add per-container overflow or z-index escape hatches. It shows on mouse hover only (not touch), hides on press and while the trigger's menu/popover is open (`[data-popup-open]` / `[aria-haspopup][aria-expanded="true"]`), and follows `data-tip` changes. Icon-only controls also need `aria-label` (the tooltip is `aria-hidden`, not an accessible name)
 - **Native `<select>` styling** — selects spread `SELECT_RESET` (exported from `styles.js`): `appearance:none` plus a data-URI chevron as `backgroundImage`. Use `backgroundColor` (never the `background` shorthand, which wipes the chevron) and reserve ≥24px right padding
 - **Scrollbars** — themed globally via the standard `scrollbar-width`/`scrollbar-color` properties only. Don't add `::-webkit-scrollbar` rules — they disable macOS overlay scrollbars
-- **theme-color sync** — `useTheme.js` writes `THEME_COLOR_LIGHT`/`THEME_COLOR_DARK` (from `config.js`) into both `theme-color` metas on every theme change so mobile browser chrome follows the in-app toggle
-- **Fonts** — self-hosted under `public/fonts/` and declared via `@font-face` in `baseCSS` (no third-party font origin). `FONT_SANS` is Satoshi (four weights: 300/400/500/700) and is used for all UI text and headings. Playfair Display (700 normal + 400 italic) is used only by the canvas-based share image generator (`utils/shareImage.js`, `ShareImageModal.jsx`) — the "Commonplace" wordmark itself is a traced SVG path (`Wordmark.jsx` / `wordmarkPath.js`, regenerate via `npm run wordmark`), not styled text, so it needs no font loaded at all. Don't introduce new fonts or expand Playfair usage beyond share images (the canvas generator and the OG cards)
+- **theme-color sync** — `useTheme.js` writes `THEME_COLOR_LIGHT`/`THEME_COLOR_DARK` (from `config.js`) into both `theme-color` metas on every theme change so mobile browser chrome follows the in-app toggle. On the landing page it writes `THEME_COLOR_LANDING` instead
+- **Fonts** — self-hosted under `public/fonts/` and declared via `@font-face` in `baseCSS` (no third-party font origin). `FONT_SANS` is Satoshi (four weights: 300/400/500/700) and is used for all UI text and headings. Playfair Display (700 normal + 400 italic) is used only by the canvas-based share image generator (`utils/shareImage.js`, `ShareImageModal.jsx`) — the "Commonplace" wordmark itself is a traced SVG path (`Wordmark.jsx` / `wordmarkPath.js`, regenerate via `npm run wordmark`), not styled text, so it needs no font loaded at all. Caveat (handwriting) is only for the landing page's paper notes, and the file is a subset holding just the characters those notes use: re-cut it if `data/landing.js` gains a new one. Don't introduce new fonts or expand Playfair usage beyond share images (the canvas generator and the OG cards)
 - **Border-radius system** — two tiers: `6px` for containers (cards, modals, panels, dropdowns, bars) and `4px` for small elements (buttons, inputs, tags, badges, checkboxes, menu items). The one exception is category filter pills (`styles.catPill` and the matching chips in `EmptyState`), which are fully rounded. `2px` for progress tracks. `50`/`50%` for circles. Don't introduce arbitrary radius values outside this system
 - **Ellipsis** — use the `…` character (or `\u2026`), never three periods, in UI text and placeholders
 - **Letter-spacing** — negative (`-0.02em` to `-0.03em`) on large headings, `0.04em` on uppercase labels, `0.02em` on small tags/pills, `0.01em` on secondary body text. Use `em` units, not `px`
@@ -337,6 +341,7 @@ Z.MODAL           1000  Modals and bottom sheets
 Z.SHEET_POPUP     1001  Menus and popovers opened from a bottom sheet
 Z.TOOLTIP_LAYER   1500  .ui-tip bubbles (TooltipLayer portal): above modals, below toasts
 Z.TOAST           2000  Toasts
+Z.INTRO           3000  Landing page entrance cover
 ```
 
 ## Known issues and rough edges
@@ -373,7 +378,9 @@ Z.TOAST           2000  Toasts
 - **The assistant prefill** in `identify.js` (`{ role: 'assistant', content: '[' }`) forces Claude to start its response with `[`, ensuring valid JSON array output. Don't remove it
 - **SSRF protection in `fetch-url.js`** — `checkHost()` resolves the hostname via DNS and blocks any private/internal address (RFC1918, loopback, link-local, CGNAT, IPv4-mapped IPv6, ULA) using a `net.BlockList`. Checking the hostname string alone was bypassable. Manual redirect following re-checks each hop. `checkHost()` alone can't stop DNS rebinding (the name is resolved again to connect), so requests go through `node:http(s)` with `pinnedLookup` as the socket's `lookup`: the connection's own resolution is validated, and the socket connects to exactly the address that was checked. `agent: false` keeps pooled keep-alive sockets (which skip `lookup`) out of it. Don't bypass these checks, switch back to `fetch()` or `redirect: 'follow'`, or drop `agent: false`
 - **Build chunk splitting** — `vite.config.js` uses rolldown `codeSplitting.groups` to split `react`, `motion`, `@dnd-kit` (`dndkit`), `@base-ui` (`baseui`), and `compromise` (`nlp`) into separate chunks. The `react` group has a higher `priority` on purpose: groups capture their dependencies, and under the old `manualChunks` setup `baseui` swallowed React, which put all of Base UI on the landing page's critical path. After changing chunking or landing-page imports, check the `modulepreload` links in `dist/index.html`: `baseui` shouldn't be there
-- **Landing page prerender** — `npm run build` runs `scripts/prerender.mjs`, which renders `<Root>` (as a first-time visitor sees it) into `dist/index.html`'s `#root` and inlines `baseCSS` as `<style id="cp-base-css">`. `main.jsx` uses `createRoot`, which replaces that markup; don't switch to `hydrateRoot` (returning visitors, drafts and share links all render something else first). `public/boot.js` adds `.cp-app` to hide the markup for those visitors — keep its storage keys and share prefixes in sync with `config.js` (`boot.test.js` checks). The handoff is pixel-identical only because nothing above the fold has an entrance animation: don't add CSS or motion `initial` fade-ins to the hero or input card (they'd delay LCP and replay at handoff), and keep `AnimatePresence initial={false}` in `App.jsx`
+- **Landing page prerender** — `npm run build` runs `scripts/prerender.mjs`, which renders `<Root>` (as a first-time visitor sees it) into `dist/index.html`'s `#root` and inlines `baseCSS` as `<style id="cp-base-css">`. `main.jsx` uses `createRoot`, which replaces that markup; don't switch to `hydrateRoot` (returning visitors, drafts and share links all render something else first). `public/boot.js` adds `.cp-app` to hide the markup for those visitors — keep its storage keys and share prefixes in sync with `config.js` (`boot.test.js` checks). The handoff is pixel-identical only because nothing above the fold has an entrance animation other than the one below: don't add CSS or motion `initial` fade-ins to the hero or input card (they'd delay LCP and replay at handoff), and keep `AnimatePresence initial={false}` in `App.jsx`
+- **Landing page entrance** — `#cp-intro` (the speech bubble) is static markup in `index.html`, outside `#root`, so React replacing the prerendered page can't restart it. `boot.js` adds `html.cp-intro` once per browser session, never with reduced motion, and clears it away afterwards. Every entrance style must hang off `html.cp-intro` and subtract `--lp-t` from its delay (how far in the entrance is when React mounts, read in `InputPhase.jsx`), or it replays at the handoff
+- **Landing page is light only** — `.lp` repeats the light tokens in `baseCSS`, so components inside it stay light when the theme is dark. The hero's notes move by `transform` only, since `left`/`top` would count as layout shift
 - **No catch-all rewrite** — `vercel.json` only rewrites `/api/*` and `/c/:id`; unknown paths get `public/404.html` with a real 404. The service worker's `navigateFallbackAllowlist` likewise only serves the app shell for `/` and `/c/:id`. Don't bring back the `/((?!api/).*)` → `/` rewrite; it turned every mistyped URL into a soft-404 copy of the homepage
 - **Sitemap is generated** — the `generateSitemap` plugin in `vite.config.js` writes `dist/sitemap.xml`, with each page's `<lastmod>` from the last git commit touching its files (omitted when git can't tell, e.g. shallow clones). Add new public pages to `SITEMAP_PAGES`
 - **Onboarding localStorage key** — `LS_ONBOARDED` (`commonplace_onboarded`) tracks whether the user has seen the first-run modal. Don't reset this without user intent

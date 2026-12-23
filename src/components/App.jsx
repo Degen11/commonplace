@@ -72,7 +72,7 @@ export default function Commonplace() {
     handleFileImport,
   } = useQuoteActions({ quotes, setQuotes, allCats, showToast, identifyBatch, trackDeletion, untrackDeletion, cleanCollectionRefs, collections, addToCollection });
 
-  const { dark, cycleTheme: toggleTheme, themeMode } = useTheme();
+  const { dark, cycleTheme: toggleTheme, themeMode } = useTheme({ landing: phase === "input" });
   const [inputTab, setInputTab]               = useState("paste");
   const [isDragOver, setIsDragOver]           = useState(false);
   const [importedFileName, setImportedFileName] = useState(null);
@@ -230,9 +230,6 @@ export default function Commonplace() {
             onProcess={handleProcess}
             onFileImport={(file) => handleFileImport(file, setRawInput, setImportedFileName, importCollections)}
             fileInputRef={fileInputRef}
-            dark={dark}
-            toggleTheme={toggleTheme}
-            themeMode={themeMode}
           />
         </SectionErrorBoundary>
         </motion.div>

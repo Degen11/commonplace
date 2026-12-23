@@ -852,7 +852,7 @@ export default function ResultsPhase({
                 animate={{ opacity: 1, y: 0, transition: { duration: 0.25, ease: "easeOut" } }}
                 exit={{ opacity: 0, y: -10, transition: { duration: 0.15, ease: "easeIn" } }}
                 style={{
-                  position: "fixed", top: 49, left: 0, right: 0,
+                  position: "fixed", top: isMobile ? 61 : 49, left: 0, right: 0,
                   zIndex: Z.OVERLAY, background: "var(--cp-bg)",
                   padding: isMobile ? "12px 16px" : "12px 32px", borderBottom: "1px solid var(--cp-border)",
                   boxShadow: "0 4px 16px rgba(0,0,0,0.06)",

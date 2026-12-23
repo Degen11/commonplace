@@ -65,3 +65,14 @@ export function addAllToSet(set, items) { const s = new Set(set); for (const i o
 
 /** Return a new Set with all `items` removed. */
 export function removeAllFromSet(set, items) { const s = new Set(set); for (const i of items) s.delete(i); return s; }
+
+// ── Event handlers ──
+
+/** Merge two sets of event handlers; an event both of them handle calls each in turn. */
+export function mergeHandlers(a, b) {
+  const merged = { ...a, ...b };
+  for (const name of Object.keys(a)) {
+    if (b[name]) merged[name] = (...args) => { a[name](...args); b[name](...args); };
+  }
+  return merged;
+}

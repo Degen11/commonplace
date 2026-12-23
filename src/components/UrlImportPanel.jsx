@@ -1,7 +1,6 @@
 import { useState, useRef, lazy, Suspense } from "react";
 import { CP_ACCENT, CP_ACCENT_10 } from "./styles";
 import { apiRequest } from "../utils/api";
-import { Filter } from "lucide-react";
 import { EXTRACT_MODES } from "../data/constants";
 
 // Lazy: the modal pulls in Base UI's Dialog (ModalShell), which the landing
@@ -44,7 +43,7 @@ export default function UrlImportPanel({ onLoad }) {
   };
 
   return (
-    <div style={{ padding: "20px 24px" }}>
+    <div>
       {showModal && preview && (
         <Suspense fallback={null}>
         <UrlPreviewModal
@@ -67,19 +66,21 @@ export default function UrlImportPanel({ onLoad }) {
           onKeyDown={e => { if (e.key === "Enter") handleFetch(); }}
           placeholder="https://example.com/quotes"
           enterKeyHint="go"
-          style={{ flex: 1, padding: "10px 14px", borderRadius: 6, border: "1px solid var(--cp-border)", background: "var(--cp-bg-input, #fff)", color: "var(--cp-text)", fontSize: 14, fontFamily: "inherit", outline: "none" }}
+          aria-label="Web page address"
+          style={{ flex: 1, minWidth: 0, height: 38, padding: "0 12px", borderRadius: 4, border: "1px solid var(--cp-border)", background: "var(--cp-bg-input, #fff)", color: "var(--cp-text)", fontSize: 14, fontFamily: "inherit", outline: "none" }}
         />
         <button
           onClick={() => handleFetch()}
           disabled={loading || !url.trim()}
-          style={{ padding: "10px 18px", borderRadius: 4, border: "none", background: loading ? "var(--cp-border)" : "#2383E2", color: "#fff", fontSize: 13, fontWeight: 600, fontFamily: "inherit", whiteSpace: "nowrap" }}
+          style={{ height: 38, padding: "0 18px", borderRadius: 4, border: "none", background: CP_ACCENT, opacity: loading || !url.trim() ? .4 : 1, color: "#fff", fontSize: 13, fontWeight: 500, fontFamily: "inherit", whiteSpace: "nowrap" }}
         >
           {loading ? "Fetching…" : "Fetch"}
         </button>
       </div>
 
       {/* Extraction mode selector */}
-      <div style={{ display: "flex", gap: 4, marginTop: 10, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: 4, marginTop: 12, flexWrap: "wrap", alignItems: "center" }}>
+        <span style={{ fontSize: 12, color: "var(--cp-text-muted)", marginRight: 4 }}>Pull in</span>
         {EXTRACT_MODES.map(m => (
           <button
             key={m.value}
@@ -87,13 +88,13 @@ export default function UrlImportPanel({ onLoad }) {
             className="ui-tip ui-tip-below"
             data-tip={m.desc}
             style={{
-              padding: "3px 10px",
+              padding: "4px 10px",
               borderRadius: 50,
               border: extractMode === m.value ? `1px solid ${CP_ACCENT}` : "1px solid var(--cp-border)",
               background: extractMode === m.value ? CP_ACCENT_10 : "transparent",
               color: extractMode === m.value ? CP_ACCENT : "var(--cp-text-muted)",
               fontSize: 11,
-              fontWeight: extractMode === m.value ? 600 : 400,
+              fontWeight: extractMode === m.value ? 600 : 500,
               cursor: "pointer",
               fontFamily: "inherit",
               transition: "all .15s",
@@ -102,7 +103,6 @@ export default function UrlImportPanel({ onLoad }) {
               gap: 4,
             }}
           >
-            {m.value === "quotes" && <Filter size={10} strokeWidth={2} />}
             {m.label}
           </button>
         ))}
@@ -113,9 +113,6 @@ export default function UrlImportPanel({ onLoad }) {
           {error}
         </div>
       )}
-      <p style={{ marginTop: 12, fontSize: 11, color: "var(--cp-text-faint)" }}>
-        Fetches the page and extracts text content. Choose an extraction mode to filter what gets pulled.
-      </p>
     </div>
   );
 }

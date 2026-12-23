@@ -50,7 +50,7 @@ beforeEach(() => {
     inlineEdit: null, setInlineEdit: vi.fn(),
     saveEdit: vi.fn(), saveInlineField: vi.fn(),
     allCats: DEFAULT_CATEGORIES, customCats: [],
-    actionProps: { onCopy: vi.fn(), onShareImage: vi.fn(), onFav: vi.fn() },
+    actionProps: { reidentifying: new Set(), collections: [], onCopy: vi.fn(), onShareImage: vi.fn(), onFav: vi.fn() },
     compact: false, showConfidence: true,
     columnOrder: ["content", "source", "category"], setColumnOrder: vi.fn(),
     sortBy: "default", isMobile: false,

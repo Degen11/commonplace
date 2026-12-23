@@ -24,14 +24,14 @@ describe("AttentionNotice", () => {
   it("states the count and starts review from the Review button", () => {
     const props = noticeProps();
     render(<AttentionNotice {...props} />);
-    expect(screen.getByText("2 quotes are missing a source or category.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    expect(screen.getByText("2 quotes need review.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start review" }));
     expect(props.handleStartReview).toHaveBeenCalledOnce();
   });
 
   it("uses singular wording for one quote", () => {
     render(<AttentionNotice {...noticeProps({ unknownCount: 1 })} />);
-    expect(screen.getByText("1 quote is missing a source or category.")).toBeTruthy();
+    expect(screen.getByText("1 quote needs review.")).toBeTruthy();
   });
 
   it("dismisses at the current count", () => {

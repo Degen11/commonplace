@@ -1113,6 +1113,7 @@ export default function ResultsPhase({
               totalCount={quotes.length}
               activeCollectionName={activeCollectionId ? collections.find(c => c.id === activeCollectionId)?.name : null}
               onBrowseAll={activeCollectionId ? () => setActiveCollectionId(null) : null}
+              isMobile={isMobile}
             />
             </motion.div>
           )}

@@ -16,6 +16,7 @@ import {
   Download, RefreshCw, Search, Tag, Folder,
   Loader, Lock, Check, ArrowDown, Sparkles,
 } from "lucide-react";
+import FormatToggle from "./FormatToggle";
 import UrlImportPanel from "./UrlImportPanel";
 import { ThemeToggleButton } from "./ThemeToggleButton";
 import { HP, reveal, inputStyles } from "./inputPhaseStyles";
@@ -300,13 +301,13 @@ export default function InputPhase({
                   style={{ display: "none" }}
                   onChange={(e) => { onFileImport(e.target.files[0]); e.target.value = ""; }}
                 />
-                <div style={{ ...styles.dropIcon, display: "flex", justifyContent: "center" }}>
+                <div style={{ ...styles.dropIcon, display: "flex", justifyContent: "center", marginBottom: 10 }}>
                   {isDragOver
                     ? <FolderOpen size={32} style={{ color: "var(--cp-info)" }} strokeWidth={1.5} />
                     : <FileText size={32} color="var(--cp-text-muted)" strokeWidth={1.5} />}
                 </div>
-                <div style={styles.dropTitle}>{isDragOver ? "Drop it!" : "Drop a file to import"}</div>
-                <div style={styles.dropSub}>Supports .txt, .csv, .json, .md — Kindle, Readwise, Notion, and more</div>
+                <div style={styles.dropTitle}>{isDragOver ? "Drop it!" : "Drop a file or click to browse"}</div>
+                <div style={styles.dropSub}>Kindle, Readwise or Notion exports, or any .txt, .csv, .json, .md file</div>
                 {importedFileName && (
                   <div style={styles.dropFileName}>
                     <CircleCheckBig size={13} strokeWidth={2} /> {importedFileName} — {rawInput ? smartSplit(rawInput).length : 0} entries loaded
@@ -314,9 +315,9 @@ export default function InputPhase({
                 )}
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 24px", color: "var(--cp-text-faint)", fontSize: 12 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0", color: "var(--cp-text-muted)", fontSize: 12 }}>
                 <div style={{ flex: 1, height: 1, background: "var(--cp-border-light)" }} />
-                <span>or import from URL</span>
+                <span>or from a web page</span>
                 <div style={{ flex: 1, height: 1, background: "var(--cp-border-light)" }} />
               </div>
 
@@ -339,17 +340,7 @@ export default function InputPhase({
                         {count > 0 && <span className="input-footer-wordcount" style={{ color: "var(--cp-text-faint)", marginLeft: 8, fontSize: 11 }}>{wordCount.toLocaleString()} words &middot; {charCount.toLocaleString()} chars</span>}
                       </span>
                       <span aria-hidden="true" style={inputStyles.inputFooterSep} />
-                      <label
-                        className="ui-tip ui-tip-below"
-                        data-tip="Normalize quotes, dashes, and whitespace"
-                        style={styles.fmtToggleWrap}
-                        onClick={() => setFormattingEnabled(!formattingEnabled)}
-                      >
-                        <div style={{ ...styles.fmtToggleTrack, background: formattingEnabled ? "var(--cp-accent)" : "var(--cp-toggle-off)" }}>
-                          <div style={{ ...styles.fmtToggleThumb, left: formattingEnabled ? 15 : 2 }} />
-                        </div>
-                        Clean up formatting
-                      </label>
+                      <FormatToggle on={formattingEnabled} onChange={setFormattingEnabled} />
                     </div>
                     {count > 50 && (
                       <span style={inputStyles.warnBadge}>

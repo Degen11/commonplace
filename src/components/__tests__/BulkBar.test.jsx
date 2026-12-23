@@ -2,11 +2,13 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import BulkBar from "../BulkBar";
+import { useQuotesStore } from "../../stores/quotesStore";
 import { ResultsProvider } from "../../contexts/ResultsContext";
 
 afterEach(cleanup);
 
-function renderBar(overrides = {}, barProps = {}) {
+function renderBar(overrides = {}, barProps = {}, favs = []) {
+  useQuotesStore.setState({ quotes: ["q1", "q2"].map(id => ({ id, text: id, source: "S", category: "Book", favorite: favs.includes(id) })) });
   const value = {
     selected: new Set(["q1", "q2"]), setSelected: vi.fn(),
     allCats: ["Book", "Film"], applyBulk: vi.fn(),
@@ -43,6 +45,12 @@ describe("BulkBar", () => {
     fireEvent.click(screen.getByRole("button", { name: /Collection/ }));
     fireEvent.click(screen.getByText("Stoic mornings"));
     expect(value.onAddToCollection).toHaveBeenCalledWith("c1", ["q1", "q2"]);
+  });
+
+  it("on a mixed selection, favorites only the quotes that aren't favorites yet", () => {
+    const { value } = renderBar({}, {}, ["q1"]);
+    fireEvent.click(screen.getByRole("button", { name: /Favorite/ }));
+    expect(value.onFav.mock.calls).toEqual([["q2"]]);
   });
 
   it("runs quick actions and delete", () => {

@@ -7,6 +7,7 @@ import { FALLBACK_CATEGORY } from "../data/constants";
 import { styles, CP_ACCENT, CP_ACCENT_10 } from "./styles";
 import { sourceInputProps } from "./InlineEditors";
 import { Pencil, Bot, FileText, FolderOpen, CircleCheckBig, Link, Eye, Loader } from "lucide-react";
+import FormatToggle from "./FormatToggle";
 import UrlPreviewModal from "./UrlPreviewModal";
 import { EXTRACT_MODES } from "../data/constants";
 
@@ -138,24 +139,18 @@ export default function AddMorePanel({
 
       {tab === "identify" ? (
         <>
-          <textarea ref={addMoreRef} style={{ ...styles.textarea, minHeight: 80 }} value={addMoreInput} onChange={e => setAddMoreInput(e.target.value)}
+          <textarea ref={addMoreRef} aria-label="Quotes to add" style={{ ...styles.textarea, minHeight: 80, borderRadius: 4, display: "block" }} value={addMoreInput} onChange={e => setAddMoreInput(e.target.value)}
             onKeyDown={e => handleRichTextShortcut(e, addMoreInput, setAddMoreInput)}
             placeholder="Paste additional quotes, one per line. Similar entries will be flagged for review." />
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginTop: 8, gap: 12 }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
-              <label className="ui-tip ui-tip-below" data-tip="Normalize quotes, dashes, and whitespace" style={styles.fmtToggleWrap} onClick={() => setAddMoreFormatting(p => !p)}>
-                <div style={{ ...styles.fmtToggleTrack, background: addMoreFormatting ? "var(--cp-text)" : "var(--cp-toggle-off)" }}>
-                  <div style={{ ...styles.fmtToggleThumb, left: addMoreFormatting ? 15 : 2 }} />
-                </div>
-                Clean up formatting
-              </label>
-              <span style={{ fontSize: 12, color: "var(--cp-text-muted)" }}>
-                {addMoreInput.trim() ? `${smartSplit(addMoreInput.trim()).length} entries` : `Adding to your ${pluralize(existingCount, "quote")}`}
-              </span>
-            </div>
-            <div style={{ display: "flex", gap: 6 }}>
-              <button style={styles.editCancel} onClick={onCancel}>Cancel</button>
-              <button style={{ ...styles.editSave, opacity: !addMoreInput.trim() ? .4 : 1 }} onClick={onAddMore} disabled={!addMoreInput.trim()}>Add & identify</button>
+          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", marginTop: 8, gap: "8px 14px" }}>
+            <span style={{ fontSize: 12, color: "var(--cp-text-muted)", fontVariantNumeric: "tabular-nums" }}>
+              {addMoreInput.trim() ? pluralize(smartSplit(addMoreInput.trim()).length, "entry", "entries") : `Adding to your ${pluralize(existingCount, "quote")}`}
+            </span>
+            <span aria-hidden="true" style={{ width: 1, height: 14, background: "var(--cp-border)" }} />
+            <FormatToggle on={addMoreFormatting} onChange={setAddMoreFormatting} />
+            <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
+              <button className="edit-cancel" style={{ ...styles.editCancel, height: 32, padding: "0 10px", borderRadius: 4, fontSize: 13 }} onClick={onCancel}>Cancel</button>
+              <button className="hov-accent-solid" style={{ ...styles.editSave, height: 32, padding: "0 14px", borderRadius: 4, fontSize: 13, opacity: !addMoreInput.trim() ? .4 : 1 }} onClick={onAddMore} disabled={!addMoreInput.trim()}>Add & identify</button>
             </div>
           </div>
         </>

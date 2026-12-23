@@ -1,8 +1,9 @@
 import { useRef, useEffect, useState } from "react";
+import { Popover } from "@base-ui/react/popover";
 import { Menu } from "@base-ui/react/menu";
-import { styles, CP_ACCENT, CLR_AMBER } from "./styles";
+import { CLR_AMBER } from "./styles";
 import { toolbarStyles } from "./toolbarSectionStyles";
-import { X, Search, ArrowUpDown, ChevronDown } from "lucide-react";
+import { X, Search, ArrowUpDown, ChevronDown, Check, Plus } from "lucide-react";
 import { pluralize } from "../utils/helpers";
 import { Z } from "../data/constants";
 import { TOP_CATEGORY_PILLS } from "../config";
@@ -144,18 +145,27 @@ export default function ToolbarSection({
                   aria-haspopup="true"
                   aria-expanded={catOverflowOpen}
                   onClick={toggleCatOverflow}
-                  style={{ ...toolbarStyles.catPill, ...(catOverflowOpen || overflowCats.includes(catFilter) ? { borderColor: CP_ACCENT, color: CP_ACCENT } : {}) }}
+                  style={{ ...toolbarStyles.catPill, ...(catOverflowOpen || overflowCats.includes(catFilter) ? { borderColor: "var(--cp-accent)", color: "var(--cp-accent)" } : {}) }}
                 >
                   More <span style={{ opacity: .5, fontSize: 11 }}>{overflowCats.length}</span>
                   <ChevronDown size={11} strokeWidth={2} style={{ transform: catOverflowOpen ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
                 </button>
               )}
-              {showNewCat ? (
-                <div style={{ display: "flex", gap: 4, alignItems: "center", flexShrink: 0 }}>
-                  <input style={toolbarStyles.newCatIn} autoCapitalize="words" enterKeyHint="done" value={newCatName} onChange={e => setNewCatName(e.target.value)} placeholder="Name" autoFocus onKeyDown={e => { if (e.key === "Enter") addCat(); if (e.key === "Escape") { setShowNewCat(false); setNewCatName(""); } }} />
-                  <button style={toolbarStyles.newCatSv} onClick={addCat}>Add</button>
-                </div>
-              ) : <button className="add-cat-btn ui-tip" data-tip="Add custom category" aria-label="Add custom category" style={toolbarStyles.addCatBtn} onClick={() => setShowNewCat(true)}>+</button>}
+              {/* Popover, not an inline field: inside this scroller the Add button was out of view */}
+              <Popover.Root open={showNewCat} onOpenChange={(open) => { setShowNewCat(open); if (!open) setNewCatName(""); }}>
+                <Popover.Trigger className="add-cat-btn ui-tip" data-tip="Add custom category" aria-label="Add custom category" style={{ ...toolbarStyles.addCatBtn, ...(showNewCat ? { borderColor: "var(--cp-accent)", color: "var(--cp-accent)" } : {}) }}><Plus size={13} strokeWidth={2} /></Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Positioner side="bottom" align="center" sideOffset={14} collisionPadding={16} style={{ zIndex: Z.DROPDOWN }}>
+                    <Popover.Popup style={toolbarStyles.newCatPopup}>
+                      <Popover.Title render={<div />} style={toolbarStyles.newCatTitle}>New category</Popover.Title>
+                      <div style={{ display: "flex", gap: 6 }}>
+                        <input aria-label="Category name" style={toolbarStyles.newCatIn} autoCapitalize="words" enterKeyHint="done" value={newCatName} onChange={e => setNewCatName(e.target.value)} placeholder="e.g. Stoicism" autoFocus onKeyDown={e => { if (e.key === "Enter") addCat(); }} />
+                        <button className="hov-accent-solid" disabled={!newCatName.trim()} style={{ ...toolbarStyles.newCatSv, opacity: newCatName.trim() ? 1 : .4 }} onClick={addCat}>Add</button>
+                      </div>
+                    </Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
             </div>
             {/* Fade overlays — scoped to scroll container */}
             <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 24, background: "linear-gradient(to right, var(--cp-bg), transparent)", pointerEvents: "none", zIndex: Z.CATEGORY_PILLS + 1, opacity: catFade.left ? 1 : 0, transition: "opacity .15s" }} />
@@ -300,8 +310,8 @@ export default function ToolbarSection({
                 style={{
                   background: "none", border: "none", cursor: "pointer",
                   color: "var(--cp-text-muted)", padding: "4px 8px",
-                  fontSize: 11, fontWeight: 500, fontFamily: "inherit",
-                  borderRadius: 6, whiteSpace: "nowrap",
+                  fontSize: 12, fontWeight: 500, fontFamily: "inherit",
+                  borderRadius: 4, whiteSpace: "nowrap",
                   display: "flex", alignItems: "center", gap: 3,
                 }}
               >
@@ -318,10 +328,11 @@ export default function ToolbarSection({
                 aria-label="Sort order"
                 style={{
                   background: "none", border: "none", cursor: "pointer",
-                  color: sortBy !== "default" ? "var(--cp-info)" : "var(--cp-text-muted)",
-                  padding: isMobile ? "8px" : "4px 6px", display: "flex", alignItems: "center", gap: 3, borderRadius: 6,
-                  fontWeight: sortBy !== "default" ? 600 : 400,
-                  fontSize: 11,
+                  fontFamily: "inherit",
+                  color: sortBy !== "default" ? "var(--cp-accent)" : "var(--cp-text-muted)",
+                  padding: isMobile ? "8px" : "4px 6px", display: "flex", alignItems: "center", gap: 5, borderRadius: 4,
+                  fontWeight: 500,
+                  fontSize: 12,
                   minHeight: isMobile ? 40 : undefined,
                 }}
               >
@@ -334,9 +345,10 @@ export default function ToolbarSection({
                 <Menu.Positioner side="bottom" align="end" sideOffset={4} style={{ zIndex: Z.DROPDOWN }}>
                   <Menu.Popup style={{ background: "var(--cp-bg-card)", borderRadius: 6, boxShadow: "var(--cp-shadow-md)", border: "1px solid var(--cp-border)", minWidth: 200, padding: 4, animation: "menuIn .14s ease" }}>
                     {SORT_OPTIONS.map(o => (
-                      <Menu.Item key={o.key} className="dd-opt" style={{ ...styles.sortOpt, ...(sortBy === o.key ? toolbarStyles.sortOptOn : {}) }}
+                      <Menu.Item key={o.key} className="dd-opt" style={{ ...toolbarStyles.sortOpt, ...(sortBy === o.key ? toolbarStyles.sortOptOn : {}) }}
                         onClick={() => setSortBy(o.key)}>
                         {o.label}
+                        {sortBy === o.key && <Check size={14} strokeWidth={2} aria-hidden="true" style={{ marginLeft: "auto", color: "var(--cp-accent)" }} />}
                       </Menu.Item>
                     ))}
                   </Menu.Popup>

@@ -14,11 +14,11 @@ import { CAT_COLORS } from '../src/data/constants.js';
 // (e.g. fabricated) quotes on them.
 
 const C = {
-  bg: '#FAF8F4',
-  accent: '#3C5775',
-  text: '#1A1814',
-  muted: '#767470',
-  faint: '#A5A29B',
+  bg: '#A5CEF2',
+  accent: '#1B4F8A',
+  text: '#14181F',
+  muted: '#2B3440',
+  tag: '#FFFFFF',
 };
 
 // Brand fonts, bundled with the function (see api/_fonts/ and the
@@ -59,9 +59,8 @@ function card({ text, source, category, count }) {
 
   return h('div', {
     style: {
-      width: '100%', height: '100%', display: 'flex', flexDirection: 'column',
-      backgroundColor: C.bg, fontFamily: 'Satoshi', borderTop: `6px solid ${C.accent}`,
-      borderBottom: `6px solid ${C.accent}`, padding: '52px 80px 44px',
+      width: '100%', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column',
+      backgroundColor: C.bg, fontFamily: 'Satoshi', padding: '58px 80px 50px',
     },
   },
     // Brand row: logo mark + traced wordmark
@@ -80,10 +79,12 @@ function card({ text, source, category, count }) {
       pill && h('div', { style: { display: 'flex' } },
         h('div', {
           style: {
-            display: 'flex', fontSize: 16, fontWeight: 700, letterSpacing: '0.04em',
-            color: pill.text, backgroundColor: pill.bg, borderRadius: 4, padding: '5px 12px', marginBottom: 22,
+            display: 'flex', alignItems: 'center', gap: 9, fontSize: 19, fontWeight: 500,
+            color: C.text, backgroundColor: C.tag, borderRadius: 4, padding: '5px 13px', marginBottom: 22,
           },
-        }, category.toUpperCase()),
+        },
+          h('div', { style: { width: 9, height: 9, borderRadius: 5, backgroundColor: pill.text } }),
+          category),
       ),
       h('div', {
         style: { display: 'flex', fontFamily: 'Playfair Display', fontStyle: 'italic', fontSize, lineHeight: 1.3, color: C.text },
@@ -97,7 +98,7 @@ function card({ text, source, category, count }) {
     h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 22, fontWeight: 500 } },
       h('div', { style: { display: 'flex', color: C.accent } },
         `A shared collection of ${count} ${count === 1 ? 'quote' : 'quotes'}`),
-      h('div', { style: { display: 'flex', color: C.faint } }, 'commonplace.pro'),
+      h('div', { style: { display: 'flex', color: C.muted } }, 'commonplace.pro'),
     ),
   );
 }

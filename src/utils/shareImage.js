@@ -1,4 +1,5 @@
 import { splitSource } from "./quotes";
+import { LOGO_BUBBLE_PATH, LOGO_FLAP_PATH, LOGO_FLAP_OPACITY } from "../components/logoPaths";
 
 // Attribution: the author in the text color, the work under it in `attr`
 const AUTHOR_FONT = "500 40px 'Satoshi', -apple-system, sans-serif";
@@ -9,33 +10,33 @@ const WORK_LINE_H = 42;
 export const IMAGE_STYLES = {
   classic: {
     label: "Classic",
-    bg: "#FAF8F4",
-    accent: "#3C5775",
-    text: "#1A1814",
-    attr: "#6B6761",
-    border: "#E8E3DA",
-    quoteMark: "rgba(60,87,117,0.07)",
-    brandColor: "#3C5775",
+    bg: "#FDFAF3",
+    accent: "#1B4F8A",
+    text: "#14181F",
+    attr: "#4B5360",
+    border: "#E8E3D8",
+    quoteMark: "rgba(27,79,138,0.08)",
+    brandColor: "#1B4F8A",
   },
   dark: {
     label: "Dark",
-    bg: "#1A1D23",
-    accent: "#C9A87C",
-    text: "#E8E3DA",
-    attr: "#B5B0A8",
-    border: "#2E3238",
-    quoteMark: "rgba(201,168,124,0.08)",
-    brandColor: "#C9A87C",
+    bg: "#14181F",
+    accent: "#A5CEF2",
+    text: "#F1EEE6",
+    attr: "#A9ADB4",
+    border: "#303742",
+    quoteMark: "rgba(165,206,242,0.1)",
+    brandColor: "#A5CEF2",
   },
   minimal: {
     label: "Minimal",
     bg: "#FFFFFF",
-    accent: "#222222",
-    text: "#222222",
-    attr: "#666666",
+    accent: "#14181F",
+    text: "#14181F",
+    attr: "#4B5360",
     border: "#E5E5E5",
     quoteMark: "rgba(0,0,0,0.03)",
-    brandColor: "#222222",
+    brandColor: "#14181F",
   },
 };
 
@@ -173,62 +174,14 @@ export async function generateShareImage(q, styleName = "classic") {
   });
 }
 
-function drawBookIcon(ctx, x, y, size, color) {
-  const s = size / 32;
+function drawLogo(ctx, x, y, size, color) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(s, s);
-
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.8;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.fillStyle = "none";
-
-  ctx.beginPath();
-  ctx.moveTo(16, 7);
-  ctx.bezierCurveTo(13.5, 5.5, 10, 5, 7, 5);
-  ctx.bezierCurveTo(5.5, 5, 4, 5.8, 4, 7.5);
-  ctx.lineTo(4, 23.5);
-  ctx.bezierCurveTo(4, 25, 5.5, 25.5, 7, 25.5);
-  ctx.bezierCurveTo(10, 25.5, 13.5, 26.2, 16, 28);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(16, 7);
-  ctx.bezierCurveTo(18.5, 5.5, 22, 5, 25, 5);
-  ctx.bezierCurveTo(26.5, 5, 28, 5.8, 28, 7.5);
-  ctx.lineTo(28, 23.5);
-  ctx.bezierCurveTo(28, 25, 26.5, 25.5, 25, 25.5);
-  ctx.bezierCurveTo(22, 25.5, 18.5, 26.2, 16, 28);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(16, 7);
-  ctx.lineTo(16, 28);
-  ctx.stroke();
-
-  ctx.globalAlpha = 0.2;
+  ctx.scale(size / 32, size / 32);
   ctx.fillStyle = color;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(21, 5);
-  ctx.lineTo(21, 14);
-  ctx.lineTo(23, 12.5);
-  ctx.lineTo(25, 14);
-  ctx.lineTo(25, 5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(21, 5);
-  ctx.lineTo(21, 14);
-  ctx.lineTo(23, 12.5);
-  ctx.lineTo(25, 14);
-  ctx.lineTo(25, 5);
-  ctx.stroke();
-
+  ctx.fill(new Path2D(LOGO_BUBBLE_PATH), "evenodd");
+  ctx.globalAlpha = LOGO_FLAP_OPACITY;
+  ctx.fill(new Path2D(LOGO_FLAP_PATH));
   ctx.restore();
 }
 
@@ -246,5 +199,5 @@ function drawBranding(ctx, W, H, PAD, color) {
 
   const iconX = textX - textW - iconSize - 8;
   const iconY = brandY - iconSize + 4;
-  drawBookIcon(ctx, iconX, iconY, iconSize, color);
+  drawLogo(ctx, iconX, iconY, iconSize, color);
 }

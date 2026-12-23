@@ -5,7 +5,7 @@ import { Popover } from "@base-ui/react/popover";
 import { useDroppable } from "@dnd-kit/core";
 import {
   Plus, Trash2, ChevronLeft, ChevronRight, Library, Pencil, X,
-  Wand2, Loader2, Copy, Download, Ellipsis,
+  Bookmark, Wand2, Loader2, Copy, Download, Ellipsis,
 } from "lucide-react";
 import { CP_ACCENT_MUTED, FONT_SANS, styles } from "./styles";
 import { ICON_OPTIONS, getIcon } from "./collectionIcons";

@@ -21,6 +21,11 @@ function setup(props) {
 }
 
 describe("CollectionsSidebar", () => {
+  it("renders with no collections yet, as every new visitor sees it", () => {
+    setup({ collections: [] });
+    expect(screen.getByText(/Group quotes into collections/)).toBeTruthy();
+  });
+
   it("asks before deleting, and says the quotes stay", () => {
     const { deleteCollection } = setup();
     fireEvent.click(screen.getByLabelText("Delete collection"));

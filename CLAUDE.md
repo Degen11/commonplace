@@ -184,7 +184,7 @@ src/
     parsers.js                 File parsing — Kindle highlights, Readwise, CSV, JSON, Markdown
     quotes.js                  makeQuote factory, findDuplicateGroups, splitSource (display-only author/work split), isUnknownSource, needsReview, sourceCounts (distinct sources by name; used by the results header and stats)
     export.js                  Export generators — CSV, JSON, Markdown, plain text, Anki flashcards
-    shareImage.js              Generate quote share images via Canvas (2x resolution)
+    shareImage.js              Generate quote share images via Canvas (2x resolution). `attributionLines` puts the author above the work for books and songs, on the image only
     api.js                     apiRequest (use for all /api calls: headers, timeout, error message), fetchWithTimeout, shared API headers
     apiErrors.js               Human-readable API error descriptions
     storage.js                 loadFromStorage / saveToStorage — safe localStorage JSON read/write with validation
@@ -195,7 +195,7 @@ src/
     smartRestore.js            Smart session restore logic
     shareLinks.js              Public share URL helpers — getPublicShareId (/c/<id> or legacy #p=<id>), publicShareUrl; canNativeShare/nativeShare (Web Share API on touch devices); copyWithToast (every clipboard copy, success or error toast)
 
-  **/__tests__/                Tests colocated with their modules (63 files, 689 tests; api/__tests__ and src/__tests__/boot.test.js included)
+  **/__tests__/                Tests colocated with their modules (64 files, 694 tests; api/__tests__ and src/__tests__/boot.test.js included)
     components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, CollectionsSidebar, DeviceLinkModal, DupeModal, EditForm, EmptyState, ExportDropdown, HeaderBar, HeaderControls, InputPhase,
                                MobileSheet, NotificationBars, ProcessingPhase, QuoteActions, ResultsPhase, ReviewModal, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
     contexts/                  QuotesContext
@@ -203,7 +203,7 @@ src/
                                useQuoteActions, useSync, useViewPreferences
     stores/                    quotesStore, quotesStoreCollections
     data/                      localQuotes
-    utils/                     api, apiErrors, export, helpers, identifyBatches, parsers, quotes, shareLinks, smartRestore, storage, sync, textFormatting, uuid
+    utils/                     api, apiErrors, export, helpers, identifyBatches, parsers, quotes, shareImage, shareLinks, smartRestore, storage, sync, textFormatting, uuid
 ```
 
 ### App phases
@@ -275,7 +275,7 @@ User input → smartSplit() → deduplicate against existing
 npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
-npm run test      # vitest run (63 test files, 689 tests across components, hooks, stores, utils, api)
+npm run test      # vitest run (64 test files, 694 tests across components, hooks, stores, utils, api)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
 npm run wordmark  # Regenerate the traced "Commonplace" wordmark SVG path

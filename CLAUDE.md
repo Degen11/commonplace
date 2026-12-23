@@ -100,11 +100,11 @@ src/
     QuickAddBar.jsx            Inline quote add form with dupe detection
     InputPhase.jsx             Landing page — text input, file import, scroll-reveal, formatting preview
     inputPhaseStyles.js        Homepage-specific styles (HP object, plus inputStyles moved out of styles.js), timeline data, reveal transition helper
-    *Styles.js                 One per component with its own styles: processingPhaseStyles, notificationBarsStyles, headerBarStyles, bulkBarStyles, tableViewStyles, toolbarSectionStyles, headerControlsStyles, collectionsSidebarStyles, dupeModalStyles, editFormStyles, shareImageModalStyles
+    *Styles.js                 One per component with its own styles: processingPhaseStyles, notificationBarsStyles, headerBarStyles, bulkBarStyles, tableViewStyles, toolbarSectionStyles, headerControlsStyles, collectionsSidebarStyles, dupeModalStyles, editFormStyles, shareImageModalStyles, collectionDupeModalStyles, deviceLinkModalStyles, emptyStateStyles, quoteActionsStyles, reviewModalStyles
     UrlImportPanel.jsx         URL import panel — fetch URL, extraction mode selector, preview modal
     ProcessingPhase.jsx        AI identification progress display (ring, per-phase subtitle, elapsed time + ETA on long jobs)
-    TableView.jsx              Main table view with inline editing and drag-to-reorder
-    CardItem.jsx               Card view — quote first, then source (split into two lines via `splitSource`), then category + actions; mobile hides checkboxes until selection mode (long-press)
+    TableView.jsx              Main table view with inline editing and drag-to-reorder. Column headers sort on click (again for default order) and reorder on drag; rows show Copy and favorite beside ··· on hover (`.row-quick`)
+    CardItem.jsx               Card view — quote first, then source (split into two lines via `splitSource`), then category + actions; on phones category and work share the line under the author, with the actions beside both, and checkboxes stay hidden until selection mode (long-press)
     HeaderBar.jsx              Results header — logo, toolbar (sync pill, view toggle, export, solid "Add quotes" primary, overflow menu incl. theme), collection title + counts. On mobile: icon-only export/overflow, the title doubles as the collection switcher, and "Add quotes" is a floating button rendered by ResultsPhase
     HeaderControls.jsx         Shared header building blocks (theme/view toggles, overflow-menu items) composed by HeaderBar and MiniHeader
     TooltipLayer.jsx           Renders every .ui-tip/data-tip tooltip in one fixed-position portal (mounted in App)
@@ -116,7 +116,8 @@ src/
     InlineEditors.jsx          Click-to-edit source/category with autocomplete; also exports CategoryOption + catMenuRows, the two-column category menu shared with BulkBar
     CollectionsSidebar.jsx     Collection management sidebar — Collections list (+ / collapse in its header), then a Tools group (Smart group, Find duplicates); quote/source counts live in the results header, not here. Rows show export/rename/delete on hover; the mobile sheet and touch tablets get a ··· menu instead
     OnboardingModal.jsx        First-run 3-step walkthrough (the last step's tips differ on phones), shown on first arrival at results (not the landing page)
-    QuoteActions.jsx           Shared action components (FavBtn, and OverflowMenu, the one ··· menu for table rows and cards)
+    QuoteActions.jsx           Shared action components (FavBtn, CopyBtn, and OverflowMenu, the one ··· menu for table rows and cards, with a tick list of collections)
+    collectionIcons.js         Collection icon set + `getIcon`, shared by the sidebar and the ··· menu
     ConfidenceTag.jsx          Quiet dot + word beside a source for medium ("unverified") / low ("needs review") matches (high shows nothing)
     HighlightText.jsx          Search term highlighting in table/card views
     AddMorePanel.jsx           Panel for adding more quotes from results
@@ -124,12 +125,13 @@ src/
     ConfirmModal.jsx           Reusable confirmation dialog
     ModalShell.jsx             Shared modal wrapper — Base UI Dialog root/portal/backdrop boilerplate
     EntryReviewModal.jsx       Pre-processing review of split entries before identification — only shown when there's something to review (15+ entries or a 400+ char line), or always if the user hasn't opted out (see `LS_SKIP_REVIEW`)
-    CollectionDupeModal.jsx    Collection-level duplicate resolution
+    CollectionDupeModal.jsx    Collection-level duplicate resolution; suggests the version that is a favorite, in collections, or has the fuller source
+    ReviewModal.jsx            Steps through quotes that need a source or category, one at a time (opened from AttentionNotice and Stats). Its list of IDs is fixed on open
     DupeModal.jsx              Quote duplicate detection modal — tints the words that differ from the saved quote
-    EmptyState.jsx             Empty state placeholder UI
+    EmptyState.jsx             Empty state placeholder UI; an empty collection offers four of your own quotes to add
     ErrorBoundary.jsx          Top-level React error boundary
     SectionErrorBoundary.jsx   Section-scoped error boundary
-    ExportDropdown.jsx         Export format menu
+    ExportDropdown.jsx         Export format menu; inside a collection a switch picks that collection (default) or all quotes
     Footer.jsx                 App footer
     HowItWorksAnimation.jsx    Onboarding animation sequence
     Logo.jsx                   Folded speech-bubble icon mark
@@ -142,7 +144,7 @@ src/
     StatsOverlay.jsx           Stats overlay display
     ScrollTopButton.jsx        Floating "back to top" button (fades in past ~600px scroll, bottom-left)
     SyncPill.jsx               Cloud sync status indicator — opens DeviceLinkModal on click
-    DeviceLinkModal.jsx        Cloud-sync panel — view/copy this device's code and link another device to the same synced data (opened from SyncPill)
+    DeviceLinkModal.jsx        Cloud-sync panel — backup status with Sync now, view/copy this device's code and link another device to the same synced data (opened from SyncPill)
     ToolbarSection.jsx         Reusable toolbar section wrapper (category pills, search, Base UI sort menu)
     UrlPreviewModal.jsx        URL content preview before import
     styles.js                  Design tokens (colors, fonts), baseCSS (global CSS string), shared bases (btnSm, btnXs, dupeChoice, SELECT_RESET, syncPillStyles, cardStyles) and the `styles` object for styles used by more than one component
@@ -175,22 +177,22 @@ src/
     identifyBatches.js         identifyInBatches — the one /api/identify batch loop (up to `API_BATCH_CONCURRENCY` = 3 batches in flight, results delivered in order, retry once, report failures), used by useProcessing and batch re-identify
     textFormatting.js          smartSplit, normalize (re-export), similarity + makeSimilarityKey/similarityFromKeys (keyed dupe detection), basicFormat, proper nouns
     parsers.js                 File parsing — Kindle highlights, Readwise, CSV, JSON, Markdown
-    quotes.js                  makeQuote factory, findDuplicateGroups, splitSource (display-only author/work split), isUnknownSource, sourceCounts (distinct sources by name; used by the results header and stats)
+    quotes.js                  makeQuote factory, findDuplicateGroups, splitSource (display-only author/work split), isUnknownSource, needsReview, sourceCounts (distinct sources by name; used by the results header and stats)
     export.js                  Export generators — CSV, JSON, Markdown, plain text, Anki flashcards
     shareImage.js              Generate quote share images via Canvas (2x resolution)
     api.js                     apiRequest (use for all /api calls: headers, timeout, error message), fetchWithTimeout, shared API headers
     apiErrors.js               Human-readable API error descriptions
     storage.js                 loadFromStorage / saveToStorage — safe localStorage JSON read/write with validation
-    helpers.js                 Shared utilities: pluralize, MOD_KEY (⌘ or Ctrl for shortcut hints), groupBy, countBy, Set helpers (addToSet, removeFromSet, etc.)
+    helpers.js                 Shared utilities: pluralize, MOD_KEY (⌘ or Ctrl for shortcut hints), formatRelativeTime, groupBy, countBy, Set helpers (addToSet, removeFromSet, etc.)
     sync.js                    mergeByTimestamp — cloud/local merge helper
     richTextKeys.js            Key constants for rich text handling
     uuid.js                    UUID v4 generation
     smartRestore.js            Smart session restore logic
     shareLinks.js              Public share URL helpers — getPublicShareId (/c/<id> or legacy #p=<id>), publicShareUrl; canNativeShare/nativeShare (Web Share API on touch devices); copyWithToast (every clipboard copy, success or error toast)
 
-  **/__tests__/                Tests colocated with their modules (59 files, 667 tests; api/__tests__ and src/__tests__/boot.test.js included)
-    components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, CollectionsSidebar, DeviceLinkModal, DupeModal, EditForm, HeaderBar, HeaderControls, InputPhase,
-                               MobileSheet, NotificationBars, ProcessingPhase, QuoteActions, ResultsPhase, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
+  **/__tests__/                Tests colocated with their modules (62 files, 677 tests; api/__tests__ and src/__tests__/boot.test.js included)
+    components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, CollectionsSidebar, DeviceLinkModal, DupeModal, EditForm, EmptyState, ExportDropdown, HeaderBar, HeaderControls, InputPhase,
+                               MobileSheet, NotificationBars, ProcessingPhase, QuoteActions, ResultsPhase, ReviewModal, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
     contexts/                  QuotesContext
     hooks/                     identifyBatch, lookupConfidence, processingDupes, processingErrors, useDndQuotes, useEditState, useLongPress, useProcessing,
                                useQuoteActions, useSync, useViewPreferences
@@ -235,7 +237,7 @@ User input → smartSplit() → deduplicate against existing
 **Local hook state** — each feature hook manages its own state:
 - `useProcessing` — useReducer state machine (idle → dupes → processing → done). Initialized in App.jsx (spans phases)
 - `useEditState` — edit mode, selected quote IDs, inline editing. Initialized in ResultsPhase
-- `useViewPreferences` — sort column/direction, category filter, search term, layout mode. Initialized in ResultsPhase
+- `useViewPreferences` — sort column/direction, category filter, search term, layout mode. Filter counts and `unknownCount` cover `scopeQuotes` (the open collection, or everything); Stats counts the whole library separately. Initialized in ResultsPhase
 - `useQuoteActions` — delete/copy/re-identify animations. Initialized in App.jsx (handleFileImport used by InputPhase)
 - `useKeyboardShortcuts` — results-only keyboard handler. Initialized in ResultsPhase
 
@@ -268,7 +270,7 @@ User input → smartSplit() → deduplicate against existing
 npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
-npm run test      # vitest run (59 test files, 667 tests across components, hooks, stores, utils, api)
+npm run test      # vitest run (62 test files, 677 tests across components, hooks, stores, utils, api)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
 npm run wordmark  # Regenerate the traced "Commonplace" wordmark SVG path

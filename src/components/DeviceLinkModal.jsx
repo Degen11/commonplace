@@ -1,13 +1,25 @@
 import { useEffect, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { Cloud, Copy, Check, Link2, RefreshCw } from "lucide-react";
+import { Cloud, Copy, Check, Link2, RefreshCw, KeyRound } from "lucide-react";
 import ModalShell from "./ModalShell";
 import { styles, CP_ACCENT } from "./styles";
 import { loadString, saveString } from "../utils/storage";
 import { LS_DEVICE_ID, LS_SYNC_ENGAGED, COPY_PULSE_MS } from "../config";
 import { copyWithToast } from "../utils/shareLinks";
+import { formatRelativeTime, pluralize } from "../utils/helpers";
+import { deviceLinkStyles } from "./deviceLinkModalStyles";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// What the backup is really doing, in one line. "idle" means nothing has been
+// sent since the app opened, so it doesn't claim a backup it can't vouch for.
+function describeSync(syncStatus, lastSynced, quoteCount) {
+  if (syncStatus === "error") return { color: "var(--cp-conf-low)", text: "Last backup didn’t go through" };
+  if (quoteCount === 0) return { color: "var(--cp-border-dim)", text: "No quotes to back up yet" };
+  if (syncStatus === "syncing") return { color: "var(--cp-conf-medium)", text: "Backing up…" };
+  if (syncStatus === "synced") return { color: "var(--cp-conf-high)", text: `${pluralize(quoteCount, "quote")} backed up`, when: formatRelativeTime(lastSynced) };
+  return { color: "var(--cp-border-dim)", text: "Nothing sent since you opened the app" };
+}
 
 /**
  * Cloud-sync panel — opened from the SyncPill. Surfaces the anonymous device code
@@ -18,7 +30,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * pulls that code's cloud data and merges it (by timestamp) with the local quotes,
  * so nothing is lost — the two devices converge on one record.
  */
-export default function DeviceLinkModal({ onClose, syncStatus, onRetry, showToast }) {
+export default function DeviceLinkModal({ onClose, syncStatus, lastSynced, quoteCount = 0, onSyncNow, showToast }) {
+  const status = describeSync(syncStatus, lastSynced, quoteCount);
   const deviceId = loadString(LS_DEVICE_ID);
   const [copied, setCopied] = useState(false);
   const [code, setCode] = useState("");
@@ -74,6 +87,24 @@ export default function DeviceLinkModal({ onClose, syncStatus, onRetry, showToas
 
       {deviceId ? (
         <>
+          <div style={deviceLinkStyles.status}>
+            <span aria-hidden="true" style={{ ...deviceLinkStyles.dot, background: status.color }} />
+            <span role="status" style={deviceLinkStyles.statusText}>
+              <span style={deviceLinkStyles.statusMain}>{status.text}</span>{status.when && ` ${status.when}`}
+            </span>
+            {onSyncNow && (
+              <button
+                type="button"
+                className="hdr-btn"
+                disabled={quoteCount === 0 || syncStatus === "syncing"}
+                onClick={onSyncNow}
+                style={{ ...deviceLinkStyles.syncNow, ...(quoteCount === 0 || syncStatus === "syncing" ? { opacity: 0.4, cursor: "default" } : {}) }}
+              >
+                <RefreshCw size={12} strokeWidth={2} aria-hidden="true" /> Sync now
+              </button>
+            )}
+          </div>
+
           <div style={{ marginBottom: 18 }}>
             <div style={label}>This device's code</div>
             <div style={boxRow}>
@@ -92,10 +123,14 @@ export default function DeviceLinkModal({ onClose, syncStatus, onRetry, showToas
                 {copied ? "Copied" : "Copy"}
               </button>
             </div>
+            <p style={deviceLinkStyles.keepPrivate}>
+              <KeyRound size={13} strokeWidth={2} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+              Keep this private. It gives full access to your quotes.
+            </p>
           </div>
 
           <div style={{ marginBottom: 4, paddingTop: 18, borderTop: "1px solid var(--cp-border-light)" }}>
-            <div style={label}>Link to another device</div>
+            <div style={label}>Have a code from another device?</div>
             <div style={boxRow}>
               <input
                 value={code}
@@ -128,16 +163,7 @@ export default function DeviceLinkModal({ onClose, syncStatus, onRetry, showToas
         </p>
       )}
 
-      <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "center", marginTop: 20 }}>
-        {syncStatus === "error" && onRetry ? (
-          <button
-            type="button"
-            style={{ ...styles.confirmCancel, padding: "8px 14px", display: "inline-flex", alignItems: "center", gap: 6 }}
-            onClick={() => { onRetry(); onClose(); }}
-          >
-            <RefreshCw size={13} strokeWidth={2} /> Retry sync now
-          </button>
-        ) : <span />}
+      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 20 }}>
         <button type="button" className="confirm-cancel" style={{ ...styles.confirmCancel, borderRadius: 4, padding: "8px 20px" }} onClick={onClose}>Done</button>
       </div>
     </ModalShell>

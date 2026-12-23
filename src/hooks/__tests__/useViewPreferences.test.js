@@ -150,6 +150,29 @@ describe("useViewPreferences — filtering", () => {
     expect(ids(result.current.collectionFiltered)).toEqual(["q2", "q3"]);
   });
 
+  it("counts only the open collection's quotes", () => {
+    const collections = [{ id: "c1", name: "Mine", quoteIds: ["q2", "q3"] }];
+    const { result } = renderHook(() => useViewPreferences(quotes, { activeCollectionId: "c1", collections }));
+    const inScope = quotes.filter(x => ["q2", "q3"].includes(x.id));
+    expect(Object.values(result.current.cc).reduce((a, b) => a + b, 0)).toBe(2);
+    expect(result.current.favCount).toBe(inScope.filter(x => x.favorite).length);
+    expect(result.current.scopeQuotes).toEqual(inScope);
+  });
+
+  it("drops a filter the newly opened collection has no quotes for, and keeps one it has", () => {
+    const collections = [{ id: "books", quoteIds: ["b1"] }, { id: "films", quoteIds: ["f1"] }];
+    const lib = [q("b1", "One", { category: "Book" }), q("f1", "Two", { category: "Film", favorite: true })];
+    const { result, rerender } = renderHook(
+      ({ id }) => useViewPreferences(lib, { activeCollectionId: id, collections }), { initialProps: { id: null } });
+    act(() => { result.current.setCatFilter("Film"); result.current.setFavFilter(true); });
+
+    rerender({ id: "films" });
+    expect([result.current.catFilter, result.current.favFilter]).toEqual(["Film", true]);
+    rerender({ id: "books" });
+    expect([result.current.catFilter, result.current.favFilter]).toEqual(["All", false]);
+    expect(ids(result.current.collectionFiltered)).toEqual(["b1"]);
+  });
+
   it("counts quotes per category, favorites and quotes needing attention", () => {
     const withLow = [...quotes, q("q5", "Hmm", { category: "Unknown", confidence: "low" })];
     const { result } = renderHook(() => useViewPreferences(withLow));
@@ -196,5 +219,14 @@ describe("useViewPreferences — sorting", () => {
   it("sorting does not reorder the caller's array", () => {
     sortedIds("alpha");
     expect(quotes.map(x => x.id)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("useViewPreferences — sort by source", () => {
+  it("sorts by name, ignoring case, with missing sources last", () => {
+    const quotes = [q("a", "1", { source: "Unknown" }), q("b", "2", { source: "seneca" }), q("c", "3", { source: "Didion" }), q("d", "4", { source: "Woolf" })];
+    const { result } = renderHook(() => useViewPreferences(quotes));
+    act(() => result.current.setSortBy("source"));
+    expect(result.current.filtered.map(x => x.id)).toEqual(["c", "b", "d", "a"]);
   });
 });

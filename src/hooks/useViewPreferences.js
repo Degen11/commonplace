@@ -5,7 +5,7 @@ import { CONF_ORDER } from "../data/constants";
 import { LS_FILTERS, LS_VIEW, LS_SORT, LS_SHOW_CONF, SEARCH_DEBOUNCE_MS, MOBILE_BREAKPOINT_PX } from "../config";
 import { loadFromStorage, saveToStorage, loadString, saveString } from "../utils/storage";
 import { countBy } from "../utils/helpers";
-import { sourceCounts } from "../utils/quotes";
+import { sourceCounts, needsReview, isUnknownSource } from "../utils/quotes";
 
 // Build a fingerprint string from quote IDs and text/source lengths.
 // Used to avoid rebuilding the Fuse.js index on metadata-only changes
@@ -28,6 +28,7 @@ const SORT_OPTIONS = [
   { key: "default",    label: "Default order" },
   { key: "confidence", label: "Needs attention first" },
   { key: "alpha",      label: "Alphabetical" },
+  { key: "source",     label: "By source" },
   { key: "category",   label: "By category" },
   { key: "shortest",   label: "Shortest first" },
   { key: "longest",    label: "Longest first" },
@@ -130,6 +131,11 @@ export default function useViewPreferences(quotes, { activeCollectionId, collect
       const strip = s => s.replace(/^[^\p{L}\p{N}]+/u, "");
       result.sort((a, b) => strip(a.text).localeCompare(strip(b.text), undefined, { sensitivity: "base" }));
     }
+    else if (sortBy === "source") {
+      // Quotes without a source go last instead of filing under "U"
+      const missing = q => q.source === "Unknown" || isUnknownSource(q.source);
+      result.sort((a, b) => missing(a) - missing(b) || (a.source || "").localeCompare(b.source || "", undefined, { sensitivity: "base" }));
+    }
     else if (sortBy === "category") result.sort((a, b) => a.category.localeCompare(b.category, undefined, { sensitivity: "base" }));
     else if (sortBy === "shortest") result.sort((a, b) => a.text.length - b.text.length);
     else if (sortBy === "longest") result.sort((a, b) => b.text.length - a.text.length);
@@ -137,23 +143,27 @@ export default function useViewPreferences(quotes, { activeCollectionId, collect
   })();
 
   // Apply collection scoping before pagination so hasMore/remaining counts are accurate
-  const collectionFiltered = (() => {
-    if (!activeCollectionId || !collections) return filtered;
-    const col = collections.find(c => c.id === activeCollectionId);
-    if (!col) return filtered;
-    const idSet = new Set(col.quoteIds);
-    return filtered.filter(q => idSet.has(q.id));
-  })();
+  const activeCollection = activeCollectionId ? collections?.find(c => c.id === activeCollectionId) : null;
+  const scopeIds = activeCollection ? new Set(activeCollection.quoteIds) : null;
+  const scopeQuotes = scopeIds ? quotes.filter(q => scopeIds.has(q.id)) : quotes;
+  const collectionFiltered = scopeIds ? filtered.filter(q => scopeIds.has(q.id)) : filtered;
 
   const paginationKey = `${catFilter}-${favFilter}-${debouncedSearch}-${sortBy}-${activeCollectionId || "all"}`;
   const { visible, hasMore, remaining, loadMore } = useInfiniteScroll(collectionFiltered, paginationKey);
 
-  // ── Computed stats ──
-  const { cc, favCount, unknownCount } = {
-    cc: countBy(quotes, "category"),
-    favCount: quotes.filter(q => q.favorite).length,
-    unknownCount: quotes.filter(q => q.confidence === "low" || q.category === "Unknown").length,
-  };
+  // ── Filter counts: only what's in the open collection ──
+  const cc = countBy(scopeQuotes, "category");
+  const favCount = scopeQuotes.filter(q => q.favorite).length;
+  const unknownCount = scopeQuotes.filter(needsReview).length;
+
+  // A filter the newly opened collection has no quotes for would leave an empty
+  // list with no pill to turn off, so opening one drops it
+  const [prevCollectionId, setPrevCollectionId] = useState(activeCollectionId);
+  if (prevCollectionId !== activeCollectionId) {
+    setPrevCollectionId(activeCollectionId);
+    if (catFilter !== "All" && !cc[catFilter]) setCatFilter("All");
+    if (favFilter && favCount === 0) setFavFilter(false);
+  }
 
   const hasActiveFilters = catFilter !== "All" || favFilter || search;
   const hasActiveFilterOrSort = hasActiveFilters || sortBy !== "default";
@@ -191,7 +201,7 @@ export default function useViewPreferences(quotes, { activeCollectionId, collect
     search, setSearch,
     isMobile,
     filtered, collectionFiltered, visible, hasMore, remaining, loadMore, paginationKey,
-    cc, favCount, unknownCount,
+    scopeQuotes, cc, favCount, unknownCount,
     hasActiveFilters, hasActiveFilterOrSort, clearFilters, getComputedStats,
   };
 }

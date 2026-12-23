@@ -16,6 +16,7 @@ const SORT_OPTIONS = [
   { key: "default",    label: "Default order",        short: null },
   { key: "confidence", label: "Needs attention first", short: "Needs attention" },
   { key: "alpha",      label: "Alphabetical",         short: "A–Z" },
+  { key: "source",     label: "By source",            short: "By source" },
   { key: "category",   label: "By category",          short: "By category" },
   { key: "shortest",   label: "Shortest first",       short: "Shortest" },
   { key: "longest",    label: "Longest first",        short: "Longest" },

@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect } from "react";
-import { CONF_ORDER } from "../data/constants";
 import { SAVED_PULSE_MS } from "../config";
 import { toggleInSet, addAllToSet, pluralize } from "../utils/helpers";
 
@@ -18,7 +17,6 @@ export default function useEditState({ quotes, setQuotes, filtered, visibleFilte
   const [selected, setSelected]             = useState(new Set());
   const [bulkEditCat, setBulkEditCat]       = useState("");
   const [bulkEditSource, setBulkEditSource] = useState("");
-  const [reviewQueue, setReviewQueue]       = useState([]);
   const [confirmBulkDel, setConfirmBulkDel] = useState(false);
   const [savedPulse, setSavedPulse]         = useState(null);
 
@@ -46,14 +44,6 @@ export default function useEditState({ quotes, setQuotes, filtered, visibleFilte
         if (quoteIdSet.has(id)) cleaned.add(id);
       }
       setSelected(cleaned);
-    }
-  }
-
-  // ── Filter reviewQueue when quotes change ──
-  if (reviewQueue.length > 0) {
-    const validQueue = reviewQueue.filter(id => quoteIdSet.has(id));
-    if (validQueue.length !== reviewQueue.length) {
-      setReviewQueue(validQueue);
     }
   }
 
@@ -92,23 +82,6 @@ export default function useEditState({ quotes, setQuotes, filtered, visibleFilte
     if (!text || !text.trim()) return;
     setQuotes(p => p.map(q => q.id === id ? { ...q, text, category, ...sourceEditFields(source), updatedAt: Date.now() } : q));
     setEditingId(null);
-    if (reviewQueue.length > 0) {
-      const remaining = reviewQueue.filter(rid => rid !== id);
-      setReviewQueue(remaining);
-      if (remaining.length > 0) {
-        setTimeout(() => {
-          setEditingId(remaining[0]);
-          const el = document.querySelector(`[data-id="${remaining[0]}"]`);
-          if (el) {
-            el.scrollIntoView({ behavior: "smooth", block: "center" });
-          } else {
-            showToast(`${remaining.length} left to review — clear filters to continue`);
-          }
-        }, 150);
-      } else {
-        showToast("Review complete \u2014 all quotes updated!", null, null, "success");
-      }
-    }
   };
 
   const saveInlineField = (id, field, value) => {
@@ -216,29 +189,12 @@ export default function useEditState({ quotes, setQuotes, filtered, visibleFilte
     });
   };
 
-  const startReviewFlow = () => {
-    const attentionIds = filtered
-      .filter(q => q.confidence === "low" || q.category === "Unknown")
-      .sort((a, b) => (CONF_ORDER[a.confidence] || 0) - (CONF_ORDER[b.confidence] || 0))
-      .map(q => q.id);
-    setReviewQueue(attentionIds);
-    if (attentionIds.length > 0) {
-      setTimeout(() => {
-        setEditingId(attentionIds[0]);
-        const el = document.querySelector(`[data-id="${attentionIds[0]}"]`);
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-      }, 150);
-    }
-    return attentionIds;
-  };
-
   return {
     editingId, setEditingId,
     inlineEdit, setInlineEdit,
     selected, setSelected,
     bulkEditCat, setBulkEditCat,
     bulkEditSource, setBulkEditSource,
-    reviewQueue, setReviewQueue,
     confirmBulkDel, setConfirmBulkDel,
     savedPulse,
     lastSelectedIndex,
@@ -246,6 +202,5 @@ export default function useEditState({ quotes, setQuotes, filtered, visibleFilte
     saveEdit, saveInlineField,
     toggleSel, selAll,
     applyBulk, bulkDel,
-    startReviewFlow,
   };
 }

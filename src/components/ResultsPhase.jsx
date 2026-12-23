@@ -4,7 +4,7 @@ import { SortableContext, verticalListSortingStrategy, rectSortingStrategy } fro
 import useWindowVirtualRows from "../hooks/useWindowVirtualRows";
 import { AnimatePresence, motion } from "motion/react";
 import useViewPreferences from "../hooks/useViewPreferences";
-import useEditState from "../hooks/useEditState";
+import useEditState, { sourceEditFields } from "../hooks/useEditState";
 import useKeyboardShortcuts from "../hooks/useKeyboardShortcuts";
 import useDndQuotes from "../hooks/useDndQuotes";
 
@@ -12,15 +12,15 @@ import { useToastContext } from "../contexts/ToastContext";
 import { useQuotesStore } from "../stores/quotesStore";
 import { ResultsProvider, useResultsContext } from "../contexts/ResultsContext";
 
-import { getCatColor, sanitizeName, DEFAULT_CATEGORIES, UNKNOWN_SOURCE, FALLBACK_CATEGORY, Z } from "../data/constants";
+import { getCatColor, sanitizeName, DEFAULT_CATEGORIES, UNKNOWN_SOURCE, FALLBACK_CATEGORY, CONF_ORDER, Z } from "../data/constants";
 import { makeSimilarityKey, similarityFromKeys } from "../utils/textFormatting";
 import { generateId } from "../utils/uuid";
-import { findDuplicateGroups, sourceCounts } from "../utils/quotes";
+import { findDuplicateGroups, sourceCounts, needsReview } from "../utils/quotes";
 import {
   DUPE_SIMILARITY_THRESHOLD,
   LS_QUOTES, LS_CATS, LS_FILTERS, LS_DRAFT, LS_SIDEBAR,
 } from "../config";
-import { capitalize, pluralize, pluralWord } from "../utils/helpers";
+import { capitalize, countBy, pluralize, pluralWord } from "../utils/helpers";
 import { copyWithToast } from "../utils/shareLinks";
 import { loadString, saveString, removeFromStorage } from "../utils/storage";
 import { displayText, exportJSON, exportCSV } from "../utils/export";
@@ -43,13 +43,14 @@ import CollectionsSidebar from "./CollectionsSidebar";
 import QuickAddBar from "./QuickAddBar";
 import MobileSheet from "./MobileSheet";
 import DeviceLinkModal from "./DeviceLinkModal";
+import ReviewModal from "./ReviewModal";
 import ScrollTopButton from "./ScrollTopButton";
 import { styles } from "./styles";
 
 import { CircleQuestionMark, Download, Plus } from "lucide-react";
 import clsx from "clsx";
 
-const CARD_HEIGHT_ESTIMATE = 160;
+const CARD_HEIGHT_ESTIMATE = 120;
 const CARD_VIRTUALIZER_OVERSCAN = 8;
 
 // Virtualized card list for mobile — single column, window-scrolled
@@ -215,7 +216,7 @@ export default function ResultsPhase({
     search, setSearch,
     isMobile,
     filtered, collectionFiltered, visible, hasMore, remaining, loadMore, paginationKey,
-    cc, favCount, unknownCount,
+    scopeQuotes, cc, favCount, unknownCount,
     hasActiveFilters, hasActiveFilterOrSort, clearFilters, getComputedStats,
   } = useViewPreferences(quotes, { activeCollectionId, collections });
 
@@ -225,7 +226,6 @@ export default function ResultsPhase({
     selected, setSelected,
     bulkEditCat, setBulkEditCat,
     bulkEditSource, setBulkEditSource,
-    reviewQueue, setReviewQueue,
     confirmBulkDel, setConfirmBulkDel,
     savedPulse,
     lastSelectedIndex,
@@ -233,7 +233,6 @@ export default function ResultsPhase({
     saveEdit, saveInlineField,
     toggleSel, selAll,
     applyBulk, bulkDel,
-    startReviewFlow,
   } = useEditState({ quotes, setQuotes, filtered, visibleFiltered: collectionFiltered, filterKey: paginationKey, showToast, trackDeletion, untrackDeletion, cleanCollectionRefs, collections, addToCollection });
 
   const {
@@ -255,7 +254,9 @@ export default function ResultsPhase({
   const [showNewCat, setShowNewCat]           = useState(false);
   const [headerVisible, setHeaderVisible]     = useState(true);
   const [catFade, setCatFade]                 = useState({ left: false, right: false });
-  const [dismissedAtCount, setDismissedAtCount] = useState(null);
+  // Review reminder dismissals, by collection: each has its own count to compare with
+  const [reviewDismissals, setReviewDismissals] = useState({});
+  const [reviewIds, setReviewIds]               = useState(null);
   const [showShortcuts, setShowShortcuts]       = useState(false);
   const [showQuickInput, setShowQuickInput]     = useState(false);
   const [collectionDupes, setCollectionDupes]   = useState([]);
@@ -333,7 +334,7 @@ export default function ResultsPhase({
     return () => { clearTimeout(t); window.removeEventListener("resize", updateCatFade); };
   }, []);
 
-  useEffect(() => { updateCatFade(); }, [quotes.length, customCats.length, catFilter]);
+  useEffect(() => { updateCatFade(); }, [quotes.length, customCats.length, catFilter, activeCollectionId]);
 
   useEffect(() => {
     const h = e => {
@@ -356,10 +357,8 @@ export default function ResultsPhase({
   }, [sidebarCollapsed]);
 
   // Header title + counts reflect the open collection (or the whole library)
+  const scopeKey = activeCollectionId || "all";
   const activeCollection = activeCollectionId ? collections.find(c => c.id === activeCollectionId) : null;
-  const scopeQuotes = activeCollection
-    ? (() => { const ids = new Set(activeCollection.quoteIds); return quotes.filter(q => ids.has(q.id)); })()
-    : quotes;
   // Same grouped-by-name count the stats panel uses
   const scopeSourceCount = sourceCounts(scopeQuotes).length;
 
@@ -442,13 +441,17 @@ export default function ResultsPhase({
     }
   };
 
-  const handleStartReview = () => {
-    setSortBy("confidence");
-    setCatFilter("All");
-    setFavFilter(false);
-    setSearch("");
-    startReviewFlow();
+  // One at a time in a dialog, least certain first. The list behind it keeps its filters and sort.
+  const startReview = (scope) => {
+    const ids = scope
+      .filter(needsReview)
+      .sort((a, b) => (CONF_ORDER[a.confidence] || 0) - (CONF_ORDER[b.confidence] || 0))
+      .map(q => q.id);
+    if (ids.length > 0) setReviewIds(ids);
   };
+
+  const handleReviewSave = (id, source, category) =>
+    setQuotes(p => p.map(q => q.id === id ? { ...q, category, ...sourceEditFields(source), updatedAt: Date.now() } : q));
 
   const handleFindDupes = () => {
     // Use full collection scope (not filtered by search/category/favorites)
@@ -621,6 +624,7 @@ export default function ResultsPhase({
   const makeExportDropdown = (triggerStyle, triggerClassName, triggerTip, triggerContent, triggerLabel) => (
     <ExportDropdown
       quotes={quotes}
+      activeCollection={activeCollection}
       filtered={collectionFiltered}
       selected={selected}
       hasActiveFilters={hasActiveFilters}
@@ -649,13 +653,12 @@ export default function ResultsPhase({
     showShortcuts, setShowShortcuts,
     showStats, showAddMore,
     showQuickInput, setShowQuickInput,
-    reviewQueue, setReviewQueue,
+    reviewOpen: reviewIds !== null,
     selAll,
     visible, filtered: collectionFiltered, hasMore, loadMore,
     onFav, handleDelete, bulkDel,
     setEditingId, setSearch,
     lastSelectedIndex,
-    showToast,
   });
 
   // ── Context value for child components ──
@@ -681,7 +684,7 @@ export default function ResultsPhase({
     onBulkCopy: handleBulkCopy,
     batchReIdentify,
     // View preferences
-    showConfidence, sortBy, compact, view,
+    showConfidence, sortBy, setSortBy, compact, view,
     searchTerm: search,
     isMobile,
     // Common data
@@ -701,15 +704,32 @@ export default function ResultsPhase({
         shareImageQuote={shareImageQuote} setShareImageQuote={setShareImageQuote} showToast={showToast}
         confirmClear={confirmClear} setConfirmClear={setConfirmClear} handleClear={handleClear} quotesLength={quotes.length} onExportBeforeClear={handleExportBeforeClear}
         confirmBulkDel={confirmBulkDel} setConfirmBulkDel={setConfirmBulkDel} bulkDel={bulkDel} selectedSize={selected.size}
-        collectionDupes={collectionDupes} setCollectionDupes={setCollectionDupes} handleDupeDeleteBatch={handleDupeDeleteBatch}
+        collectionDupes={collectionDupes} setCollectionDupes={setCollectionDupes} handleDupeDeleteBatch={handleDupeDeleteBatch} quotes={quotes} collections={collections}
       />
 
       {showSync && (
         <DeviceLinkModal
           onClose={() => setShowSync(false)}
           syncStatus={syncStatus}
-          onRetry={manualPush}
+          lastSynced={lastSynced}
+          quoteCount={quotes.length}
+          onSyncNow={manualPush}
           showToast={showToast}
+        />
+      )}
+
+      {reviewIds && (
+        <ReviewModal
+          ids={reviewIds}
+          quotes={quotes}
+          allCats={allCats}
+          customCats={customCats}
+          onSave={handleReviewSave}
+          onLookUp={reIdentify}
+          lookingUp={reidentifyingIds}
+          onClose={() => setReviewIds(null)}
+          showToast={showToast}
+          isMobile={isMobile}
         />
       )}
 
@@ -754,9 +774,9 @@ export default function ResultsPhase({
               sourceCount={scopeSourceCount}
               notice={
                 <AttentionNotice
-                  unknownCount={unknownCount} reviewQueue={reviewQueue} setReviewQueue={setReviewQueue} setEditingId={setEditingId}
-                  sortBy={sortBy} dismissedAtCount={dismissedAtCount} setDismissedAtCount={setDismissedAtCount}
-                  handleStartReview={handleStartReview}
+                  unknownCount={unknownCount}
+                  sortBy={sortBy} dismissedAtCount={reviewDismissals[scopeKey] ?? null} setDismissedAtCount={n => setReviewDismissals(prev => ({ ...prev, [scopeKey]: n }))}
+                  handleStartReview={() => startReview(scopeQuotes)}
                 />
               }
             />
@@ -792,12 +812,12 @@ export default function ResultsPhase({
             <StatsOverlay
               quotes={quotes}
               computedStats={getComputedStats()}
-              cc={cc}
+              cc={countBy(quotes, "category")}
               customCats={customCats}
               headerVisible={headerVisible}
               preserveScroll={preserveScroll}
               onClose={() => setShowStats(false)}
-              onStartReview={() => { setShowStats(false); handleStartReview(); }}
+              onStartReview={() => { setShowStats(false); startReview(quotes); }}
             />
           )}
           </AnimatePresence>
@@ -905,7 +925,7 @@ export default function ResultsPhase({
               hasActiveFilters={hasActiveFilterOrSort}
               clearFilters={clearFilters}
               resultCount={collectionFiltered.length}
-              totalCount={quotes.length}
+              totalCount={scopeQuotes.length}
               isMobile={isMobile}
             />
           </SectionErrorBoundary>
@@ -1106,13 +1126,16 @@ export default function ResultsPhase({
               exit={{ opacity: 0, y: 8, transition: { duration: 0.12 } }}
             >
             <EmptyState
+              key={activeCollectionId || "all"}
               catFilter={catFilter} setCatFilter={setCatFilter}
               favFilter={favFilter} setFavFilter={setFavFilter}
               search={search} setSearch={setSearch}
               setSortBy={setSortBy}
               customCats={customCats}
-              totalCount={quotes.length}
-              activeCollectionName={activeCollectionId ? collections.find(c => c.id === activeCollectionId)?.name : null}
+              totalCount={scopeQuotes.length}
+              activeCollectionName={activeCollection?.name ?? null}
+              libraryQuotes={quotes}
+              onAddQuotes={ids => handleAddToCollection(activeCollectionId, ids)}
               onBrowseAll={activeCollectionId ? () => setActiveCollectionId(null) : null}
               isMobile={isMobile}
             />

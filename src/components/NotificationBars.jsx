@@ -78,9 +78,8 @@ export default function NotificationBars({
   );
 }
 
-// Quiet one-line notice for quotes missing a source or category, and the
-// in-progress review state. Deliberately low-key: a dot, a sentence and a
-// text button, not a colored banner.
+// Quiet one-line notice for quotes missing a source or category. Deliberately
+// low-key: a dot, a sentence and a text button, not a colored banner.
 const noticeVariants = {
   initial: { opacity: 0, height: 0, marginTop: 0 },
   animate: { opacity: 1, height: "auto", marginTop: 10, transition: { duration: 0.25, ease: "easeOut" } },
@@ -88,29 +87,16 @@ const noticeVariants = {
 };
 
 export function AttentionNotice({
-  unknownCount, reviewQueue, setReviewQueue, setEditingId,
+  unknownCount,
   sortBy, dismissedAtCount, setDismissedAtCount,
   handleStartReview,
 }) {
-  // Whether to show the "needs attention" notice (not in review mode)
-  const showAttention = unknownCount > 0 && reviewQueue.length === 0
+  const showAttention = unknownCount > 0
     && sortBy !== "confidence"
     && (dismissedAtCount === null || unknownCount > dismissedAtCount);
 
-  const showReview = unknownCount > 0 && reviewQueue.length > 0;
-
   return (
     <AnimatePresence initial={false}>
-      {showReview && (
-        <motion.div key="review" className="notif-bar-wrapper" variants={noticeVariants} initial="initial" animate="animate" exit="exit" style={{ overflow: "hidden" }}>
-          <div style={notifStyles.attentionBar}>
-            <span style={notifStyles.attentionDot} />
-            <span>{pluralize(reviewQueue.length, "quote")} left to review.</span>
-            <button style={notifStyles.attentionLink} onClick={() => { setReviewQueue([]); setEditingId(null); }}>Exit review</button>
-          </div>
-        </motion.div>
-      )}
-
       {showAttention && (
         <motion.div key="attention" className="notif-bar-wrapper" variants={noticeVariants} initial="initial" animate="animate" exit="exit" style={{ overflow: "hidden" }}>
           <div style={notifStyles.attentionBar}>

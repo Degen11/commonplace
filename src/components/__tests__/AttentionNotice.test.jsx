@@ -8,7 +8,7 @@ afterEach(cleanup);
 
 function noticeProps(overrides = {}) {
   return {
-    unknownCount: 2, reviewQueue: [], setReviewQueue: vi.fn(), setEditingId: vi.fn(),
+    unknownCount: 2,
     sortBy: "default", dismissedAtCount: null, setDismissedAtCount: vi.fn(),
     handleStartReview: vi.fn(),
     ...overrides,
@@ -39,15 +39,6 @@ describe("AttentionNotice", () => {
     render(<AttentionNotice {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "Dismiss review reminder" }));
     expect(props.setDismissedAtCount).toHaveBeenCalledWith(2);
-  });
-
-  it("shows review progress with an exit action while reviewing", () => {
-    const props = noticeProps({ reviewQueue: ["a", "b", "c"] });
-    render(<AttentionNotice {...props} />);
-    expect(screen.getByText("3 quotes left to review.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Exit review" }));
-    expect(props.setReviewQueue).toHaveBeenCalledWith([]);
-    expect(props.setEditingId).toHaveBeenCalledWith(null);
   });
 });
 

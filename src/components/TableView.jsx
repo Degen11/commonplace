@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, memo } from "react";
 import useWindowVirtualRows from "../hooks/useWindowVirtualRows";
 import { useSortable } from "@dnd-kit/sortable";
-import { OverflowMenu } from "./QuoteActions";
+import { OverflowMenu, FavBtn, CopyBtn } from "./QuoteActions";
 import EditForm from "./EditForm";
 import { InlineSourceInput, InlineCategorySelect } from "./InlineEditors";
 import useLongPress from "../hooks/useLongPress";
@@ -11,7 +11,7 @@ import clsx from "clsx";
 import { styles, CP_ACCENT_40 } from "./styles";
 import { tableStyles } from "./tableViewStyles";
 import { QUOTE_TRUNCATE_CHARS } from "../config";
-import { Pencil, ChevronDown, GripVertical, Check, Star, Plus } from "lucide-react";
+import { ArrowUp, Pencil, ChevronDown, GripVertical, Check, Star, Plus } from "lucide-react";
 import { splitSource, isUnknownSource } from "../utils/quotes";
 import HighlightText from "./HighlightText";
 import ConfidenceTag from "./ConfidenceTag";
@@ -30,6 +30,9 @@ const COL_CONFIG = {
   source:   { label: "Source",   style: { ...COL_BASE.source, textAlign: "left" } },
   category: { label: "Category", style: { ...COL_BASE.category, textAlign: "left" } },
 };
+
+// The sort each header click applies (keys from useViewPreferences)
+const COL_SORT = { content: "alpha", source: "source", category: "category" };
 
 const ROW_HEIGHT_ESTIMATE = 48;
 const ROW_HEIGHT_COMPACT_ESTIMATE = 34;
@@ -195,7 +198,12 @@ const TableRow = memo(function TableRow({
       {/* The form has its own source and category fields, so it takes the whole row while editing */}
       {isEd ? renderColumn("content") : columnOrder.map(colKey => renderColumn(colKey))}
 
-      <div style={tableStyles.rowAct}>
+      <div className="row-act" style={tableStyles.rowAct}>
+        {/* Hover devices only; on touch both are in the ··· menu */}
+        <span className="row-quick">
+          <CopyBtn q={q} onCopy={actionProps.onCopy} copied={actionProps.copiedId === q.id} />
+          <FavBtn q={q} onFav={actionProps.onFav} />
+        </span>
         <OverflowMenu
           q={q}
           actionProps={actionProps}
@@ -220,7 +228,7 @@ export default function TableView({
     saveEdit, saveInlineField,
     allCats, customCats, actionProps,
     compact, showConfidence, columnOrder, setColumnOrder,
-    sortBy, isMobile, savedPulse, deletingId,
+    sortBy, setSortBy, isMobile, savedPulse, deletingId,
     searchTerm, newQuoteHighlight,
   } = useResultsContext();
   const [dragColId, setDragColId] = useState(null);
@@ -355,11 +363,14 @@ export default function TableView({
               {allSelected && <Check size={10} strokeWidth={3} color="#fff" />}
             </div>
           </div>
-          {columnOrder.map(colKey => (
+          {columnOrder.map(colKey => {
+            const sorted = sortBy === COL_SORT[colKey];
+            const toggleSort = () => setSortBy(sorted ? "default" : COL_SORT[colKey]);
+            return (
             <div
               key={colKey}
               className="col-drag-header ui-tip ui-tip-below"
-              data-tip="Drag to reorder columns"
+              data-tip={sorted ? "Back to default order" : "Sort A–Z, or drag to move"}
               style={{
                 ...COL_CONFIG[colKey].style,
                 opacity: dragColId === colKey ? 0.4 : 1,
@@ -373,10 +384,24 @@ export default function TableView({
               onDrop={e => handleColDrop(e, colKey)}
               onDragEnd={handleColDragEnd}
             >
-              {COL_CONFIG[colKey].label}
+              {/* A span, not a <button>: Firefox won't start a column drag from inside a button */}
+              <span
+                className="col-sort"
+                role="button"
+                tabIndex={0}
+                aria-pressed={sorted}
+                aria-label={`Sort by ${COL_CONFIG[colKey].label.toLowerCase()}`}
+                style={{ ...tableStyles.colSort, ...(sorted ? tableStyles.colSortOn : {}) }}
+                onClick={toggleSort}
+                onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleSort(); } }}
+              >
+                {COL_CONFIG[colKey].label}
+                {sorted && <ArrowUp size={12} strokeWidth={2.5} aria-hidden="true" style={tableStyles.colSortArrow} />}
+              </span>
             </div>
-          ))}
-          <div style={{ flex: "0 0 36px" }} />
+            );
+          })}
+          <div className="row-act" />
         </div>
       )}
 

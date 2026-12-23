@@ -17,7 +17,7 @@ function setup(dupeGroups = GROUPS) {
   return { onClose, onDeleteQuotes };
 }
 
-// The "Keep this" button inside the row that shows the given entry's text
+// The "Keep this one" button inside the row that shows the given entry's text
 function keepButtonFor(id) {
   const text = screen.getByText(`“Quote ${id}”`);
   let row = text.parentElement;
@@ -34,16 +34,22 @@ afterEach(() => {
 describe("CollectionDupeModal", () => {
   it("renders nothing when there are no groups", () => {
     setup([]);
-    expect(screen.queryByText("Duplicates Found")).toBeNull();
+    expect(screen.queryByText("Possible duplicates")).toBeNull();
   });
 
   it("lists every group and counts the duplicates to resolve", () => {
     setup();
-    expect(screen.getByText("Duplicates Found")).toBeDefined();
-    expect(screen.getByText(/2 groups of similar quotes/)).toBeDefined();
-    expect(screen.getByText(/3 duplicates to resolve/)).toBeDefined();
-    expect(screen.getAllByText("Keep this")).toHaveLength(5);
-    expect(screen.getByText("2 groups remaining")).toBeDefined();
+    expect(screen.getByText("Possible duplicates")).toBeDefined();
+    expect(screen.getByText(/3 possible duplicates/)).toBeDefined();
+    expect(screen.getAllByText("Keep this one")).toHaveLength(5);
+    expect(screen.getByText("2 groups left")).toBeDefined();
+  });
+
+  it("shows a single percentage when the scores match, a range otherwise", () => {
+    setup([GROUPS[0], { entries: [entry("d"), entry("e")], minScore: 0.921, maxScore: 0.924 }]);
+    expect(screen.getByText("80\u201390% match")).toBeDefined();
+    expect(screen.getByText("92% match")).toBeDefined();
+    expect(screen.getByText("Keep both")).toBeDefined();
   });
 
   it("keeping one entry deletes the others in that group and removes the group", () => {
@@ -54,7 +60,7 @@ describe("CollectionDupeModal", () => {
     expect(onDeleteQuotes).toHaveBeenCalledTimes(1);
     expect(onDeleteQuotes).toHaveBeenCalledWith(["a", "c"]);
     expect(screen.queryByText("“Quote a”")).toBeNull();
-    expect(screen.getByText("1 group remaining")).toBeDefined();
+    expect(screen.getByText("1 group left")).toBeDefined();
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -74,10 +80,10 @@ describe("CollectionDupeModal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("ignoring a group resolves it without deleting anything", () => {
+  it("keeping a whole group resolves it without deleting anything", () => {
     const { onDeleteQuotes, onClose } = setup();
 
-    fireEvent.click(screen.getAllByText("Ignore group")[0]);
+    fireEvent.click(screen.getByText("Keep all"));
     fireEvent.click(keepButtonFor("d"));
 
     expect(onDeleteQuotes).toHaveBeenCalledTimes(1);
@@ -86,7 +92,7 @@ describe("CollectionDupeModal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("'Remove all duplicates' keeps the first entry of each unresolved group", () => {
+  it("'Keep first, remove rest' keeps the first entry of each unresolved group", () => {
     const { onDeleteQuotes, onClose } = setup();
 
     // Resolve group 2 first — it must not be touched again
@@ -95,7 +101,7 @@ describe("CollectionDupeModal", () => {
     // Let the effect that syncs the resolved-groups ref run
     act(() => {});
 
-    fireEvent.click(screen.getByText("Remove all duplicates"));
+    fireEvent.click(screen.getByText("Keep first, remove rest"));
 
     expect(onDeleteQuotes).toHaveBeenCalledTimes(1);
     expect(onDeleteQuotes).toHaveBeenCalledWith(["b", "c"]);

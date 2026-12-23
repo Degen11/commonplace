@@ -1,8 +1,9 @@
+import { Fragment } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { styles } from "./styles";
 import { notifStyles } from "./notificationBarsStyles";
 import { TriangleAlert, Zap, Bot, Globe, CircleX, RefreshCw, Eye, X } from "lucide-react";
-import { pluralize } from "../utils/helpers";
+import { pluralize, pluralWord } from "../utils/helpers";
 
 // Shared animation variants for notification bars (slide down in, slide up out)
 const barVariants = {
@@ -42,10 +43,10 @@ export default function NotificationBars({
       {apiError && (
         <motion.div key="error" className="notif-bar-wrapper" variants={barVariants} initial="initial" animate="animate" exit="exit" style={{ overflow: "hidden" }}>
           <div style={{ ...notifStyles.errorBar, margin: 0 }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><TriangleAlert size={14} strokeWidth={2} /> {apiError}</span>
-            <div style={{ display: "flex", gap: 8 }}>
-              {failedEntries.length > 0 && <button style={notifStyles.retryBtn} onClick={retryFailed}>Retry failed ({failedEntries.length})</button>}
-              <button className="dismiss-link" style={{ background: "none", border: "none", color: "var(--cp-error-text)", cursor: "pointer", fontSize: 12, textDecoration: "underline" }} onClick={dismissApiError}>Dismiss</button>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "var(--cp-text-secondary)" }}><TriangleAlert size={15} strokeWidth={2} style={{ color: "var(--cp-danger)", flexShrink: 0 }} /> {apiError}</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto" }}>
+              {failedEntries.length > 0 && <button style={notifStyles.retryBtn} onClick={retryFailed}>Retry {pluralize(failedEntries.length, "entry", "entries")}</button>}
+              <button className="bar-dismiss" style={notifStyles.barDismiss} aria-label="Dismiss error" onClick={dismissApiError}><X size={14} strokeWidth={2} /></button>
             </div>
           </div>
         </motion.div>
@@ -53,14 +54,22 @@ export default function NotificationBars({
 
       {stats && (
         <motion.div key="stats" className="notif-bar-wrapper" variants={barVariants} initial="initial" animate="animate" exit="exit" style={{ overflow: "hidden" }}>
-          <div style={{ ...notifStyles.statsBar, margin: 0 }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Zap size={13} strokeWidth={2} /> <strong>{stats.local}</strong> matched locally</span>
-            {stats.lookup > 0 && <><span style={notifStyles.statDot} /><span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Globe size={13} strokeWidth={2} /> <strong>{stats.lookup}</strong> found online</span></>}
-            <span style={notifStyles.statDot} />
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Bot size={13} strokeWidth={2} /> <strong>{stats.api}</strong> identified by AI</span>
-            {stats.failed > 0 && <><span style={notifStyles.statDot} /><span style={{ color: "var(--cp-danger)", display: "inline-flex", alignItems: "center", gap: 4 }}><CircleX size={13} strokeWidth={2} /> <strong>{stats.failed}</strong> failed</span></>}
-            {stats.dupes > 0 && <><span style={notifStyles.statDot} /><span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><RefreshCw size={13} strokeWidth={2} /> <strong>{stats.dupes}</strong> duplicate{stats.dupes > 1 ? "s" : ""} skipped</span></>}
-            <button style={notifStyles.statsDismiss} aria-label="Dismiss processing summary" onClick={dismissStats}><X size={14} strokeWidth={2} /></button>
+          <div style={{ ...notifStyles.statsBar, ...(stats.failed > 0 ? { background: "var(--cp-bg-card)", border: "1px solid var(--cp-border)" } : {}), margin: 0 }}>
+            {[
+              { key: "local", count: stats.local, icon: <Zap size={13} strokeWidth={2} />, text: "matched locally" },
+              { key: "lookup", count: stats.lookup, icon: <Globe size={13} strokeWidth={2} />, text: "found online" },
+              { key: "api", count: stats.api, icon: <Bot size={13} strokeWidth={2} />, text: "identified by AI" },
+              { key: "failed", count: stats.failed, icon: <CircleX size={13} strokeWidth={2} />, text: "not identified", color: "var(--cp-danger)" },
+              { key: "dupes", count: stats.dupes, icon: <RefreshCw size={13} strokeWidth={2} />, text: `${pluralWord(stats.dupes, "duplicate")} skipped` },
+            ].filter(item => item.count > 0).map((item, i) => (
+              <Fragment key={item.key}>
+                {i > 0 && <span style={notifStyles.statDot} />}
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: item.color }}>
+                  {item.icon} <span><strong style={notifStyles.statNum}>{item.count}</strong> {item.text}</span>
+                </span>
+              </Fragment>
+            ))}
+            <button className="bar-dismiss" style={{ ...notifStyles.barDismiss, marginLeft: "auto" }} aria-label="Dismiss processing summary" onClick={dismissStats}><X size={14} strokeWidth={2} /></button>
           </div>
         </motion.div>
       )}

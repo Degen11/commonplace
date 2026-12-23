@@ -144,7 +144,7 @@ src/
     DeviceLinkModal.jsx        Cloud-sync panel — view/copy this device's code and link another device to the same synced data (opened from SyncPill)
     ToolbarSection.jsx         Reusable toolbar section wrapper (category pills, search, Base UI sort menu)
     UrlPreviewModal.jsx        URL content preview before import
-    styles.js                  Design tokens (colors, fonts), baseCSS (global CSS string), shared bases (btnSm, btnXs, SELECT_RESET, syncPillStyles, cardStyles) and the `styles` object for styles used by more than one component
+    styles.js                  Design tokens (colors, fonts), baseCSS (global CSS string), shared bases (btnSm, btnXs, dupeChoice, SELECT_RESET, syncPillStyles, cardStyles) and the `styles` object for styles used by more than one component
 
   hooks/
     useProcessing.js           Core pipeline — local lookup → external lookup → AI batch identification
@@ -180,16 +180,16 @@ src/
     api.js                     apiRequest (use for all /api calls: headers, timeout, error message), fetchWithTimeout, shared API headers
     apiErrors.js               Human-readable API error descriptions
     storage.js                 loadFromStorage / saveToStorage — safe localStorage JSON read/write with validation
-    helpers.js                 Shared utilities: pluralize, groupBy, countBy, Set helpers (addToSet, removeFromSet, etc.)
+    helpers.js                 Shared utilities: pluralize, MOD_KEY (⌘ or Ctrl for shortcut hints), groupBy, countBy, Set helpers (addToSet, removeFromSet, etc.)
     sync.js                    mergeByTimestamp — cloud/local merge helper
     richTextKeys.js            Key constants for rich text handling
     uuid.js                    UUID v4 generation
     smartRestore.js            Smart session restore logic
     shareLinks.js              Public share URL helpers — getPublicShareId (/c/<id> or legacy #p=<id>), publicShareUrl; canNativeShare/nativeShare (Web Share API on touch devices); copyWithToast (every clipboard copy, success or error toast)
 
-  **/__tests__/                Tests colocated with their modules (55 files, 629 tests; api/__tests__ and src/__tests__/boot.test.js included)
+  **/__tests__/                Tests colocated with their modules (56 files, 632 tests; api/__tests__ and src/__tests__/boot.test.js included)
     components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, DeviceLinkModal, DupeModal, HeaderBar, HeaderControls, InputPhase,
-                               MobileSheet, ProcessingPhase, ResultsPhase, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
+                               MobileSheet, NotificationBars, ProcessingPhase, ResultsPhase, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
     contexts/                  QuotesContext
     hooks/                     identifyBatch, lookupConfidence, processingDupes, processingErrors, useDndQuotes, useEditState, useLongPress, useProcessing,
                                useQuoteActions, useSync, useViewPreferences
@@ -267,7 +267,7 @@ User input → smartSplit() → deduplicate against existing
 npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
-npm run test      # vitest run (55 test files, 629 tests across components, hooks, stores, utils, api)
+npm run test      # vitest run (56 test files, 632 tests across components, hooks, stores, utils, api)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
 npm run wordmark  # Regenerate the traced "Commonplace" wordmark SVG path

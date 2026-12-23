@@ -56,6 +56,7 @@ export default function DeviceLinkModal({ onClose, syncStatus, onRetry, showToas
   };
 
   const label = { fontSize: 11, fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--cp-text-muted)", marginBottom: 6 };
+  const control = { height: 34, borderRadius: 4, fontSize: 13 };
   const boxRow = { display: "flex", gap: 8, alignItems: "center" };
 
   return (
@@ -64,11 +65,11 @@ export default function DeviceLinkModal({ onClose, syncStatus, onRetry, showToas
         <div style={{ width: 36, height: 36, borderRadius: 6, background: "var(--cp-bg-tab)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
           <Cloud size={20} color={CP_ACCENT} strokeWidth={2} />
         </div>
-        <Dialog.Title render={<p />} style={{ fontSize: 15, fontWeight: 600 }}>Cloud sync</Dialog.Title>
+        <Dialog.Title render={<p />} style={{ fontSize: 15, fontWeight: 700 }}>Cloud sync</Dialog.Title>
       </div>
 
       <Dialog.Description style={{ fontSize: 13, color: "var(--cp-text-muted)", marginBottom: 18, lineHeight: 1.5 }}>
-        Your quotes back up to the cloud under an anonymous device code — no account needed. To see them on another device, link it with this code.
+        Your quotes back up under an anonymous code, no account needed. Use the code to see them on another device.
       </Dialog.Description>
 
       {deviceId ? (
@@ -76,7 +77,7 @@ export default function DeviceLinkModal({ onClose, syncStatus, onRetry, showToas
           <div style={{ marginBottom: 18 }}>
             <div style={label}>This device's code</div>
             <div style={boxRow}>
-              <code style={{ flex: 1, minWidth: 0, fontSize: 12, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", color: "var(--cp-text-secondary)", background: "var(--cp-bg-panel)", border: "1px solid var(--cp-border)", borderRadius: 4, padding: "8px 10px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              <code style={{ flex: 1, minWidth: 0, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", color: "var(--cp-text-secondary)", background: "var(--cp-bg-panel)", border: "1px solid var(--cp-border)", ...control, fontSize: 12, lineHeight: "32px", padding: "0 10px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {deviceId}
               </code>
               <button
@@ -84,7 +85,7 @@ export default function DeviceLinkModal({ onClose, syncStatus, onRetry, showToas
                 aria-label="Copy device code"
                 className="ui-tip ui-tip-below"
                 data-tip={copied ? "Copied" : "Copy"}
-                style={{ ...styles.confirmCancel, padding: "8px 12px", display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}
+                style={{ ...styles.confirmCancel, ...control, width: 88, padding: 0, justifyContent: "center", display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}
                 onClick={copyCode}
               >
                 {copied ? <Check size={14} strokeWidth={2.5} color="var(--cp-conf-high)" /> : <Copy size={14} strokeWidth={2} />}
@@ -93,8 +94,8 @@ export default function DeviceLinkModal({ onClose, syncStatus, onRetry, showToas
             </div>
           </div>
 
-          <div style={{ marginBottom: 4 }}>
-            <div style={label}>Link another device</div>
+          <div style={{ marginBottom: 4, paddingTop: 18, borderTop: "1px solid var(--cp-border-light)" }}>
+            <div style={label}>Link to another device</div>
             <div style={boxRow}>
               <input
                 value={code}
@@ -105,18 +106,19 @@ export default function DeviceLinkModal({ onClose, syncStatus, onRetry, showToas
                 spellCheck={false}
                 autoCapitalize="off"
                 autoCorrect="off"
-                style={{ ...styles.editIn, flex: 1, minWidth: 0, padding: "8px 10px", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}
+                style={{ ...styles.editIn, ...control, fontSize: 12, border: "1px solid var(--cp-border)", background: "var(--cp-bg-input)", color: "var(--cp-text)", flex: 1, minWidth: 0, padding: "0 10px", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}
               />
               <button
                 type="button"
-                style={{ ...styles.confirmYes, background: CP_ACCENT, display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}
+                disabled={!code.trim()}
+                style={{ ...styles.confirmYes, ...control, width: 88, padding: 0, justifyContent: "center", background: CP_ACCENT, opacity: code.trim() ? 1 : 0.4, display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}
                 onClick={link}
               >
                 <Link2 size={14} strokeWidth={2} /> Link
               </button>
             </div>
-            <p style={{ fontSize: 11.5, color: "var(--cp-text-muted)", marginTop: 8, lineHeight: 1.5 }}>
-              Paste the code from your other device. This device's quotes stay and merge with the linked device's — nothing is deleted. The page will reload to sync.
+            <p style={{ fontSize: 12, color: "var(--cp-text-muted)", marginTop: 8, lineHeight: 1.5 }}>
+              Paste the code from your other device. Both sets of quotes merge and nothing is deleted. The page reloads to sync.
             </p>
           </div>
         </>
@@ -136,7 +138,7 @@ export default function DeviceLinkModal({ onClose, syncStatus, onRetry, showToas
             <RefreshCw size={13} strokeWidth={2} /> Retry sync now
           </button>
         ) : <span />}
-        <button type="button" className="confirm-cancel" style={{ ...styles.confirmCancel, padding: "8px 20px" }} onClick={onClose}>Done</button>
+        <button type="button" className="confirm-cancel" style={{ ...styles.confirmCancel, borderRadius: 4, padding: "8px 20px" }} onClick={onClose}>Done</button>
       </div>
     </ModalShell>
   );

@@ -1,6 +1,9 @@
 // ── Shared utility functions ──
 // Small, reusable helpers extracted from repeated patterns across the codebase.
 
+// Modifier key as shown in shortcut hints: ⌘ on Apple devices, Ctrl elsewhere
+export const MOD_KEY = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318" : "Ctrl";
+
 /**
  * Pluralize a word based on count.
  * pluralize(1, "quote") → "1 quote"

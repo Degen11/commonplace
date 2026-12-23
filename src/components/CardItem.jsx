@@ -147,7 +147,7 @@ const CardItem = memo(function CardItem({
           <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
             <div
               className="check-div card-chk"
-              style={{ ...styles.check, ...(isSel ? styles.checkOn : {}), width: isMobile ? 22 : 15, height: isMobile ? 22 : 15, borderRadius: isMobile ? 4 : 3 }}
+              style={{ ...styles.check, ...(isSel ? styles.checkOn : {}), width: isMobile ? 22 : 16, height: isMobile ? 22 : 16 }}
               role="checkbox"
               aria-checked={isSel}
               aria-label="Select quote"
@@ -159,20 +159,26 @@ const CardItem = memo(function CardItem({
               {isSel && <Check size={isMobile ? 14 : 10} strokeWidth={3} color="#fff" />}
             </div>
             <div style={{ position: "relative" }}>
-              <span className={clsx("inline-cat", { "save-pulse": isSavedPulse && savedPulseField === "category" })} style={{ ...styles.tag, background: col.bg, color: col.text, display: "inline-flex", alignItems: "center", gap: 2, ...(isMobile ? { padding: "4px 10px", fontSize: 12 } : {}) }} onClick={e => { e.stopPropagation(); if (!isEd) setInlineEdit({ id: q.id, field: "category" }); }} title="Click to change category">{q.category}<ChevronDown className="edit-hint" size={10} strokeWidth={2} color="currentColor" /></span>
+              <span className={clsx("inline-cat", { "save-pulse": isSavedPulse && savedPulseField === "category" })} style={{ ...styles.tag, background: col.bg, color: col.text, display: "inline-flex", alignItems: "center", gap: 2, ...(isMobile ? { padding: "4px 10px", fontSize: 12 } : {}) }} onClick={e => { e.stopPropagation(); if (!isEd) setInlineEdit({ id: q.id, field: "category" }); }} title="Click to change category">{q.category}</span>
+              <ChevronDown className="edit-hint" size={10} strokeWidth={2} color={col.text} style={{ position: "absolute", left: "calc(100% + 4px)", top: "50%", marginTop: -5 }} />
               {isInlineEditing && inlineEditField === "category" && (
                 <InlineCategorySelect current={q.category} allCats={allCats} customCats={customCats} onSave={val => saveInlineField(q.id, "category", val)} onCancel={() => setInlineEdit(null)} />
               )}
             </div>
           </div>
-          <div className="ca" style={{ ...cardStyles.acts, ...(isMobile ? { opacity: 1 } : {}) }}>
-            <FavBtn q={q} onFav={actionProps.onFav} />
-            <OverflowMenu
-              q={q}
-              actionProps={actionProps}
-              isOpen={menuOpen}
-              onToggle={() => setMenuOpen(prev => !prev)}
-            />
+          <div style={{ display: "flex", alignItems: "center", gap: 2, marginRight: -6 }}>
+            {/* A saved favorite is information, so it stays at full strength */}
+            <div className="ca" style={{ ...cardStyles.acts, ...(isMobile || q.favorite ? { opacity: 1 } : {}) }}>
+              <FavBtn q={q} onFav={actionProps.onFav} />
+            </div>
+            <div className="ca" style={{ ...cardStyles.acts, ...(isMobile ? { opacity: 1 } : {}) }}>
+              <OverflowMenu
+                q={q}
+                actionProps={actionProps}
+                isOpen={menuOpen}
+                onToggle={() => setMenuOpen(prev => !prev)}
+              />
+            </div>
           </div>
         </div>
       )}

@@ -3,7 +3,8 @@ import { Popover } from "@base-ui/react/popover";
 import { makeSimilarityKey, similarityFromKeys } from "../utils/textFormatting";
 import { DUPE_SIMILARITY_THRESHOLD } from "../config";
 import { getCatColor, Z } from "../data/constants";
-import { styles } from "./styles";
+import { styles, btnXs } from "./styles";
+import { splitSource, isUnknownSource } from "../utils/quotes";
 import { sourceInputProps } from "./InlineEditors";
 import { TriangleAlert, ChevronDown, Plus, X } from "lucide-react";
 
@@ -58,9 +59,9 @@ export default function QuickAddBar({ onAdd, onClose, allCats, customCats, quote
             placeholder="Quote text…"
             enterKeyHint="done"
             style={{
-              flex: 1, minWidth: 0, padding: isMobile ? "10px 12px" : "6px 10px",
+              flex: 1, minWidth: 0, height: isMobile ? 44 : 32, padding: isMobile ? "0 12px" : "0 10px",
               fontSize: isMobile ? 15 : 13, fontFamily: "inherit",
-              border: "1px solid var(--cp-border)", borderRadius: 6,
+              border: "1px solid var(--cp-border)", borderRadius: 4,
               background: "var(--cp-bg)", color: "var(--cp-text)", outline: "none",
             }}
             onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}
@@ -76,9 +77,9 @@ export default function QuickAddBar({ onAdd, onClose, allCats, customCats, quote
             style={{
               width: isMobile ? undefined : 160, flex: isMobile ? 1 : undefined,
               minWidth: isMobile ? 0 : undefined,
-              padding: isMobile ? "8px 12px" : "6px 10px",
+              height: isMobile ? 40 : 32, padding: isMobile ? "0 12px" : "0 10px",
               fontSize: isMobile ? 14 : 13, fontFamily: "inherit",
-              border: "1px solid var(--cp-border)", borderRadius: 6,
+              border: "1px solid var(--cp-border)", borderRadius: 4,
               background: "var(--cp-bg)", color: "var(--cp-text)", outline: "none",
             }}
             onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}
@@ -88,13 +89,12 @@ export default function QuickAddBar({ onAdd, onClose, allCats, customCats, quote
               type="button"
               style={{
                 display: "flex", alignItems: "center", gap: 4,
-                padding: isMobile ? "8px 10px" : "5px 8px", fontSize: 12, fontFamily: "inherit",
+                height: isMobile ? 40 : 32, padding: "0 10px", fontSize: 13, fontFamily: "inherit",
                 border: "1px solid var(--cp-border)", borderRadius: 4,
                 background: catColor ? catColor.bg : "var(--cp-bg)",
                 color: catColor ? catColor.text : "var(--cp-text-muted)",
                 cursor: "pointer", fontWeight: category ? 500 : 400,
-                whiteSpace: "nowrap", letterSpacing: "0.02em",
-                flexShrink: 0,
+                whiteSpace: "nowrap", flexShrink: 0,
               }}
             >
               {category || "Category\u2026"}
@@ -141,10 +141,10 @@ export default function QuickAddBar({ onAdd, onClose, allCats, customCats, quote
             className="qa-submit"
             disabled={!text.trim()}
             style={{
-              padding: isMobile ? "8px 18px" : "6px 14px", fontSize: 13, fontWeight: 500, fontFamily: "inherit",
+              height: isMobile ? 40 : 32, padding: isMobile ? "0 18px" : "0 14px", fontSize: 13, fontWeight: 500, fontFamily: "inherit",
               background: text.trim() ? "var(--cp-accent)" : "var(--cp-bg-tab)",
               color: text.trim() ? "#fff" : "var(--cp-text-muted)",
-              border: "none", borderRadius: 6,
+              border: "none", borderRadius: 4,
               whiteSpace: "nowrap",
             }}
           >
@@ -152,10 +152,13 @@ export default function QuickAddBar({ onAdd, onClose, allCats, customCats, quote
           </button>
           <button
             type="button"
+            aria-label="Close quick add"
             onClick={onClose}
+            className="hov-subtle"
             style={{
               background: "none", border: "none", cursor: "pointer",
-              color: "var(--cp-text-muted)", padding: 4, borderRadius: 4, flexShrink: 0,
+              color: "var(--cp-text-muted)", width: 28, height: 32, borderRadius: 4, flexShrink: 0,
+              display: "inline-flex", alignItems: "center", justifyContent: "center",
             }}
           >
             <X size={14} strokeWidth={2} />
@@ -164,22 +167,21 @@ export default function QuickAddBar({ onAdd, onClose, allCats, customCats, quote
       </form>
       {dupeMatch && (
         <div style={{
-          display: "flex", alignItems: "center", gap: 8, padding: "6px 16px 10px",
-          fontSize: 12, color: "var(--cp-warning-text)",
+          display: "flex", alignItems: "center", gap: 8, padding: "8px 16px",
+          fontSize: 13, color: "var(--cp-warning-text)",
           background: "var(--cp-warning-bg)",
           flexWrap: "wrap",
           animation: "slideD .15s ease",
         }}>
-          <TriangleAlert size={13} strokeWidth={2} style={{ flexShrink: 0 }} />
+          <TriangleAlert size={14} strokeWidth={2} style={{ flexShrink: 0 }} />
           <span style={{ flex: 1, minWidth: 0 }}>
-            Similar to: "{dupeMatch.text.length > 60 ? dupeMatch.text.slice(0, 60) + "\u2026" : dupeMatch.text}"
+            Similar to “{dupeMatch.text.length > 60 ? dupeMatch.text.slice(0, 60) + "\u2026" : dupeMatch.text}”
+            {!isUnknownSource(dupeMatch.source) && <> from {splitSource(dupeMatch.source).primary}</>}
           </span>
           <button
             onClick={doAdd}
             style={{
-              padding: "3px 10px", borderRadius: 4, border: "1px solid var(--cp-warning-border)",
-              background: "transparent", color: "var(--cp-warning-text)",
-              fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
+              ...btnXs, border: "1px solid var(--cp-warning-border)", color: "var(--cp-warning-text)",
               whiteSpace: "nowrap",
             }}
           >
@@ -188,9 +190,7 @@ export default function QuickAddBar({ onAdd, onClose, allCats, customCats, quote
           <button
             onClick={() => setDupeMatch(null)}
             style={{
-              background: "none", border: "none", cursor: "pointer",
-              color: "var(--cp-warning-text)", padding: 2, fontSize: 11, fontFamily: "inherit",
-              opacity: 0.7,
+              ...btnXs, border: "1px solid transparent", background: "none", color: "var(--cp-warning-text)", padding: "4px 8px",
             }}
           >
             Cancel

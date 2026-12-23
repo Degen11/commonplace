@@ -948,8 +948,9 @@ export default function ResultsPhase({
                 totalQuotes={quotes.length}
                 collapsed={false}
                 setCollapsed={() => {}}
-                onAutoGroup={handleAutoGroup}
-                onFindDupes={handleFindDupes}
+                // Smart group shows its spinner and errors in the sheet, so only close on success
+                onAutoGroup={async (theme) => { await handleAutoGroup(theme); setShowMobileCollections(false); }}
+                onFindDupes={() => { setShowMobileCollections(false); handleFindDupes(); }}
                 toolbarHeight={0}
                 isMobileSheet
                 onExportCollection={handleExportCollection}

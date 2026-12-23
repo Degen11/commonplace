@@ -76,7 +76,7 @@ export default function EntryReviewModal({ lines, onConfirm, onCancel }) {
               style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "8px 0", cursor: "pointer", borderBottom: i < lines.length - 1 ? "1px solid var(--cp-border-light)" : "none" }}
             >
               <div style={{ ...styles.check, ...(on ? styles.checkOn : {}), marginTop: 2 }}>
-                {on && <Check size={11} strokeWidth={3} color="#fff" />}
+                {on && <Check size={11} strokeWidth={3} />}
               </div>
               <div style={{ fontSize: 13, lineHeight: 1.5, color: on ? "var(--cp-text-secondary)" : "var(--cp-text-muted)", textDecoration: on ? "none" : "line-through", wordBreak: "break-word" }}>{line}</div>
             </div>

@@ -5,26 +5,26 @@
 export const FAQ_ITEMS = [
   {
     q: "What is Commonplace?",
-    a: "Commonplace is a free AI-powered quote organizer. Paste quotes in any format and it identifies the sources, assigns categories, and builds a searchable collection you can export as CSV, Markdown, or JSON.",
+    a: "A free quote organizer. Paste quotes in any shape and it finds the sources, sorts them into categories and builds a library you can search and export.",
   },
   {
-    q: "Is Commonplace free?",
-    a: "Yes, Commonplace is completely free. No account, subscription, or payment is required.",
+    q: "What does it cost?",
+    a: "Nothing. There's no account, no subscription and nothing to pay.",
   },
   {
-    q: "How does AI quote identification work?",
-    a: "Commonplace first checks a local database of 3,700+ curated quotes for instant matches. Unmatched quotes are looked up via Wikiquote and Open Library, then identified by Claude AI (by Anthropic) as a final fallback.",
+    q: "How does it find the source?",
+    a: "It checks 3,700+ known quotes first. If there's no match it looks on Wikiquote and Open Library, and Claude by Anthropic takes anything still unsolved.",
   },
   {
-    q: "What file formats can I import?",
-    a: "Commonplace supports .txt, .csv, .json, and .md files, including exports from Kindle highlights, Readwise, Notion, and similar apps. You can also import quotes directly from a URL.",
+    q: "What can I import?",
+    a: "Text, CSV, JSON and Markdown files, including exports from Kindle, Readwise and Notion. You can also give it a web page address.",
   },
   {
-    q: "How do I export my quote collection?",
-    a: "Export your collection as CSV, Markdown, or JSON. These formats are compatible with Notion, Obsidian, Roam Research, and other note-taking tools.",
+    q: "Can I get my quotes out again?",
+    a: "Any time. Export to CSV, Markdown, JSON, plain text or Anki flashcards, or share a public page that lasts 30 days.",
   },
   {
-    q: "Is my quote data private?",
-    a: "Yes. Your quotes are stored locally in your browser's local storage. Commonplace also automatically backs them up to the cloud under an anonymous device ID, with no account, email, or login involved. See our Privacy Policy for details.",
+    q: "Are my quotes private?",
+    a: "They're saved in your browser and backed up to the cloud under an anonymous code. No name, email or login is involved. Quotes it can't match are sent to Claude to find the source.",
   },
 ];

@@ -15,7 +15,7 @@ export default [
       // Browser globals src/ uses. Listed so no-undef can catch a component or
       // icon used without its import, which otherwise only fails on render.
       globals: Object.fromEntries([
-        'window', 'document', 'navigator', 'localStorage', 'performance', 'console', 'crypto', 'global',
+        'window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'performance', 'console', 'crypto', 'global',
         'fetch', 'URL', 'AbortController', 'DOMException', 'atob', 'btoa', 'TextEncoder', 'TextDecoder',
         'Blob', 'File', 'FileReader', 'Event', 'CustomEvent', 'MouseEvent', 'StorageEvent', 'DataTransfer', 'Element',
         'IntersectionObserver', 'MutationObserver', 'ResizeObserver',

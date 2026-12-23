@@ -11,7 +11,7 @@ describe("processingReducer", () => {
     expect(INITIAL_STATE.failedEntries).toEqual([]);
     expect(INITIAL_STATE.pendingDupes).toEqual([]);
     expect(INITIAL_STATE.dupeDecisions).toEqual({});
-    expect(INITIAL_STATE.formattingEnabled).toBe(false);
+    expect(INITIAL_STATE.formattingEnabled).toBe(true);
     expect(INITIAL_STATE.stats).toBe(null);
   });
 

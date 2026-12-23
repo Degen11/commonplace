@@ -1,3 +1,4 @@
+import CatDot from "./CatDot";
 import { useState, memo } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import useLongPress from "../hooks/useLongPress";
@@ -11,7 +12,7 @@ import { displayText } from "../utils/export";
 import { splitSource, isUnknownSource } from "../utils/quotes";
 import { QUOTE_TRUNCATE_CHARS } from "../config";
 import clsx from "clsx";
-import { styles, cardStyles, CP_ACCENT } from "./styles";
+import { styles, cardStyles } from "./styles";
 import { Pencil, ChevronDown, Trash2, Heart, Check, Plus } from "lucide-react";
 import HighlightText from "./HighlightText";
 import ConfidenceTag from "./ConfidenceTag";
@@ -93,8 +94,8 @@ const CardItem = memo(function CardItem({
 
   const categoryField = (
     <div style={{ position: "relative", flexShrink: 0 }}>
-      <span className={clsx("inline-cat", { "save-pulse": isSavedPulse && savedPulseField === "category" })} style={{ ...styles.tag, background: col.bg, color: col.text, display: "inline-flex", alignItems: "center", gap: 2 }} onClick={e => { e.stopPropagation(); if (!isEd) setInlineEdit({ id: q.id, field: "category" }); }} title="Click to change category">{q.category}</span>
-      {!isMobile && <ChevronDown className="edit-hint" size={10} strokeWidth={2} color={col.text} style={{ position: "absolute", left: "calc(100% + 4px)", top: "50%", marginTop: -5 }} />}
+      <span className={clsx("inline-cat", { "save-pulse": isSavedPulse && savedPulseField === "category" })} style={{ ...styles.tag, background: col.bg, display: "inline-flex", alignItems: "center", gap: 6 }} onClick={e => { e.stopPropagation(); if (!isEd) setInlineEdit({ id: q.id, field: "category" }); }} title="Click to change category"><CatDot color={col.text} />{q.category}</span>
+      {!isMobile && <ChevronDown className="edit-hint" size={10} strokeWidth={2} style={{ color: "var(--cp-text-faint)", position: "absolute", left: "calc(100% + 4px)", top: "50%", marginTop: -5 }} />}
       {isInlineEditing && inlineEditField === "category" && (
         <InlineCategorySelect current={q.category} allCats={allCats} customCats={customCats} onSave={val => saveInlineField(q.id, "category", val)} onCancel={() => setInlineEdit(null)} />
       )}
@@ -113,7 +114,7 @@ const CardItem = memo(function CardItem({
       onClick={(e) => { e.currentTarget.blur(); toggleSel(q.id, e.shiftKey); }}
       onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleSel(q.id, e.shiftKey); } }}
     >
-      {isSel && <Check size={isMobile ? 14 : 10} strokeWidth={3} color="#fff" />}
+      {isSel && <Check size={isMobile ? 14 : 10} strokeWidth={3} />}
     </div>
   );
 
@@ -152,7 +153,7 @@ const CardItem = memo(function CardItem({
       style={{
         ...cardStyles.card,
         ...(isMobile ? cardStyles.cardMobile : {}),
-        ...(isSel ? { outline: "2px solid var(--cp-info)", outlineOffset: -2 } : {}),
+        ...(isSel ? { background: "var(--cp-bg-selected)", outline: "2px solid var(--cp-info)", outlineOffset: -2 } : {}),
         ...(needsAtt && sortBy === "confidence" ? { background: "var(--cp-bg-attention)" } : {}),
         ...(isDeleting ? { animation: "exitSlideLeft .18s ease forwards" } : {}),
         ...(offsetX !== 0 ? { transform: `translateX(${offsetX}px)`, transition: "none" } : { transition: "transform .2s ease" }),
@@ -160,14 +161,14 @@ const CardItem = memo(function CardItem({
         // Horizontal swipe-to-action needs pan-y so the browser keeps vertical
         // scroll but yields horizontal movement to @use-gesture (no scroll jitter).
         ...(swipeEnabled ? { touchAction: "pan-y" } : {}),
-        ...(isOverTarget ? { boxShadow: `inset 0 2px 0 ${CP_ACCENT}` } : {}),
+        ...(isOverTarget ? { boxShadow: `inset 0 2px 0 var(--cp-drag-insert)` } : {}),
         ...(isOverTarget ? { transition: "box-shadow .15s ease" } : {}),
       }}
     >
       {isEd && !isMobile
         ? <EditForm q={q} allCats={allCats} onSave={saveEdit} onCancel={() => setEditingId(null)} inCard isMobile={false} />
         : isEd && isMobile
-        ? <MobileSheet isOpen onClose={() => setEditingId(null)} snapPoints={[0.6, 0.4]} initialSnap={0}>
+        ? <MobileSheet isOpen onClose={() => setEditingId(null)}>
             <EditForm q={q} allCats={allCats} onSave={(...args) => { saveEdit(...args); setEditingId(null); }} onCancel={() => setEditingId(null)} inCard={false} isMobile={true} />
           </MobileSheet>
         : (

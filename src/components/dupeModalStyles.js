@@ -1,5 +1,5 @@
 // Styles used only by DupeModal.jsx
-import { CP_ACCENT_10, dupeChoice } from "./styles";
+import { dupeChoice, pickOn } from "./styles";
 
 export const dupeModalStyles = {
   compare:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:1,background:"var(--cp-border)",maxHeight:"min(320px, 45dvh)",overflowY:"auto"},
@@ -9,5 +9,5 @@ export const dupeModalStyles = {
   changed:{background:"rgba(234,88,12,0.15)",color:"inherit",borderRadius:2,padding:"1px 2px",margin:"0 -2px"},
   mergeNote:{flexBasis:"100%",textAlign:"right",fontSize:12,color:"var(--cp-text-muted)"},
   choice:dupeChoice,
-  choiceOn:{...dupeChoice,border:"1px solid var(--cp-accent)",background:CP_ACCENT_10,color:"var(--cp-accent)"},
+  choiceOn:{...dupeChoice,...pickOn},
 };

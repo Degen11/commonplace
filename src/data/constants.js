@@ -12,6 +12,7 @@ export const Z = {
   MODAL:          1000,
   SHEET_POPUP:    1001, // menus opened from a bottom sheet, which sits at MODAL
   TOAST:          2000,
+  INTRO:          3000, // the landing page's entrance, over everything
 };
 
 // Source categories — identified from a known origin

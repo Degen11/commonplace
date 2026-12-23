@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { X, Check } from "lucide-react";
 import { Dialog } from "@base-ui/react/dialog";
-import { styles, CP_ACCENT, CP_ACCENT_10 } from "./styles";
+import { styles, pickOn } from "./styles";
 import ModalShell from "./ModalShell";
 import { EXTRACT_MODES } from "../data/constants";
 import { pluralize } from "../utils/helpers";
@@ -83,9 +83,8 @@ export default function UrlPreviewModal({ preview, onConfirm, onCancel, onRefetc
                     style={{
                       padding: "4px 10px",
                       borderRadius: 50,
-                      border: mode === m.value ? `1px solid ${CP_ACCENT}` : "1px solid var(--cp-border)",
-                      background: mode === m.value ? CP_ACCENT_10 : "var(--cp-bg-card)",
-                      color: mode === m.value ? CP_ACCENT : "var(--cp-text-muted)",
+                      border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", color: "var(--cp-text-muted)",
+                      ...(mode === m.value ? pickOn : {}),
                       fontSize: 11,
                       fontWeight: mode === m.value ? 600 : 500,
                       cursor: "pointer",
@@ -133,7 +132,7 @@ export default function UrlPreviewModal({ preview, onConfirm, onCancel, onRefetc
                       style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "8px 0", cursor: "pointer", borderBottom: i < lines.length - 1 ? "1px solid var(--cp-border-light)" : "none" }}
                     >
                       <div style={{ ...styles.check, ...(on ? styles.checkOn : {}), marginTop: 2 }}>
-                        {on && <Check size={11} strokeWidth={3} color="#fff" />}
+                        {on && <Check size={11} strokeWidth={3} />}
                       </div>
                       <div style={{ fontSize: 13, lineHeight: 1.5, color: on ? "var(--cp-text-secondary)" : "var(--cp-text-muted)", textDecoration: on ? "none" : "line-through", wordBreak: "break-word" }}>{line}</div>
                     </div>

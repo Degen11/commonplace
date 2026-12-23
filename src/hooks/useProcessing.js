@@ -34,7 +34,7 @@ export const INITIAL_STATE = {
   failedEntries: [],
   pendingDupes: [],
   dupeDecisions: {},
-  formattingEnabled: false,
+  formattingEnabled: true,
   stats: null,
 };
 

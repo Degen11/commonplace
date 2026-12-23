@@ -169,7 +169,7 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
         />
         <select
           aria-label="Category"
-          style={{ ...editFormStyles.category, ...(isMobile ? { fontSize: 14, padding: "8px 26px 8px 10px" } : {}) }}
+          style={{ ...editFormStyles.category, ...(isMobile ? { height: 40, padding: "0 26px 0 10px" } : {}) }}
           value={category}
           onChange={e => setCategory(e.target.value)}
           onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}

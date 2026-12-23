@@ -1,7 +1,7 @@
 import { useRef, useEffect, useState } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { Menu } from "@base-ui/react/menu";
-import { CLR_AMBER } from "./styles";
+import CatDot from "./CatDot";
 import { toolbarStyles } from "./toolbarSectionStyles";
 import { X, Search, ArrowUpDown, ChevronDown, Check, Plus } from "lucide-react";
 import { pluralize } from "../utils/helpers";
@@ -124,16 +124,16 @@ export default function ToolbarSection({
               style={{ ...toolbarStyles.cats, position: "static", top: "auto", zIndex: "auto", borderBottom: "none" }}>
               <button className="cat-pill" aria-pressed={catFilter === "All" && !favFilter} onClick={() => setCatFilter("All")} style={{ ...toolbarStyles.catPill, ...(catFilter === "All" && !favFilter ? toolbarStyles.catOn : {}) }}>All</button>
               {favCount > 0 && (
-                <button className="cat-pill" aria-pressed={favFilter} onClick={() => setFavFilter(!favFilter)} style={{ ...toolbarStyles.catPill, ...(favFilter ? { borderColor: "rgba(217,119,6,0.25)", background: "rgba(217,119,6,0.14)", color: CLR_AMBER } : {}) }}>
-                  <span style={{ color: "var(--cp-fav-accent)" }}>★</span> Favorites <span style={{ opacity: .5, fontSize: 11, marginLeft: 2 }}><AnimatedNumber value={favCount} /></span>
+                <button className="cat-pill" aria-pressed={favFilter} onClick={() => setFavFilter(!favFilter)} style={{ ...toolbarStyles.catPill, ...(favFilter ? toolbarStyles.catOn : {}) }}>
+                  <span style={{ color: "var(--cp-star)" }}>★</span> Favorites <span style={{ opacity: .7, fontSize: 11, marginLeft: 2 }}><AnimatedNumber value={favCount} /></span>
                 </button>
               )}
               {pinnedCats.map(c => {
                 const col = getCatColor(c, customCats); const on = catFilter === c;
                 const count = cc[c];
-                return <button key={c} className="cat-pill" aria-pressed={on} onClick={() => { setCatFilter(c); setFavFilter(false); }} style={{ ...toolbarStyles.catPill, ...(on ? { borderColor: col.bg, background: col.bg, color: col.text } : {}), ...(!count ? { opacity: .6 } : {}), position: "relative" }}>
-                  <span style={{ width: 7, height: 7, borderRadius: "50%", background: col.text, opacity: .6, flexShrink: 0 }} />{c}
-                  {count ? <span style={{ opacity: .5, fontSize: 11 }}><AnimatedNumber value={count} /></span> : <span style={{ opacity: .4, fontSize: 10 }}>0</span>}
+                return <button key={c} className="cat-pill" aria-pressed={on} onClick={() => { setCatFilter(c); setFavFilter(false); }} style={{ ...toolbarStyles.catPill, ...(on ? toolbarStyles.catOn : {}), ...(!count ? { opacity: .6 } : {}), position: "relative" }}>
+                  <CatDot color={col.text} />{c}
+                  {count ? <span style={{ opacity: .7, fontSize: 11 }}><AnimatedNumber value={count} /></span> : <span style={{ opacity: .4, fontSize: 10 }}>0</span>}
                   {/* native title (not .ui-tip): inside the .cat-scroll clip container, a custom tooltip would be cut off */}
                   {customCats.includes(c) && <span className="ui-tip" data-tip="Remove category" aria-label={`Remove ${c} category`} role="button" style={{ opacity: .4, cursor: "pointer", display: "inline-flex" }} onClick={e => { e.stopPropagation(); remCat(c); }}><X size={10} strokeWidth={2} /></span>}
                 </button>;
@@ -146,9 +146,9 @@ export default function ToolbarSection({
                   aria-haspopup="true"
                   aria-expanded={catOverflowOpen}
                   onClick={toggleCatOverflow}
-                  style={{ ...toolbarStyles.catPill, ...(catOverflowOpen || overflowCats.includes(catFilter) ? { borderColor: "var(--cp-accent)", color: "var(--cp-accent)" } : {}) }}
+                  style={{ ...toolbarStyles.catPill, ...(overflowCats.includes(catFilter) ? toolbarStyles.catOn : catOverflowOpen ? { background: "var(--cp-bg-hover)" } : {}) }}
                 >
-                  More <span style={{ opacity: .5, fontSize: 11 }}>{overflowCats.length}</span>
+                  More <span style={{ opacity: .7, fontSize: 11 }}>{overflowCats.length}</span>
                   <ChevronDown size={11} strokeWidth={2} style={{ transform: catOverflowOpen ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
                 </button>
               )}
@@ -211,9 +211,9 @@ export default function ToolbarSection({
                         onClick={() => { setCatFilter(c); setFavFilter(false); setCatOverflowOpen(false); setCatOverflowQuery(""); }}
                         style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", border: "none", background: "transparent", padding: "7px 8px", borderRadius: 4, fontSize: 12, color: "var(--cp-text-secondary)", cursor: "pointer", fontFamily: "inherit" }}
                       >
-                        <span style={{ width: 7, height: 7, borderRadius: "50%", background: col.text, opacity: .6, flexShrink: 0 }} />
+                        <CatDot color={col.text} />
                         <span style={{ flex: 1 }}>{c}</span>
-                        <span style={{ opacity: .5, fontSize: 11 }}>{count || 0}</span>
+                        <span style={{ opacity: .7, fontSize: 11 }}>{count || 0}</span>
                       </button>
                     );
                   })}

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import source from "../../public/boot.js?raw";
 import {
   LS_THEME, LS_QUOTES, SHARE_HASH_PREFIX, PUBLIC_HASH_PREFIX, PUBLIC_SHARE_PATH,
@@ -13,6 +13,7 @@ const classes = () => [...document.documentElement.classList].sort();
 describe("public/boot.js", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     document.documentElement.className = "";
     window.history.replaceState(null, "", "/");
   });
@@ -60,5 +61,49 @@ describe("public/boot.js", () => {
     window.history.replaceState(null, "", url);
     runBoot();
     expect(classes()).toEqual(["cp-app"]);
+  });
+
+  describe("landing page entrance", () => {
+    let reduced;
+    beforeEach(() => {
+      reduced = false;
+      vi.useFakeTimers();
+      vi.stubGlobal("matchMedia", () => ({ matches: reduced }));
+      window.matchMedia = globalThis.matchMedia;
+      document.body.innerHTML = '<div id="cp-intro"></div>';
+    });
+    afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+    it("plays once per session", () => {
+      runBoot();
+      expect(classes()).toEqual(["cp-intro"]);
+      document.documentElement.className = "";
+      runBoot();
+      expect(classes()).toEqual([]);
+    });
+
+    it("removes the cover when it has finished", () => {
+      runBoot();
+      const cover = document.getElementById("cp-intro");
+      const end = (animationName) => cover.dispatchEvent(Object.assign(new Event("animationend", { bubbles: true }), { animationName }));
+      end("lpRise");
+      expect(cover.isConnected).toBe(true);
+      end("lpCover");
+      expect(cover.isConnected).toBe(false);
+      vi.advanceTimersByTime(1000);
+      expect(classes()).toEqual([]);
+    });
+
+    it("stays off with reduced motion", () => {
+      reduced = true;
+      runBoot();
+      expect(classes()).toEqual([]);
+    });
+
+    it("stays off for visitors who go straight to their collection", () => {
+      localStorage.setItem(LS_QUOTES, JSON.stringify([{ id: "a", text: "x" }]));
+      runBoot();
+      expect(classes()).toEqual(["cp-app"]);
+    });
   });
 });

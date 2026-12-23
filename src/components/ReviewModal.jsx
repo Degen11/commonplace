@@ -1,3 +1,5 @@
+import CatDot from "./CatDot";
+import { pickOn } from "./styles";
 import { useState, useEffect } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Check, Search, Loader, X } from "lucide-react";
@@ -105,8 +107,8 @@ function ReviewStep({ q, nextQuote, quotes, allCats, customCats, onSave, onLookU
               const col = getCatColor(c, customCats);
               return (
                 <button key={c} type="button" className="review-chip" aria-pressed={on} disabled={busy} onClick={() => setDraft(d => ({ ...d, category: c }))}
-                  style={{ ...reviewStyles.chip, ...(on ? { background: col.bg, color: col.text, borderColor: col.text } : {}) }}>
-                  {on && <Check size={12} strokeWidth={2.5} aria-hidden="true" />}{c}
+                  style={{ ...reviewStyles.chip, ...(on ? pickOn : {}) }}>
+                  {on ? <Check size={12} strokeWidth={2.5} aria-hidden="true" /> : <CatDot color={col.text} />}{c}
                 </button>
               );
             })}

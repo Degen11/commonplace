@@ -4,7 +4,7 @@ export const controlStyles = {
   // View toggles (table / compact / cards)
   viewTog:{display:"flex",border:"1px solid var(--cp-border)",borderRadius:4,overflow:"hidden"},
   viewBtn:{padding:"5px 8px",border:"none",background:"var(--cp-bg-card)",cursor:"pointer",color:"var(--cp-text-muted)",display:"flex",alignItems:"center",justifyContent:"center"},
-  viewOn:{background:"var(--cp-bg-hover)",color:"var(--cp-text-secondary)"},
+  viewOn:{background:"var(--cp-select)",color:"var(--cp-select-text)"},
 
   // Header overflow menu
   hdrOverflowItem:{display:"flex",alignItems:"center",gap:10,width:"100%",textAlign:"left",border:"none",background:"transparent",padding:"9px 12px",fontSize:13,color:"var(--cp-text-secondary)",cursor:"pointer",borderRadius:4,fontFamily:"inherit",lineHeight:1,transition:"background .1s ease"},

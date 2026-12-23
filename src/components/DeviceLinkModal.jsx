@@ -76,7 +76,7 @@ export default function DeviceLinkModal({ onClose, syncStatus, lastSynced, quote
     <ModalShell onClose={onClose} popupStyle={{ ...styles.confirmBox, maxWidth: "min(92vw, 440px)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
         <div style={{ width: 36, height: 36, borderRadius: 6, background: "var(--cp-bg-tab)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-          <Cloud size={20} color={CP_ACCENT} strokeWidth={2} />
+          <Cloud size={20} style={{ color: "var(--cp-accent)" }} strokeWidth={2} />
         </div>
         <Dialog.Title render={<p />} style={{ fontSize: 15, fontWeight: 700 }}>Cloud sync</Dialog.Title>
       </div>

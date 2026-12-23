@@ -1,14 +1,13 @@
 import { Z } from "../data/constants";
 
-export const CP_ACCENT       = "#3C5775";
-export const CP_ACCENT_MUTED = "rgba(60,87,117,0.12)";
-export const CP_ACCENT_TEXT  = "#2D4259";
+// Main buttons: deep blue with white text, or sky with ink text in dark mode.
+// Tokens rather than hex, so both halves follow the theme. SVG attributes can't
+// read var(), so give icons these through `style`.
+export const CP_ACCENT      = "var(--cp-primary)";
+export const CP_ACCENT_ON   = "var(--cp-primary-text)";
 
-// Primary accent at common opacity levels
-export const CP_ACCENT_06 = "rgba(60,87,117,0.06)";
-export const CP_ACCENT_08 = "rgba(60,87,117,0.08)";
-export const CP_ACCENT_10 = "rgba(60,87,117,0.10)";
-export const CP_ACCENT_40 = "rgba(60,87,117,0.40)";
+// A picked option in a dialog or panel (style, extract mode, which copy to keep)
+export const pickOn = {border:"1px solid var(--cp-pick-line)",background:"var(--cp-pick)",color:"var(--cp-pick-line)"};
 
 // ── Shared design constants ──
 // Eliminates hardcoded font stacks and color literals across components.
@@ -26,6 +25,62 @@ export const CLR_ORANGE  = "#EA580C";
 export const CLR_VIOLET  = "#7C3AED";
 export const CLR_EMERALD = "#059669";
 export const CLR_GRAY    = "#9B9A97";
+
+// Theme tokens. The palette is the landing page's, turned down: a sky bar on
+// top, cream paper, yellow for whatever is selected, deep blue for the one main
+// button, orange only for stars.
+const LIGHT_TOKENS = `
+    color-scheme:light;
+    --cp-bg:#FDFAF3;--cp-bg-card:#FFFFFF;--cp-bg-panel:#FFFDF8;--cp-bg-hover:rgba(20,24,31,0.05);
+    --cp-bg-tab:#F4EFE4;--cp-bg-input:#FFFFFF;--cp-bg-selected:#FFF6CC;--cp-bg-attention:rgba(255,91,58,0.07);--cp-star:#FF5B3A;
+    --cp-bar:#A5CEF2;--cp-bar-line:#14181F;--cp-bar-muted:#2B3440;
+    --cp-primary:#1B4F8A;--cp-primary-hover:#143D6C;--cp-primary-text:#FFFFFF;
+    --cp-select:#FFDD55;--cp-select-text:#14181F;--cp-pick:#FFF1B3;--cp-pick-line:#14181F;
+    --cp-text:#14181F;--cp-text-secondary:#14181F;--cp-text-muted:#625F58;--cp-text-faint:#716D64;
+    --cp-border:#E8E3D8;--cp-border-light:#E8E3D8;--cp-border-dim:#CFC9BB;
+    --cp-shadow-card:0 2px 16px rgba(26,24,20,0.06);--cp-shadow-md:0 4px 16px rgba(0,0,0,.1);
+    --cp-overlay:rgba(20,24,31,0.45);--cp-toast-bg:#14181F;--cp-toggle-off:#CFC9BB;
+    --cp-mini-bg:rgba(165,206,242,0.94);
+    --cp-accent:#14181F;
+    --cp-error-bg:#FEF2F2;--cp-error-border:#FECACA;--cp-error-text:#991B1B;
+    --cp-warning-bg:#FFF7ED;--cp-warning-border:#FDBA74;--cp-warning-text:#9A3412;
+    --cp-destructive:#DC2626;--cp-destructive-hover:#B91C1C;
+    --cp-info:#14181F;--cp-info-bg:#F4EFE4;--cp-info-border:#8A857A;
+    --cp-danger:#C81E1E;--cp-danger-bg:rgba(220,38,38,0.08);--cp-danger-border:rgba(220,38,38,0.3);
+    --cp-bulk-bg:#14181F;--cp-bulk-border:rgba(255,255,255,0.08);--cp-bulk-divider:rgba(255,255,255,0.12);
+    --cp-bulk-text:#E8E8E8;
+    --cp-suggest-bg:rgba(5,150,105,0.08);--cp-suggest-border:rgba(5,150,105,0.2);--cp-suggest-btn:#059669;
+    --cp-conf-high:#16A34A;--cp-conf-medium:#D97706;--cp-conf-low:#DC2626;
+    --cp-focus-ring:#1F5FD6;
+    --cp-drag-insert:#1B4F8A;
+    --cp-selection-bg:rgba(165,206,242,0.6);
+  `;
+const DARK_TOKENS = `
+    color-scheme:dark;
+    --cp-bg:#14181F;--cp-bg-card:#1C2129;--cp-bg-panel:#1C2129;--cp-bg-hover:rgba(255,255,255,0.06);
+    --cp-bg-tab:#242B35;--cp-bg-input:#20262F;--cp-bg-selected:rgba(255,221,85,0.1);--cp-bg-attention:rgba(255,91,58,0.1);--cp-star:#FF7A5E;
+    --cp-bar:#1E3A55;--cp-bar-line:#5B7A97;--cp-bar-muted:#C3D3E2;
+    --cp-primary:#A5CEF2;--cp-primary-hover:#BFDDF7;--cp-primary-text:#14181F;
+    --cp-select:rgba(255,221,85,0.18);--cp-select-text:#FFE680;--cp-pick:rgba(255,221,85,0.18);--cp-pick-line:#FFE680;
+    --cp-text:#F1EEE6;--cp-text-secondary:#DEDBD3;--cp-text-muted:#A9ADB4;--cp-text-faint:#8E939C;
+    --cp-border:#303742;--cp-border-light:#303742;--cp-border-dim:#4A5361;
+    --cp-shadow-card:0 2px 16px rgba(0,0,0,0.3);--cp-shadow-md:0 4px 16px rgba(0,0,0,.3);
+    --cp-overlay:rgba(0,0,0,0.6);--cp-toast-bg:#2B333F;--cp-toggle-off:#4A5361;
+    --cp-mini-bg:rgba(30,58,85,0.94);
+    --cp-accent:#A5CEF2;
+    --cp-error-bg:rgba(127,29,29,0.2);--cp-error-border:rgba(220,38,38,0.3);--cp-error-text:#FCA5A5;
+    --cp-warning-bg:rgba(154,52,18,0.15);--cp-warning-border:rgba(234,88,12,0.3);--cp-warning-text:#FDBA74;
+    --cp-destructive:#DC2626;--cp-destructive-hover:#B91C1C;
+    --cp-info:#A5CEF2;--cp-info-bg:rgba(165,206,242,0.1);--cp-info-border:#4F6B85;
+    --cp-danger:#F87171;--cp-danger-bg:rgba(248,113,113,0.1);--cp-danger-border:rgba(248,113,113,0.35);
+    --cp-bulk-bg:#2B333F;--cp-bulk-border:rgba(255,255,255,0.08);--cp-bulk-divider:rgba(255,255,255,0.1);
+    --cp-bulk-text:#E8E8E8;
+    --cp-suggest-bg:rgba(5,150,105,0.12);--cp-suggest-border:rgba(5,150,105,0.3);--cp-suggest-btn:#10B981;
+    --cp-conf-high:rgba(74,222,128,0.7);--cp-conf-medium:rgba(251,191,36,0.6);--cp-conf-low:rgba(248,113,113,0.6);
+    --cp-focus-ring:#7EB8FF;
+    --cp-drag-insert:#A5CEF2;
+    --cp-selection-bg:rgba(90,137,181,0.4);
+  `;
 
 // z-index scale: 50 pills, 59 overlays, 60 mini-header, 100 dropdowns, 200 tooltips, 500 bulk bar, 1000 modals, 2000 toasts
 export const baseCSS = `
@@ -45,87 +100,15 @@ export const baseCSS = `
   @font-face{font-family:'Satoshi';src:url('/fonts/Satoshi-Bold.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}
   @font-face{font-family:'Playfair Display';src:url('/fonts/PlayfairDisplay-Bold.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}
   @font-face{font-family:'Playfair Display';src:url('/fonts/PlayfairDisplay-Italic.woff2') format('woff2');font-weight:400;font-style:italic;font-display:swap}
+  /* Handwriting on the landing page's paper notes only. A subset: it holds just
+     the letters those notes use, so re-cut it from Google Fonts if you add one
+     with a new character (src/data/landing.js). */
+  @font-face{font-family:'Caveat';src:url('/fonts/Caveat-SemiBold-subset.woff2') format('woff2');font-weight:600;font-style:normal;font-display:swap}
 
-  :root{
-    color-scheme:light;
-    --cp-bg:#FAF8F4;--cp-bg-card:#FFFFFF;--cp-bg-panel:#FAFAFA;--cp-bg-hover:rgba(55,53,47,0.05);
-    --cp-bg-tab:#F0EDE6;--cp-bg-input:#FFFFFF;--cp-bg-selected:#F0F7FF;--cp-bg-attention:rgba(234,88,12,0.06);--cp-bg-fav:#FFFDF5;--cp-fav-accent:#F59E0B;
-    --cp-text:#1A1814;--cp-text-secondary:#37352F;--cp-text-muted:#767470;--cp-text-faint:#A5A29B;
-    --cp-border:#E3E2DE;--cp-border-light:#E8E3DA;--cp-border-dim:#D3D3D0;
-    --cp-shadow-card:0 2px 16px rgba(26,24,20,0.06);--cp-shadow-md:0 4px 16px rgba(0,0,0,.1);
-    --cp-overlay:rgba(0,0,0,0.4);--cp-toast-bg:#37352F;--cp-toggle-off:#E0DCD4;
-    --cp-mini-bg:rgba(250,248,244,0.72);
-    --cp-accent:#3C5775;
-    --cp-error-bg:#FEF2F2;--cp-error-border:#FECACA;--cp-error-text:#991B1B;
-    --cp-warning-bg:#FFF7ED;--cp-warning-border:#FDBA74;--cp-warning-text:#9A3412;
-    --cp-destructive:#DC2626;--cp-destructive-hover:#B91C1C;
-    --cp-info:#2563EB;--cp-info-bg:rgba(59,130,246,0.08);--cp-info-border:rgba(59,130,246,0.3);
-    --cp-danger:#DC2626;--cp-danger-bg:rgba(220,38,38,0.08);--cp-danger-border:rgba(220,38,38,0.3);
-    --cp-bulk-bg:rgba(30,42,56,0.95);--cp-bulk-border:rgba(255,255,255,0.08);--cp-bulk-divider:rgba(255,255,255,0.12);
-    --cp-bulk-text:#E8E8E8;--cp-bulk-muted:rgba(255,255,255,0.45);
-    --cp-bulk-badge:#fff;--cp-bulk-badge-text:#1A1814;
-    --cp-bulk-input-bg:rgba(255,255,255,0.1);--cp-bulk-input-border:rgba(255,255,255,0.15);
-    --cp-fav-chip-bg:#FEF3C7;--cp-fav-chip-border:#FDE68A;--cp-fav-chip-text:#D97706;
-    --cp-suggest-bg:rgba(5,150,105,0.08);--cp-suggest-border:rgba(5,150,105,0.2);--cp-suggest-btn:#059669;
-    --cp-conf-high:#16A34A;--cp-conf-medium:#D97706;--cp-conf-low:#DC2626;
-    --cp-focus-ring:rgba(60,87,117,0.5);
-    --cp-drag-insert:#3C5775;
-    --cp-selection-bg:rgba(60,87,117,0.18);
-  }
-  html.dark{
-    color-scheme:dark;
-    --cp-bg:#1A1A1A;--cp-bg-card:#262626;--cp-bg-panel:#222222;--cp-bg-hover:rgba(255,255,255,0.06);
-    --cp-bg-tab:#2E2E2E;--cp-bg-input:#2A2A2A;--cp-bg-selected:rgba(35,131,226,0.15);--cp-bg-attention:rgba(234,88,12,0.07);--cp-bg-fav:rgba(250,204,21,0.06);--cp-fav-accent:rgba(250,204,21,0.4);
-    --cp-text:#E8E8E8;--cp-text-secondary:#CCCCCC;--cp-text-muted:#9A9A9A;--cp-text-faint:#7A7A7A;
-    --cp-border:#3A3A3A;--cp-border-light:#343434;--cp-border-dim:#4A4A4A;
-    --cp-shadow-card:0 2px 16px rgba(0,0,0,0.3);--cp-shadow-md:0 4px 16px rgba(0,0,0,.3);
-    --cp-overlay:rgba(0,0,0,0.6);--cp-toast-bg:#3A3A3A;--cp-toggle-off:#4A4A4A;
-    --cp-mini-bg:rgba(26,26,26,0.72);
-    --cp-accent:#90B4D4;
-    --cp-error-bg:rgba(127,29,29,0.2);--cp-error-border:rgba(220,38,38,0.3);--cp-error-text:#FCA5A5;
-    --cp-warning-bg:rgba(154,52,18,0.15);--cp-warning-border:rgba(234,88,12,0.3);--cp-warning-text:#FDBA74;
-    --cp-destructive:#DC2626;--cp-destructive-hover:#B91C1C;
-    --cp-info:#7EB8FF;--cp-info-bg:rgba(126,184,255,0.1);--cp-info-border:rgba(126,184,255,0.35);
-    --cp-danger:#F87171;--cp-danger-bg:rgba(248,113,113,0.1);--cp-danger-border:rgba(248,113,113,0.35);
-    --cp-bulk-bg:rgba(50,50,50,0.95);--cp-bulk-border:rgba(255,255,255,0.08);--cp-bulk-divider:rgba(255,255,255,0.1);
-    --cp-bulk-text:#E8E8E8;--cp-bulk-muted:rgba(255,255,255,0.4);
-    --cp-bulk-badge:#90B4D4;--cp-bulk-badge-text:#1A1A1A;
-    --cp-bulk-input-bg:rgba(255,255,255,0.08);--cp-bulk-input-border:rgba(255,255,255,0.12);
-    --cp-fav-chip-bg:rgba(250,204,21,0.10);--cp-fav-chip-border:rgba(250,204,21,0.25);--cp-fav-chip-text:rgba(250,204,21,0.7);
-    --cp-suggest-bg:rgba(5,150,105,0.12);--cp-suggest-border:rgba(5,150,105,0.3);--cp-suggest-btn:#10B981;
-    --cp-conf-high:rgba(74,222,128,0.7);--cp-conf-medium:rgba(251,191,36,0.6);--cp-conf-low:rgba(248,113,113,0.6);
-    --cp-focus-ring:rgba(144,180,212,0.5);
-    --cp-drag-insert:#90B4D4;
-    --cp-selection-bg:rgba(90,137,181,0.3);
-  }
-  @media(prefers-color-scheme:dark){
-    html:not(.light){
-      color-scheme:dark;
-      --cp-bg:#1A1A1A;--cp-bg-card:#262626;--cp-bg-panel:#222222;--cp-bg-hover:rgba(255,255,255,0.06);
-      --cp-bg-tab:#2E2E2E;--cp-bg-input:#2A2A2A;--cp-bg-selected:rgba(35,131,226,0.15);--cp-bg-attention:rgba(234,88,12,0.07);--cp-bg-fav:rgba(250,204,21,0.06);--cp-fav-accent:rgba(250,204,21,0.4);
-      --cp-text:#E8E8E8;--cp-text-secondary:#CCCCCC;--cp-text-muted:#9A9A9A;--cp-text-faint:#7A7A7A;
-      --cp-border:#3A3A3A;--cp-border-light:#343434;--cp-border-dim:#4A4A4A;
-      --cp-shadow-card:0 2px 16px rgba(0,0,0,0.3);--cp-shadow-md:0 4px 16px rgba(0,0,0,.3);
-      --cp-overlay:rgba(0,0,0,0.6);--cp-toast-bg:#3A3A3A;--cp-toggle-off:#4A4A4A;
-      --cp-mini-bg:rgba(26,26,26,0.72);
-      --cp-accent:#90B4D4;
-      --cp-error-bg:rgba(127,29,29,0.2);--cp-error-border:rgba(220,38,38,0.3);--cp-error-text:#FCA5A5;
-      --cp-warning-bg:rgba(154,52,18,0.15);--cp-warning-border:rgba(234,88,12,0.3);--cp-warning-text:#FDBA74;
-      --cp-destructive:#DC2626;--cp-destructive-hover:#B91C1C;
-    --cp-info:#7EB8FF;--cp-info-bg:rgba(126,184,255,0.1);--cp-info-border:rgba(126,184,255,0.35);
-    --cp-danger:#F87171;--cp-danger-bg:rgba(248,113,113,0.1);--cp-danger-border:rgba(248,113,113,0.35);
-      --cp-bulk-bg:rgba(50,50,50,0.95);--cp-bulk-border:rgba(255,255,255,0.08);--cp-bulk-divider:rgba(255,255,255,0.1);
-      --cp-bulk-text:#E8E8E8;--cp-bulk-muted:rgba(255,255,255,0.4);
-      --cp-bulk-badge:#90B4D4;--cp-bulk-badge-text:#1A1A1A;
-      --cp-bulk-input-bg:rgba(255,255,255,0.08);--cp-bulk-input-border:rgba(255,255,255,0.12);
-      --cp-fav-chip-bg:rgba(250,204,21,0.10);--cp-fav-chip-border:rgba(250,204,21,0.25);--cp-fav-chip-text:rgba(250,204,21,0.7);
-      --cp-suggest-bg:rgba(5,150,105,0.12);--cp-suggest-border:rgba(5,150,105,0.3);--cp-suggest-btn:#10B981;
-      --cp-conf-high:rgba(74,222,128,0.7);--cp-conf-medium:rgba(251,191,36,0.6);--cp-conf-low:rgba(248,113,113,0.6);
-      --cp-focus-ring:rgba(144,180,212,0.5);
-      --cp-drag-insert:#90B4D4;
-      --cp-selection-bg:rgba(90,137,181,0.3);
-    }
-  }
+  /* .lp is the landing page, which stays light in either theme */
+  :root,.lp{${LIGHT_TOKENS}}
+  html.dark{${DARK_TOKENS}}
+  @media(prefers-color-scheme:dark){html:not(.light){${DARK_TOKENS}}}
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:var(--cp-bg);color:var(--cp-text);font-family:'Satoshi',-apple-system,sans-serif}
 
@@ -146,15 +129,13 @@ export const baseCSS = `
   html.dark .cp-hl{background:rgba(250,204,21,0.32);color:#FDE68A}
   @media(prefers-color-scheme:dark){html:not(.light) .cp-hl{background:rgba(250,204,21,0.32);color:#FDE68A}}
   textarea:focus,input:focus,select:focus{outline:none}
-  .paste-area:focus-visible{outline:none}
-  .input-card:has(.paste-area:focus-visible){border-color:var(--cp-border-dim);box-shadow:0 0 0 3px var(--cp-selection-bg),var(--cp-shadow-card)}
   @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
   @keyframes staggerIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
   @keyframes slideD{0%{opacity:0;transform:translateY(-6px)}70%{opacity:1;transform:translateY(1px)}100%{opacity:1;transform:translateY(0)}}
   @keyframes slideIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
   @keyframes savePulse{0%{background-color:rgba(5,150,105,0.18);border-radius:4px}60%{background-color:rgba(5,150,105,0.06)}100%{background-color:transparent}}
-  @keyframes newQuotePulse{0%{background-color:rgba(59,130,246,0.13);transform:scale(1.003)}50%{background-color:rgba(59,130,246,0.06);transform:scale(1)}100%{background-color:transparent;transform:scale(1)}}
+  @keyframes newQuotePulse{from{background-color:var(--cp-bg-selected)}to{background-color:transparent}}
   @keyframes tpDot{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
   @keyframes bulkSlideUp{0%{opacity:0;transform:translateY(100%) scale(0.97)}50%{opacity:1;transform:translateY(-5px) scale(1.01)}75%{transform:translateY(1px) scale(1)}100%{transform:translateY(0) scale(1)}}
   @keyframes overlayFade{from{opacity:0}to{opacity:1}}
@@ -169,7 +150,7 @@ export const baseCSS = `
   @keyframes exitSlideLeft{0%{opacity:1;transform:translateX(0) scale(1)}60%{opacity:0;transform:translateX(-30px) scale(0.97)}100%{opacity:0;transform:translateX(-30px) scale(0.97);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:0;border-color:transparent;overflow:hidden}}
   @keyframes shareLift{0%{transform:translateY(0)}40%{transform:translateY(-3px)}100%{transform:translateY(0)}}
   @keyframes completePop{0%{opacity:0;transform:scale(0) rotate(-8deg)}40%{opacity:1;transform:scale(1.18) rotate(2deg)}60%{transform:scale(0.93) rotate(-1deg)}78%{transform:scale(1.05) rotate(0deg)}100%{transform:scale(1) rotate(0deg)}}
-  @keyframes dropGlow{0%,100%{outline-color:rgba(60,87,117,0.35);box-shadow:0 0 0 0 rgba(60,87,117,0)}50%{outline-color:rgba(60,87,117,0.8);box-shadow:0 0 12px 2px rgba(60,87,117,0.12)}}
+  @keyframes dropGlow{ 0%,100%{box-shadow:none}50%{box-shadow:0 0 0 4px var(--cp-pick)}}
   @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
   .skeleton-row{display:flex;align-items:center;padding:12px 0;gap:12px;border-bottom:1px solid var(--cp-border)}
   .skeleton-bar{border-radius:4px;background:linear-gradient(90deg,var(--cp-border) 25%,var(--cp-bg-hover) 50%,var(--cp-border) 75%);background-size:200% 100%;animation:shimmer 1.8s ease infinite}
@@ -250,7 +231,7 @@ export const baseCSS = `
   }
   .inline-cat{cursor:pointer !important;transition:opacity .12s,background .12s}
   @media(hover:hover){
-    .inline-cat:hover{opacity:0.75 !important;background:rgba(60,87,117,0.08) !important}
+    .inline-cat:hover{opacity:0.75 !important;background:var(--cp-bg-hover) !important}
   }
 
   /* Edit hint icons — appear on hover to signal click-to-edit */
@@ -262,15 +243,13 @@ export const baseCSS = `
 
   /* Checkbox hover affordance */
   @media(hover:hover){
-    .checkbox-visual:hover{border-color:var(--cp-accent) !important;background:rgba(60,87,117,0.08);transform:scale(1.05)}
+    .checkbox-visual:hover{border-color:var(--cp-accent) !important;background:var(--cp-bg-hover);transform:scale(1.05)}
 
     .dd-opt:hover,.dd-opt[data-highlighted]{background:var(--cp-bg-hover) !important}
     .proc-btn:hover:not(:disabled){box-shadow:0 2px 8px rgba(55,53,47,.25);transform:translateY(-1px)}
   }
   .proc-btn{transition:all .15s ease}
   @media(hover:hover){
-    .try-btn:hover{background:var(--cp-bg-tab) !important}
-    .tab-btn:hover{color:var(--cp-text) !important}
   }
   .drop-zone{transition:all .2s ease}
   .how-card{transition:background .2s ease,transform .2s ease}
@@ -290,8 +269,8 @@ export const baseCSS = `
   @keyframes uiTipIn{from{opacity:0}to{opacity:1}}
 
   /* Drag insertion indicator — glowing line with spread */
-  .drag-insert-above{box-shadow:inset 0 2px 0 var(--cp-drag-insert), 0 -4px 12px rgba(60,87,117,0.1) !important}
-  .drag-insert-below{box-shadow:inset 0 -2px 0 var(--cp-drag-insert), 0 4px 12px rgba(60,87,117,0.1) !important}
+  .drag-insert-above{box-shadow:inset 0 2px 0 var(--cp-drag-insert), 0 -4px 12px var(--cp-bg-hover) !important}
+  .drag-insert-below{box-shadow:inset 0 -2px 0 var(--cp-drag-insert), 0 4px 12px var(--cp-bg-hover) !important}
 
   /* Category pills horizontal scroll */
   .cat-scroll::-webkit-scrollbar{display:none}
@@ -322,7 +301,7 @@ export const baseCSS = `
   }
   .load-more-btn{transition:all .15s ease}
   @media(hover:hover){
-    .load-more-btn:hover{background:rgba(59,130,246,0.08) !important;border-color:rgba(59,130,246,0.3) !important}
+    .load-more-btn:hover{background:var(--cp-bg-hover) !important;border-color:var(--cp-border-dim) !important}
   }
 
   /* Edit form button hovers */
@@ -391,7 +370,7 @@ export const baseCSS = `
   }
 
   /* Button press feedback — subtle scale on mousedown */
-  .hdr-btn:active,.proc-btn:active:not(:disabled),.confirm-cancel:active,.confirm-yes:active,.hp-primary:active,.try-btn:active,.bulk-apply:active:not(:disabled),.bulk-btn:active:not(:disabled),.reset-btn:active,.filter-chip:active,.edit-save:active,.edit-cancel:active,.qa-submit:active:not(:disabled),.attention-dismiss:active{transform:scale(0.97) !important;transition:transform .1s ease !important}
+  .hdr-btn:active,.proc-btn:active:not(:disabled),.confirm-cancel:active,.confirm-yes:active,.bulk-apply:active:not(:disabled),.bulk-btn:active:not(:disabled),.reset-btn:active,.filter-chip:active,.edit-save:active,.edit-cancel:active,.qa-submit:active:not(:disabled),.attention-dismiss:active{transform:scale(0.97) !important;transition:transform .1s ease !important}
   .view-btn:active{transform:scale(0.94) !important;transition:transform .1s ease !important}
 
   /* List shuffle — triggered on sort/filter change for smooth staggered re-entrance */
@@ -439,13 +418,13 @@ export const baseCSS = `
   /* View toggle button hover */
   .view-btn{transition:background .12s ease,color .12s ease}
   @media(hover:hover){
-    .view-btn:hover{background:var(--cp-bg-hover) !important;color:var(--cp-text-secondary) !important}
+    .view-btn:not([aria-pressed="true"]):hover{background:var(--cp-bg-hover) !important;color:var(--cp-text-secondary) !important}
   }
 
   /* Category pill interactions */
   .cat-pill{transition:background .15s ease,color .15s ease,opacity .15s ease;user-select:none}
   @media(hover:hover){
-    .cat-pill:hover{background:var(--cp-bg-hover)}
+    .cat-pill:not([aria-pressed="true"]):hover{background:var(--cp-bg-hover) !important}
   }
 
   /* Filter chip hover (empty state, attention bar) */
@@ -477,6 +456,18 @@ export const baseCSS = `
     .reset-btn:hover{background:var(--cp-bg-hover) !important;color:var(--cp-text-secondary) !important}
   }
 
+  /* Sky bar across the top of the results and processing screens. The outset
+     border image paints it to both window edges without adding scrollable width
+     or clipping what hangs below it (the sync tip). */
+  .top-bar{background:var(--cp-bar);border-image:linear-gradient(var(--cp-bar) 0 0) fill 0/0/0 100vmax;--cp-text-muted:var(--cp-bar-muted);--cp-text-faint:var(--cp-bar-muted)}
+  .mini-header-glass{--cp-text-muted:var(--cp-bar-muted)}
+  .top-bar .hdr-btn:not(.hdr-primary):not(.hdr-ghost),.top-bar .view-tog,.mini-header-glass .hdr-btn:not(.hdr-primary),.mini-header-glass .view-tog{border-color:var(--cp-bar-line) !important}
+
+  /* The categories' dot colors are picked for light paper */
+  html.dark .cat-dot{filter:brightness(1.6)}
+  @media(prefers-color-scheme:dark){html:not(.light) .cat-dot{filter:brightness(1.6)}}
+  .lp .cat-dot{filter:none !important}
+
   /* Responsive: stack split layout on small screens */
   @media (max-width: 768px) {
     .split-layout { grid-template-columns: 1fr !important; }
@@ -487,55 +478,130 @@ export const baseCSS = `
     .dupe-compare { grid-template-columns: 1fr !important; }
   }
 
-  /* ═══════════ Homepage redesign ═══════════ */
-  .hp-primary{transition:all .2s ease}
+  /* ═══════════ Landing page ═══════════
+     Light only: .lp repeats the light tokens (see :root above), so a dark
+     theme never reaches it. Colors and one-off styles are in
+     inputPhaseStyles.js; this holds what inline styles can't do: keyframes,
+     hover, and the phone layout (CSS, not JS, so the prerendered markup is
+     already right on a phone). */
+  html:not(.cp-app) body:has(.lp){background:#A5CEF2}
+  .lp a{text-decoration:underline}
+  .lp .lp-link{text-decoration:none}
+  .lp :focus-visible{outline:3px solid #1F5FD6;outline-offset:3px}
+  .lp .lp-on-dark :focus-visible{outline-color:#FFDD55}
+  .lp .lp-paste textarea:focus-visible{outline:none}
+  .lp-paste:has(textarea:focus-visible){box-shadow:0 0 0 3px #1F5FD6}
+  .lp textarea::placeholder,.lp input::placeholder{color:#66707E;opacity:1}
+  .lp-press{transition:transform .15s ease}
   @media(hover:hover){
-    .hp-primary:hover{box-shadow:0 4px 16px rgba(60,87,117,0.3);transform:translateY(-1px)}
-  }
-  @media(hover:hover){
-    html.dark .hp-primary:hover{box-shadow:0 4px 16px rgba(60,87,117,0.5)}
+    .lp .lp-link:hover{text-decoration:underline}
+    .lp-press:hover:not(:disabled){transform:translateY(-2px) rotate(-1deg)}
   }
 
-  /* Hero split → stack on tablet */
-  @media (max-width: 900px) {
-    .hp-hero{grid-template-columns:1fr !important;text-align:center;gap:32px !important;min-height:auto !important;padding:80px 32px 48px !important}
-    .hp-hero-headline{font-size:38px !important;letter-spacing:-1.5px !important}
-    .hp-hero-sub{max-width:none !important;font-size:17px !important}
-    .hp-mini-demo{text-align:left !important}
-    .hp-hero-preview{display:none !important}
-    .hp-hero-trust{justify-content:center}
-    .hp-features-split{grid-template-columns:1fr !important}
-    .hp-how-split{grid-template-columns:1fr !important;text-align:center;gap:32px !important}
-    .hp-section{padding:60px 32px !important}
-  }
-  @media (max-width: 600px) {
-    .hp-features-grid{grid-template-columns:1fr !important}
-    .hp-feature{padding:22px 0 !important;border-right:none !important;border-bottom:1px solid var(--cp-border) !important}
-    .hp-feature:last-child{border-bottom:none !important}
-    .hp-hero-sub{max-width:none !important}
-    .hp-hero-headline{font-size:32px !important;letter-spacing:-1px !important}
-    .hp-hero-sub{font-size:16px !important}
-    .hp-section{padding:48px 20px !important}
-    .hp-hero{padding:80px 20px 40px !important}
-  }
-  @media (max-width: 480px) {
-    .hp-hero-headline{font-size:28px !important}
-  }
+  /* Entrance: the logo's speech bubble pops in, then opens up as a window onto
+     the page. public/boot.js adds .cp-intro (first landing view of a session,
+     unless reduced motion is on) and clears it away when it's done. The
+     cover sits outside #root so React replacing the prerendered page doesn't
+     restart it; --lp-t, how far in it already is, keeps the words and scraps
+     in step across that swap (see introElapsed in InputPhase.jsx). */
+  html.cp-intro #cp-intro{display:block;position:fixed;inset:0;z-index:${Z.INTRO};overflow:hidden;pointer-events:none;visibility:hidden;animation:lpCover 1.5s linear}
+  #cp-intro div{position:absolute;left:50%;top:min(46vh,400px);width:0;height:0}
+  #cp-intro svg{position:absolute;left:-4000px;top:-4000px;overflow:visible;transform:scale(46);transform-origin:50% 50%;animation:lpPop 1.5s cubic-bezier(.7,0,.25,1)}
+  #cp-intro g g{opacity:0;animation:lpInk 1.5s linear}
+  #cp-intro g g path+path{animation:lpLine 1.5s ease-out}
+  html.cp-intro .lp-word{animation:lpRise .7s calc(.92s + var(--d) - var(--lp-t,0s)) cubic-bezier(.2,.9,.25,1) backwards}
+  html.cp-intro .lp-scrap{animation:lpBurst .85s calc(.95s + var(--d) - var(--lp-t,0s)) cubic-bezier(.3,1.25,.4,1) backwards}
+  /* White behind the sheet until the bubble is full size: the sheet itself starts at scale(0) */
+  @keyframes lpCover{0%,38%{visibility:visible;background-color:#fff}38.01%,99%{visibility:visible;background-color:transparent}100%{visibility:hidden}}
+  @keyframes lpPop{0%{transform:scale(0) rotate(-14deg)}28%{transform:scale(1.08)}38%,52%{transform:scale(1)}100%{transform:scale(46)}}
+  @keyframes lpInk{0%,52%{opacity:1}72%,100%{opacity:0}}
+  @keyframes lpLine{0%,30%{stroke-dashoffset:1}50%,100%{stroke-dashoffset:0}}
+  @keyframes lpRise{from{transform:translateY(105%)}}
+  @keyframes lpBurst{from{transform:translate(106%,210px) rotate(calc(var(--r)*3))}}
 
-  /* FAQ accordion — hide native marker, rotate our own chevron on open */
-  .hp-faq-item summary{-webkit-tap-highlight-color:transparent}
-  .hp-faq-item summary::-webkit-details-marker{display:none}
-  .hp-faq-item summary::marker{content:""}
-  .hp-faq-item[open] .hp-faq-chevron{transform:rotate(180deg)}
+  /* Hero desk. Scraps move by transform only: left/top would count as layout shift. */
+  .lp-desk{position:relative;height:604px}
+  .lp-scrap{position:absolute;left:0;top:0;width:32%;height:188px;transform:translate(var(--x),var(--y)) rotate(var(--r));transition:transform .85s var(--d) cubic-bezier(.3,1.25,.4,1)}
+  .lp-scrap-raw{font-size:var(--size)}
+  .lp-scrap-clean{opacity:0;transition:opacity .35s var(--d)}
+  .lp-scrap-quote{font-size:19px;line-height:1.25;font-weight:700;letter-spacing:-.015em}
+  .lp-desk[data-tidy="true"] .lp-scrap{transform:translate(var(--gx),var(--gy))}
+  .lp-desk[data-tidy="true"] .lp-scrap-clean{opacity:1}
 
-  /* Input-card footer → stack on mobile so the primary button isn't
-     squeezed against the meta column; word/char counts are dropped as
-     redundant detail at this width (entry count stays). */
-  @media(max-width:640px){
-    .input-footer{flex-direction:column;align-items:stretch}
-    .input-footer-wordcount{display:none}
-    .input-footer-actions{flex-direction:column;align-items:stretch;width:100%}
-    .input-footer-actions .proc-btn{width:100%;justify-content:center}
+  /* Moving parts further down. The card in "Three places to look" rides from
+     column to column: each step is a column plus the 2.4% gap, in card widths. */
+  .lp-feed{animation:lpFeed 38s linear infinite}
+  .lp-stops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 2.4%}
+  .lp-ride{position:relative;height:104px;margin-top:28px}
+  .lp-slip{position:absolute;left:0;bottom:12px;width:31.7333%;transform:translateX(215.126%);animation:lpRide 9s infinite cubic-bezier(.6,0,.2,1)}
+  .lp-stop-1{animation:lpStop1 9s infinite}.lp-stop-2{animation:lpStop2 9s infinite}.lp-stop-3{animation:lpStop3 9s infinite}
+  .lp-fan-left{animation:lpFanLeft 6s infinite ease-in-out}.lp-fan-right{animation:lpFanRight 6s infinite ease-in-out}
+  .lp-hop{animation:lpHop 2.8s var(--d) infinite ease-in-out}
+  .lp-over{animation:lpOver 5s infinite ease-in-out}
+  .lp-row-in{animation:lpRowIn .35s var(--d) ease-out backwards}
+  @keyframes lpFeed{to{transform:translateX(-50%)}}
+  @keyframes lpRide{0%{transform:none;opacity:0}4%,21%{transform:none;opacity:1}36%,56%{transform:translateX(107.563%);opacity:1}71%,95%{transform:translateX(215.126%);opacity:1}100%{transform:translateX(215.126%);opacity:0}}
+  @keyframes lpStop1{0%,21%{opacity:1}29%,95%{opacity:.68}100%{opacity:1}}
+  @keyframes lpStop2{0%,28%{opacity:.68}36%,56%{opacity:1}64%,100%{opacity:.68}}
+  @keyframes lpStop3{0%,63%{opacity:.68}71%,95%{opacity:1}100%{opacity:.68}}
+  @keyframes lpFanLeft{0%,15%,100%{transform:none}40%,80%{transform:translateX(-25%) rotate(-9deg)}}
+  @keyframes lpFanRight{0%,15%,100%{transform:none}40%,80%{transform:translateX(25%) rotate(9deg)}}
+  @keyframes lpHop{0%,60%,100%{transform:none}30%{transform:translateY(-12px)}}
+  @keyframes lpOver{0%,18%,100%{transform:translate(10px,20px) rotate(3deg)}48%,88%{transform:none}}
+  @keyframes lpRowIn{from{transform:translateY(14px);opacity:0}}
+  .lp[data-paused="true"] .lp-loop,.lp[data-paused="true"] .lp-loop *{animation-play-state:paused}
+
+  /* Library preview */
+  .lp-side{border-width:0 1px 0 0}
+  .lp-pills{flex-wrap:wrap}
+  .lp-list{min-height:384px}
+  .lp-row{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) 124px;grid-template-areas:"q s t"}
+
+  .lp summary{-webkit-tap-highlight-color:transparent}
+  .lp summary::-webkit-details-marker{display:none}
+  .lp summary svg{flex:none;transition:transform .15s ease}
+  .lp details[open] summary svg{transform:rotate(45deg)}
+
+  /* Below this the hero stacks, so the copy and paste box use the full width */
+  @media(max-width:1091px){
+    .lp-paste,.lp-hero-text{max-width:none !important}
+  }
+  @media(min-width:701px) and (max-width:1091px){
+    .lp-headline{font-size:8.7vw !important}
+  }
+  @media(max-width:700px){
+    .lp-nav-links{display:none !important}
+    .lp-desk{height:500px}
+    .lp-scrap{width:48.5%;height:156px;transform:translate(var(--px),var(--py)) rotate(var(--r))}
+    .lp-scrap-raw{font-size:var(--size-phone)}
+    .lp-scrap-quote{font-size:15px}
+    .lp-scrap-wide{display:none}
+    .lp-desk[data-tidy="true"] .lp-scrap{transform:translate(var(--pgx),var(--pgy))}
+    .lp-stops{grid-template-columns:minmax(0,1fr)}
+    .lp-ride{height:72px}
+    .lp-slip{width:100%;transform:none;animation:none}
+    .lp-stop-1,.lp-stop-2,.lp-stop-3{animation:none}
+    .lp-side{border-width:0 0 1px}
+    .lp-pills{flex-wrap:nowrap}
+    .lp-list{min-height:0}
+    .lp-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"q t" "s t"}
+  }
+  /* Short phones, upright or sideways: bring the main button up the screen */
+  @media(max-width:700px) and (max-height:740px){
+    .lp-headline{font-size:46px !important}
+    .lp-hero-text{font-size:16px !important}
+    .lp-paste textarea{height:96px}
+  }
+  @media(max-width:700px) and (max-height:600px){
+    .lp nav{padding:4px 0 !important}
+    .lp-headline{font-size:42px !important}
+    .lp-hero-text{margin-top:12px !important;margin-bottom:16px !important}
+    .lp-paste textarea{height:72px}
+  }
+  @media(min-width:560px) and (max-height:500px){
+    .lp-headline{font-size:44px !important}
+    .lp-hero-text{font-size:16px !important;margin-top:12px !important;margin-bottom:14px !important}
+    .lp-paste textarea{height:72px}
   }
 
   /* Dark mode — element-level overrides */
@@ -546,7 +612,7 @@ export const baseCSS = `
     html.dark .overflow-menu-item-destructive:hover{background:rgba(220,38,38,0.12) !important}
     html.dark .proc-btn:hover:not(:disabled){box-shadow:0 2px 8px rgba(0,0,0,.4)}
   }
-  html.dark input,html.dark textarea,html.dark select{background-color:var(--cp-bg-input) !important;color:var(--cp-text) !important}
+  html.dark :is(input,textarea,select):where(:not(.lp *)){background-color:var(--cp-bg-input) !important;color:var(--cp-text) !important}
 
   /* Toast spring entrance animation + type-colored left borders */
   @keyframes toastIconPop{0%{transform:scale(0);opacity:0}50%{transform:scale(1.2)}70%{transform:scale(0.9)}100%{transform:scale(1);opacity:1}}
@@ -556,7 +622,7 @@ export const baseCSS = `
   [data-sonner-toast][data-mounted="true"] [data-content]{animation:toastContentSlide .3s ease .08s both !important}
   [data-sonner-toast][data-type="success"]{border-left:3px solid #16A34A !important}
   [data-sonner-toast][data-type="error"]{border-left:3px solid #DC2626 !important}
-  [data-sonner-toast][data-type="info"]{border-left:3px solid #3B82F6 !important}
+  [data-sonner-toast][data-type="info"]{border-left:3px solid #A5CEF2 !important}
   [data-sonner-toast][data-removed="true"]{animation:toastExit .25s cubic-bezier(0.4,0,1,1) forwards !important}
   @keyframes toastExit{to{opacity:0;transform:translateY(8px) scale(0.95)}}
 
@@ -621,8 +687,8 @@ export const baseCSS = `
      can't leave a highlight stuck on. */
   @media(hover:hover){
     .qcard:hover .ca,.qcard:focus-within .ca{opacity:1 !important}
-    .hov-accent-solid:hover{background:${CP_ACCENT_TEXT} !important}
-    .hov-accent-tint:hover{background:${CP_ACCENT_10} !important}
+    .hov-accent-solid:hover{background:var(--cp-primary-hover) !important}
+    .hov-accent-tint:hover{background:var(--cp-bg-hover) !important}
     .hov-merge-tint:hover{background:rgba(5,150,105,0.10) !important}
     .hov-neutral-tint:hover{background:rgba(155,154,151,0.1) !important}
     .hov-danger-tint:hover{background:var(--cp-danger-bg) !important}
@@ -649,6 +715,13 @@ export const baseCSS = `
   /* Small phones (iPhone SE etc) */
   @media(max-width:375px){
     .cat-pill{font-size:11px !important;padding:5px 8px !important;min-height:32px}
+  }
+  /* The narrowest phones: keep the results bar on one line */
+  @media(max-width:359px){
+    .top-bar,.top-bar>div{flex-wrap:nowrap !important;gap:2px !important}
+    .top-bar h1 svg:last-child{width:auto;height:15px}
+    .lp-footer{column-gap:12px !important}
+    .lp-scrap-quote{font-size:14px}
   }
 
   /* Reduced motion — collapse all CSS animations/transitions to near-instant.
@@ -710,21 +783,21 @@ export const styles = {
 
   // Drop zone
   dropZone:{borderWidth:2,borderStyle:"dashed",borderColor:"var(--cp-border)",borderRadius:6,padding:"40px 24px",textAlign:"center",cursor:"pointer",background:"var(--cp-bg-card)"},
-  dropZoneActive:{borderColor:"var(--cp-info)",background:"var(--cp-info-bg)",transform:"scale(1.01)",boxShadow:"0 4px 20px rgba(59,130,246,0.15)",transition:"all .2s ease"},
+  dropZoneActive:{borderColor:"var(--cp-info)",background:"var(--cp-info-bg)",transform:"scale(1.01)",boxShadow:"0 4px 20px rgba(0,0,0,0.08)",transition:"all .2s ease"},
   dropIcon:{fontSize:32,marginBottom:12},
   dropTitle:{fontSize:14,fontWeight:600,color:"var(--cp-text-secondary)",marginBottom:6},
   dropSub:{fontSize:13,color:"var(--cp-text-muted)"},
   dropFileName:{display:"inline-flex",alignItems:"center",gap:6,marginTop:12,padding:"6px 12px",background:"rgba(34,197,94,0.10)",border:"1px solid rgba(34,197,94,0.20)",borderRadius:6,fontSize:12,color:CLR_GREEN,fontWeight:500},
 
-  processBtn:{padding:"10px 24px",border:"none",borderRadius:4,background:CP_ACCENT,color:"#fff",fontSize:14,fontWeight:600,cursor:"pointer",fontFamily:"inherit"},
+  processBtn:{padding:"10px 24px",border:"none",borderRadius:4,background:CP_ACCENT,color:CP_ACCENT_ON,fontSize:14,fontWeight:700,cursor:"pointer",fontFamily:"inherit"},
 
   // Mobile header: 44px icon-only buttons
   hdrIconBtn:{...btnSm,width:44,height:44,padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center",border:"none",background:"transparent",color:"var(--cp-text-secondary)"},
 
   // Mobile: thumb-reach "Add quotes" button, bottom right
-  addFab:{position:"fixed",right:"calc(16px + env(safe-area-inset-right))",bottom:"calc(20px + env(safe-area-inset-bottom))",height:52,padding:"0 22px 0 18px",border:"none",borderRadius:999,background:CP_ACCENT,color:"#fff",fontSize:15,fontWeight:500,fontFamily:"inherit",display:"inline-flex",alignItems:"center",gap:8,boxShadow:"0 6px 20px rgba(30,42,56,0.28)",cursor:"pointer",zIndex:Z.OVERLAY},
+  addFab:{position:"fixed",right:"calc(16px + env(safe-area-inset-right))",bottom:"calc(20px + env(safe-area-inset-bottom))",height:52,padding:"0 22px 0 18px",border:"none",borderRadius:999,background:CP_ACCENT,color:CP_ACCENT_ON,fontSize:15,fontWeight:500,fontFamily:"inherit",display:"inline-flex",alignItems:"center",gap:8,boxShadow:"0 6px 20px rgba(30,42,56,0.28)",cursor:"pointer",zIndex:Z.OVERLAY},
   exportBtn:btnSm,
-  addMoreBtn:{...btnSm,display:"inline-flex",alignItems:"center",gap:5,border:`1px solid ${CP_ACCENT}`,background:CP_ACCENT,color:"#fff"},
+  addMoreBtn:{...btnSm,display:"inline-flex",alignItems:"center",gap:5,border:`1px solid ${CP_ACCENT}`,background:CP_ACCENT,color:CP_ACCENT_ON},
   statsBtn:btnSm,
 
   // Export dropdown
@@ -748,10 +821,10 @@ export const styles = {
 
   // Table — #2 unified borders, #3 removed tHead tint, #6 row bg to white
   check:{width:16,height:16,borderRadius:4,border:"1.5px solid var(--cp-border-dim)",borderColor:"var(--cp-border-dim)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",transition:"background .12s, border-color .12s",flexShrink:0,outline:"none"},
-  checkOn:{background:"var(--cp-accent)",borderColor:"var(--cp-accent)"},
+  checkOn:{background:"var(--cp-accent)",borderColor:"var(--cp-accent)",color:"var(--cp-bg-card)"},
 
   // #8 srcCol flex instead of fixed width
-  tag:{fontSize:11,fontWeight:500,padding:"2px 8px",borderRadius:4,letterSpacing:"0.02em",whiteSpace:"nowrap"},
+  tag:{fontSize:11,fontWeight:500,color:"var(--cp-text)",padding:"2px 8px",borderRadius:4,letterSpacing:"0.02em",whiteSpace:"nowrap"},
   confTag:{display:"inline-flex",alignItems:"center",gap:4,fontSize:11,fontWeight:400,color:"var(--cp-text-muted)",letterSpacing:"0.01em",whiteSpace:"nowrap",flexShrink:0,lineHeight:1.5},
   confDot:{width:6,height:6,borderRadius:"50%",flexShrink:0},
 
@@ -764,20 +837,20 @@ export const styles = {
   overflowWrap:{position:"relative"},
   overflowMenuItem:{display:"flex",alignItems:"center",gap:10,width:"100%",textAlign:"left",border:"none",background:"transparent",padding:"9px 12px",fontSize:13,color:"var(--cp-text-secondary)",cursor:"pointer",borderRadius:4,fontFamily:"inherit",lineHeight:1,transition:"background .1s ease"},
   overflowMenuDivider:{height:1,background:"var(--cp-border)",margin:"4px 0"},
-  overflowMenuItemDestructive:{display:"flex",alignItems:"center",gap:10,width:"100%",textAlign:"left",border:"none",background:"transparent",padding:"9px 12px",fontSize:13,color:"#EB5757",cursor:"pointer",borderRadius:4,fontFamily:"inherit",lineHeight:1,transition:"background .1s ease, color .1s ease"},
+  overflowMenuItemDestructive:{display:"flex",alignItems:"center",gap:10,width:"100%",textAlign:"left",border:"none",background:"transparent",padding:"9px 12px",fontSize:13,color:"var(--cp-danger)",cursor:"pointer",borderRadius:4,fontFamily:"inherit",lineHeight:1,transition:"background .1s ease, color .1s ease"},
 
   // Edit form
   textarea:{width:"100%",border:"1px solid var(--cp-border)",borderRadius:6,padding:10,fontSize:14,fontFamily:"inherit",color:"var(--cp-text-secondary)",resize:"vertical",minHeight:60,lineHeight:1.6,background:"var(--cp-bg-card)",transition:"border-color .15s ease, box-shadow .15s ease"},
   editIn:{flex:1,minWidth:100,border:`1px solid ${CP_ACCENT}`,borderRadius:6,padding:"4px 8px",fontSize:12,fontFamily:"inherit",transition:"border-color .15s ease, box-shadow .15s ease"},
   editSel:{...SELECT_RESET,border:"1px solid var(--cp-border)",borderRadius:6,padding:"4px 26px 4px 8px",fontSize:12,fontFamily:"inherit",backgroundColor:"var(--cp-bg-card)",color:"var(--cp-text)",transition:"border-color .15s ease, box-shadow .15s ease"},
-  editSave:{padding:"4px 12px",borderRadius:6,border:"none",background:CP_ACCENT,color:"#fff",fontSize:12,fontWeight:500,cursor:"pointer",fontFamily:"inherit"},
+  editSave:{padding:"4px 12px",borderRadius:6,border:"none",background:CP_ACCENT,color:CP_ACCENT_ON,fontSize:12,fontWeight:500,cursor:"pointer",fontFamily:"inherit"},
   editCancel:{padding:"4px 8px",borderRadius:6,border:"none",background:"transparent",color:"var(--cp-text-muted)",fontSize:12,cursor:"pointer",fontFamily:"inherit"},
 
   // Inline field editing (source / category)
   // Two-column category menu, shared by the bulk bar and the inline category picker
   catMenu:{display:"grid",gridTemplateColumns:"1fr 1fr",gridAutoFlow:"column",gap:"0 4px",width:300,maxWidth:"calc(100vw - 32px)",maxHeight:"min(400px, 60vh)",overflowY:"auto"},
   catOpt:{display:"flex",alignItems:"center",gap:8,minWidth:0,minHeight:32,padding:"0 10px",border:"none",borderRadius:4,background:"transparent",fontSize:13,fontFamily:"inherit",color:"var(--cp-text-secondary)",textAlign:"left",cursor:"pointer"},
-  catOptDot:{width:7,height:7,borderRadius:"50%",opacity:.6,flexShrink:0},
+  catDot:{display:"inline-block",width:7,height:7,borderRadius:"50%",flexShrink:0},
   inlineSrcInput:{border:`1px solid ${CP_ACCENT}`,borderRadius:4,padding:"2px 6px",fontSize:12,fontFamily:"inherit",color:"var(--cp-text-secondary)",width:"100%",background:"var(--cp-bg-card)",transition:"border-color .15s ease, box-shadow .15s ease"},
 
   // Modal — #9 removed shadow (overlay provides depth)
@@ -788,7 +861,7 @@ export const styles = {
   // Input meta
   fmtToggleWrap:{display:"flex",alignItems:"center",gap:7,fontSize:12,color:"var(--cp-text-muted)",userSelect:"none",cursor:"pointer"},
   fmtToggleTrack:{width:30,height:17,borderRadius:50,transition:"background .2s",flexShrink:0,position:"relative",cursor:"pointer"},
-  fmtToggleThumb:{position:"absolute",top:2,width:13,height:13,borderRadius:"50%",background:"#fff",boxShadow:"0 1px 3px rgba(0,0,0,.2)",transition:"left .2s"},
+  fmtToggleThumb:{position:"absolute",top:2,width:13,height:13,borderRadius:"50%",background:"var(--cp-bg-card)",boxShadow:"0 1px 3px rgba(0,0,0,.2)",transition:"left .2s"},
 
   // Misc
   empty:{textAlign:"center",padding:"60px 24px"},

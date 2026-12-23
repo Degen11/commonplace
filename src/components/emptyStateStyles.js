@@ -1,4 +1,4 @@
-import { CP_ACCENT } from "./styles";
+import { CP_ACCENT, CP_ACCENT_ON } from "./styles";
 
 const button = {padding:"8px 16px",borderRadius:4,border:"1px solid transparent",fontSize:13,fontWeight:500,fontFamily:"inherit",cursor:"pointer"};
 
@@ -13,6 +13,6 @@ export const emptyStyles = {
   starterRowOn:{background:"var(--cp-bg-selected)"},
   starterText:{display:"block",fontSize:14,lineHeight:1.45,color:"var(--cp-text)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"},
   starterSource:{display:"block",fontSize:12,lineHeight:1.4,color:"var(--cp-text-muted)"},
-  starterAdd:{...button,background:CP_ACCENT,color:"#fff"},
+  starterAdd:{...button,background:CP_ACCENT,color:CP_ACCENT_ON},
   starterBrowse:{...button,padding:"8px 12px",background:"none",color:"var(--cp-accent)"},
 };

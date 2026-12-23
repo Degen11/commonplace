@@ -1,5 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { styles, CP_ACCENT } from "./styles";
+import { styles, CP_ACCENT, CP_ACCENT_ON } from "./styles";
 import { dupeModalStyles } from "./dupeModalStyles";
 import ModalShell from "./ModalShell";
 import { pluralize } from "../utils/helpers";
@@ -121,7 +121,7 @@ function DupeModalInner({ pendingDupes, dupeDecisions, setDupeDecision, onContin
             borderRadius: 4,
             border: "none",
             background: CP_ACCENT,
-            color: "white",
+            color: CP_ACCENT_ON,
             fontSize: 13,
             fontWeight: 500,
             cursor: "pointer",

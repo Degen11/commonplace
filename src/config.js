@@ -64,12 +64,13 @@ export const LONG_PRESS_MS        = 350;  // ms to trigger long-press (lowered f
 export const LONG_PRESS_MOVE_PX   = 10;   // px movement cancels long-press
 export const INFINITE_SCROLL_PAGE = 100;  // items per page in virtualized list
 export const MOBILE_BREAKPOINT_PX = 640;  // below this: card view, mobile layout
+export const SIDEBAR_OPEN_MIN_PX = 800;  // Narrower than this, the sidebar starts collapsed so the table fits
 export const TOP_CATEGORY_PILLS   = 6;    // categories pinned inline before the "More" overflow
 
 // Theme — browser chrome colors. Must match the theme-color metas in index.html,
-// the PWA manifest theme_color in vite.config.js, and --cp-bg in styles.js.
-export const THEME_COLOR_LIGHT = "#FAF8F4";
-export const THEME_COLOR_DARK  = "#1A1A1A";
+// the PWA manifest theme_color in vite.config.js, and --cp-bar in styles.js.
+export const THEME_COLOR_LIGHT = "#A5CEF2";
+export const THEME_COLOR_DARK  = "#1E3A55";
 
 // Share link hash prefixes
 export const SHARE_HASH_PREFIX  = "s=";  // base64-encoded share data

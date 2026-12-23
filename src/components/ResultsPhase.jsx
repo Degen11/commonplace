@@ -18,7 +18,7 @@ import { generateId } from "../utils/uuid";
 import { findDuplicateGroups, sourceCounts, needsReview } from "../utils/quotes";
 import {
   DUPE_SIMILARITY_THRESHOLD,
-  LS_QUOTES, LS_CATS, LS_FILTERS, LS_DRAFT, LS_SIDEBAR,
+  LS_QUOTES, LS_CATS, LS_FILTERS, LS_DRAFT, LS_SIDEBAR, SIDEBAR_OPEN_MIN_PX,
 } from "../config";
 import { capitalize, countBy, pluralize, pluralWord } from "../utils/helpers";
 import { copyWithToast } from "../utils/shareLinks";
@@ -45,7 +45,7 @@ import MobileSheet from "./MobileSheet";
 import DeviceLinkModal from "./DeviceLinkModal";
 import ReviewModal from "./ReviewModal";
 import ScrollTopButton from "./ScrollTopButton";
-import { styles } from "./styles";
+import { styles, CP_ACCENT, CP_ACCENT_ON } from "./styles";
 
 import { CircleQuestionMark, Download, Plus } from "lucide-react";
 import clsx from "clsx";
@@ -263,7 +263,7 @@ export default function ResultsPhase({
   const [shareImageQuote, setShareImageQuote]   = useState(null);
   const [showMobileCollections, setShowMobileCollections] = useState(false);
   const [showSync, setShowSync]                 = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => loadString(LS_SIDEBAR) === "1");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => (loadString(LS_SIDEBAR) ?? (window.innerWidth < SIDEBAR_OPEN_MIN_PX ? "1" : "0")) === "1");
   const [newQuoteHighlight, setNewQuoteHighlight] = useState(null);
 
   // ── Refs ──
@@ -734,13 +734,6 @@ export default function ResultsPhase({
       )}
 
       <div className="cp-wrap" style={styles.wrap}>
-
-          <NotificationBars
-            isSharedView={isSharedView} setIsSharedView={setIsSharedView} quotesLength={quotes.length}
-            apiError={apiError} failedEntries={failedEntries} retryFailed={retryFailed} dismissApiError={dismissApiError}
-            stats={stats} dismissStats={dismissStats}
-          />
-
           <SectionErrorBoundary name="Header">
             <HeaderBar
               view={view}
@@ -781,6 +774,12 @@ export default function ResultsPhase({
               }
             />
           </SectionErrorBoundary>
+
+          <NotificationBars
+            isSharedView={isSharedView} setIsSharedView={setIsSharedView} quotesLength={quotes.length}
+            apiError={apiError} failedEntries={failedEntries} retryFailed={retryFailed} dismissApiError={dismissApiError}
+            stats={stats} dismissStats={dismissStats}
+          />
 
           {/* Sticky mini-header when main header scrolls out */}
           {!headerVisible && (
@@ -853,9 +852,8 @@ export default function ResultsPhase({
                 animate={{ opacity: 1, y: 0, transition: { duration: 0.25, ease: "easeOut" } }}
                 exit={{ opacity: 0, y: -10, transition: { duration: 0.15, ease: "easeIn" } }}
                 style={{
-                  position: "fixed", top: 49, left: 0, right: 0,
-                  zIndex: Z.OVERLAY, background: "var(--cp-mini-bg)",
-                  backdropFilter: "blur(16px) saturate(180%)", WebkitBackdropFilter: "blur(16px) saturate(180%)",
+                  position: "fixed", top: isMobile ? 61 : 49, left: 0, right: 0,
+                  zIndex: Z.OVERLAY, background: "var(--cp-bg)",
                   padding: isMobile ? "12px 16px" : "12px 32px", borderBottom: "1px solid var(--cp-border)",
                   boxShadow: "0 4px 16px rgba(0,0,0,0.06)",
                 }}
@@ -1198,7 +1196,7 @@ export default function ResultsPhase({
                   {count > 1 && (
                     <span style={{
                       position: "absolute", top: -10, left: -10, zIndex: 1,
-                      background: "var(--cp-accent)", color: "#fff",
+                      background: CP_ACCENT, color: CP_ACCENT_ON,
                       fontSize: 11, fontWeight: 700, lineHeight: 1,
                       padding: "4px 8px", borderRadius: 6,
                       boxShadow: "0 3px 10px rgba(0,0,0,0.3)",
@@ -1209,7 +1207,7 @@ export default function ResultsPhase({
                     background: "var(--cp-bg-card)",
                     border: "1px solid var(--cp-accent)",
                     borderRadius: 6, padding: "10px 16px", fontSize: 13,
-                    boxShadow: "0 0 0 2px rgba(60,87,117,0.1)",
+                    boxShadow: "0 0 0 2px var(--cp-bg-hover)",
                     maxWidth: 320,
                     color: "var(--cp-text)",
                   }}>

@@ -1,18 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
 import InputPhase from "../InputPhase";
 
 // ── Browser API stubs not present in jsdom ────────────────────────────────────
 
-// IntersectionObserver: used by useScrollReveal in InputPhase
-class MockIntersectionObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-globalThis.IntersectionObserver = MockIntersectionObserver;
+Element.prototype.scrollIntoView = vi.fn();
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
@@ -31,7 +25,6 @@ vi.mock("motion/react", async () => {
   };
 });
 
-vi.mock("../HowItWorksAnimation", () => ({ default: () => null }));
 vi.mock("../UrlImportPanel", () => ({
   default: function UrlImportPanel({ onLoad }) {
     return React.createElement("button", {
@@ -42,9 +35,6 @@ vi.mock("../UrlImportPanel", () => ({
 }));
 vi.mock("../Logo", () => ({
   default: () => React.createElement("span", { "data-testid": "logo" }, "Commonplace"),
-}));
-vi.mock("../Footer", () => ({
-  default: () => React.createElement("footer", { "data-testid": "footer" }, "Footer"),
 }));
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -65,20 +55,19 @@ function makeProps(overrides = {}) {
     onProcess: vi.fn(),
     onFileImport: vi.fn(),
     fileInputRef: { current: null },
-    dark: false,
-    toggleTheme: vi.fn(),
-    themeMode: "auto",
     ...overrides,
   };
 }
+
+// The paste box's button; the closing band has another "Organize my quotes"
+const submitButton = () => screen.getAllByRole("button", { name: /^Organize/i })[0];
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe("InputPhase rendering", () => {
   it("renders the hero section headline", () => {
     render(<InputPhase {...makeProps()} />);
-    // getAllByText handles multiple matches (hero text appears in heading and possibly meta)
-    expect(screen.getAllByText(/Your personal/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("heading", { level: 1 }).textContent.trim()).toBe("You saved it somewhere.");
   });
 
   it("renders logo", () => {
@@ -86,9 +75,14 @@ describe("InputPhase rendering", () => {
     expect(screen.getByTestId("logo")).toBeDefined();
   });
 
-  it("renders footer", () => {
+  it("credits Degen Hill and links out from the footer", () => {
     render(<InputPhase {...makeProps()} />);
-    expect(screen.getByTestId("footer")).toBeDefined();
+    expect(screen.getByText("Built by Degen Hill")).toBeDefined();
+    const href = (name) => screen.getByRole("link", { name }).getAttribute("href");
+    expect(href("degenh.com")).toBe("https://www.degenh.com");
+    expect(href("GitHub")).toBe("https://github.com/Degen11");
+    expect(href("Privacy")).toBe("/privacy");
+    expect(href("Terms")).toBe("/terms");
   });
 
   it("shows the paste textarea in paste tab", () => {
@@ -97,9 +91,9 @@ describe("InputPhase rendering", () => {
     expect(textarea).toBeDefined();
   });
 
-  it("shows trust message in hero", () => {
+  it("says it's free, and what leaves the browser", () => {
     render(<InputPhase {...makeProps()} />);
-    expect(screen.getAllByText(/No signup/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Free, no account\..*go to Claude to find the source/)).toBeDefined();
   });
 });
 
@@ -120,54 +114,56 @@ describe("InputPhase textarea interaction", () => {
 });
 
 describe("InputPhase process button", () => {
-  it("is disabled when rawInput is empty", () => {
-    render(<InputPhase {...makeProps({ rawInput: "" })} />);
-    const btn = screen.getByRole("button", { name: /^Organize/i });
-    expect(btn.disabled).toBe(true);
+  it("sends you to the paste box instead of processing when there's nothing in it", async () => {
+    const onProcess = vi.fn();
+    render(<InputPhase {...makeProps({ rawInput: "", onProcess })} />);
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox")));
+    expect(onProcess).not.toHaveBeenCalled();
+  });
+
+  it("counts the quotes it will organize", () => {
+    render(<InputPhase {...makeProps({ rawInput: "First quote\nSecond quote" })} />);
+    expect(submitButton().textContent).toContain("Organize 2 quotes");
   });
 
   it("is enabled when rawInput has content", () => {
     render(<InputPhase {...makeProps({ rawInput: "some quote text" })} />);
-    const btn = screen.getByRole("button", { name: /^Organize/i });
+    const btn = submitButton();
     expect(btn.disabled).toBe(false);
   });
 
   it("calls onProcess when clicked with content", () => {
     const onProcess = vi.fn();
     render(<InputPhase {...makeProps({ rawInput: "some quote", onProcess })} />);
-    const btn = screen.getByRole("button", { name: /^Organize/i });
+    const btn = submitButton();
     fireEvent.click(btn);
     expect(onProcess).toHaveBeenCalledOnce();
   });
 
-  it("shows processing spinner when isProcessing is true", () => {
-    render(<InputPhase {...makeProps({ isProcessing: true, rawInput: "some quote" })} />);
-    expect(screen.getAllByText(/Processing/i).length).toBeGreaterThanOrEqual(1);
-  });
-
   it("is disabled while isProcessing regardless of input", () => {
     render(<InputPhase {...makeProps({ isProcessing: true, rawInput: "some quote" })} />);
-    const btn = screen.getByRole("button", { name: /Processing/i });
+    const btn = screen.getByRole("button", { name: /Organizing/i });
     expect(btn.disabled).toBe(true);
   });
 });
 
 describe("InputPhase examples button", () => {
-  it("shows 'Try sample quotes' when input is empty in paste tab", () => {
+  it("shows 'Try some samples' when input is empty in paste tab", () => {
     render(<InputPhase {...makeProps({ rawInput: "", inputTab: "paste" })} />);
-    expect(screen.getByRole("button", { name: /Try sample quotes/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /Try some samples/i })).toBeDefined();
   });
 
-  it("hides 'Try sample quotes' when input has content", () => {
+  it("hides 'Try some samples' when input has content", () => {
     render(<InputPhase {...makeProps({ rawInput: "something" })} />);
-    const btn = screen.queryByRole("button", { name: /Try sample quotes/i });
+    const btn = screen.queryByRole("button", { name: /Try some samples/i });
     expect(btn).toBeNull();
   });
 
   it("calls setRawInput with example quotes when clicked", () => {
     const setRawInput = vi.fn();
     render(<InputPhase {...makeProps({ rawInput: "", setRawInput })} />);
-    const btn = screen.getByRole("button", { name: /Try sample quotes/i });
+    const btn = screen.getByRole("button", { name: /Try some samples/i });
     fireEvent.click(btn);
     expect(setRawInput).toHaveBeenCalledOnce();
     // Should set a non-empty string of example quotes
@@ -175,20 +171,13 @@ describe("InputPhase examples button", () => {
     expect(typeof arg).toBe("string");
     expect(arg.length).toBeGreaterThan(0);
   });
-
-  it("switches to the import tab from the empty-state import shortcut", () => {
-    const setInputTab = vi.fn();
-    render(<InputPhase {...makeProps({ rawInput: "", inputTab: "paste", setInputTab })} />);
-    fireEvent.click(screen.getByRole("button", { name: /Import from Kindle/i }));
-    expect(setInputTab).toHaveBeenCalledWith("import");
-  });
 });
 
 describe("InputPhase tab switching", () => {
-  it("calls setInputTab('import') when Import file tab is clicked", () => {
+  it("calls setInputTab('import') when Import tab is clicked", () => {
     const setInputTab = vi.fn();
     render(<InputPhase {...makeProps({ setInputTab })} />);
-    const importTab = screen.getByRole("tab", { name: /Import file/i });
+    const importTab = screen.getByRole("tab", { name: "Import" });
     fireEvent.click(importTab);
     expect(setInputTab).toHaveBeenCalledWith("import");
   });
@@ -220,34 +209,88 @@ describe("InputPhase entry count display", () => {
     expect(screen.getByText(/2 entries/i)).toBeDefined();
   });
 
-  it("shows a zero count when input is empty", () => {
-    render(<InputPhase {...makeProps({ rawInput: "" })} />);
-    expect(screen.getByText("0 entries")).toBeDefined();
+  it("shows the loaded file and how many entries it held", () => {
+    render(<InputPhase {...makeProps({ inputTab: "import", importedFileName: "My Clippings.txt", rawInput: "First quote\nSecond quote" })} />);
+    expect(screen.getByRole("button", { name: /My Clippings\.txt.*2 entries ready/ })).toBeDefined();
+  });
+
+  it("warns that a very big paste takes longer", () => {
+    const rawInput = Array.from({ length: 60 }, (_, i) => `Quote number ${i} goes here`).join("\n");
+    const { rerender } = render(<InputPhase {...makeProps({ rawInput: "One quote" })} />);
+    expect(screen.queryByText(/lot of quotes/)).toBeNull();
+    rerender(<InputPhase {...makeProps({ rawInput })} />);
+    expect(screen.getByText(/lot of quotes/)).toBeDefined();
   });
 });
 
-describe("InputPhase theme toggle", () => {
-  it("calls toggleTheme when the theme button is clicked", () => {
-    const toggleTheme = vi.fn();
-    render(<InputPhase {...makeProps({ toggleTheme })} />);
-    // Find theme toggle button in nav (has data-tip attribute)
-    const allButtons = screen.getAllByRole("button");
-    const themeBtn = allButtons.find(b => b.getAttribute("data-tip") !== null);
-    expect(themeBtn).toBeDefined();
-    fireEvent.click(themeBtn);
-    expect(toggleTheme).toHaveBeenCalledOnce();
+describe("InputPhase formatting preview", () => {
+  it("shows the fixes only while clean up is on", () => {
+    const rawInput = "winter is coming";
+    const { rerender } = render(<InputPhase {...makeProps({ rawInput, formattingEnabled: true })} />);
+    expect(screen.getByText("Small fixes we\u2019ll make")).toBeDefined();
+    expect(screen.getByText("Winter is coming")).toBeDefined();
+    rerender(<InputPhase {...makeProps({ rawInput, formattingEnabled: false })} />);
+    expect(screen.queryByText("Small fixes we\u2019ll make")).toBeNull();
+  });
+});
+
+describe("InputPhase dropping a file", () => {
+  it.each(["paste", "import"])("imports a file dropped on the %s tab", (inputTab) => {
+    const onFileImport = vi.fn();
+    render(<InputPhase {...makeProps({ inputTab, onFileImport })} />);
+    const target = inputTab === "paste" ? screen.getByRole("textbox") : screen.getByRole("button", { name: /Choose a file/ });
+    const file = new File(["a quote"], "quotes.txt");
+    fireEvent.drop(target, { dataTransfer: { types: ["Files"], files: [file] } });
+    expect(onFileImport).toHaveBeenCalledWith(file);
+  });
+});
+
+describe("Landing page moving parts", () => {
+  const desk = () => screen.getByRole("img", { name: /Messy scraps/ });
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("tidies the notes by itself, then messes them up again", () => {
+    render(<InputPhase {...makeProps()} />);
+    expect(desk().dataset.tidy).toBe("false");
+    act(() => vi.advanceTimersByTime(3500));
+    expect(desk().dataset.tidy).toBe("true");
+    act(() => vi.advanceTimersByTime(6100));
+    expect(desk().dataset.tidy).toBe("false");
+  });
+
+  it("stops everything on Pause, and Tidy up still works", () => {
+    const { container } = render(<InputPhase {...makeProps()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    act(() => vi.advanceTimersByTime(20000));
+    expect(desk().dataset.tidy).toBe("false");
+    expect(container.querySelector(".lp").dataset.paused).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Tidy up" }));
+    expect(desk().dataset.tidy).toBe("true");
+  });
+
+  it("filters the library preview by collection and category", () => {
+    const { container } = render(<InputPhase {...makeProps()} />);
+    const rows = () => container.querySelectorAll(".lp-row").length;
+    expect(rows()).toBe(6);
+    fireEvent.click(screen.getByRole("button", { name: /Film night/ }));
+    expect(rows()).toBe(2);
+    fireEvent.click(screen.getByRole("button", { name: /Wedding toast/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Poetic" }));
+    expect(rows()).toBe(1);
   });
 });
 
 describe("InputPhase cloud restore indicator", () => {
   it("shows restoring indicator when initialLoading is true", () => {
     render(<InputPhase {...makeProps({ initialLoading: true })} />);
-    expect(screen.getByText(/Restoring from cloud/i)).toBeDefined();
+    expect(screen.getByText(/Restoring your quotes/i)).toBeDefined();
   });
 
   it("hides restoring indicator when initialLoading is false", () => {
     render(<InputPhase {...makeProps({ initialLoading: false })} />);
-    const el = screen.queryByText(/Restoring from cloud/i);
+    const el = screen.queryByText(/Restoring your quotes/i);
     expect(el).toBeNull();
   });
 });

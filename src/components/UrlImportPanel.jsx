@@ -1,7 +1,7 @@
 import { useState, useRef, lazy, Suspense } from "react";
-import { CP_ACCENT, CP_ACCENT_10 } from "./styles";
+import { TriangleAlert } from "lucide-react";
+import { pasteStyles as S } from "./inputPhaseStyles";
 import { apiRequest } from "../utils/api";
-import { EXTRACT_MODES } from "../data/constants";
 
 // Lazy: the modal pulls in Base UI's Dialog (ModalShell), which the landing
 // page otherwise doesn't need on first load.
@@ -58,60 +58,33 @@ export default function UrlImportPanel({ onLoad }) {
         />
         </Suspense>
       )}
-      <div style={{ display: "flex", gap: 8 }}>
+      <label htmlFor="import-url" style={S.urlLabel}>Or pull quotes from a web page</label>
+      <div style={S.urlRow}>
         <input
+          id="import-url"
           type="url"
           value={url}
           onChange={e => { setUrl(e.target.value); setError(null); }}
           onKeyDown={e => { if (e.key === "Enter") handleFetch(); }}
-          placeholder="https://example.com/quotes"
+          placeholder="https://"
           enterKeyHint="go"
-          aria-label="Web page address"
-          style={{ flex: 1, minWidth: 0, height: 38, padding: "0 12px", borderRadius: 4, border: "1px solid var(--cp-border)", background: "var(--cp-bg-input, #fff)", color: "var(--cp-text)", fontSize: 14, fontFamily: "inherit", outline: "none" }}
+          aria-invalid={!!error}
+          style={{ ...S.urlInput, ...(error ? S.urlInputError : {}) }}
         />
         <button
+          type="button"
           onClick={() => handleFetch()}
           disabled={loading || !url.trim()}
-          style={{ height: 38, padding: "0 18px", borderRadius: 4, border: "none", background: CP_ACCENT, opacity: loading || !url.trim() ? .4 : 1, color: "#fff", fontSize: 13, fontWeight: 500, fontFamily: "inherit", whiteSpace: "nowrap" }}
+          style={S.urlButton}
         >
-          {loading ? "Fetching…" : "Fetch"}
+          {loading ? "Fetching\u2026" : "Fetch"}
         </button>
       </div>
-
-      {/* Extraction mode selector */}
-      <div style={{ display: "flex", gap: 4, marginTop: 12, flexWrap: "wrap", alignItems: "center" }}>
-        <span style={{ fontSize: 12, color: "var(--cp-text-muted)", marginRight: 4 }}>Pull in</span>
-        {EXTRACT_MODES.map(m => (
-          <button
-            key={m.value}
-            onClick={() => setExtractMode(m.value)}
-            className="ui-tip ui-tip-below"
-            data-tip={m.desc}
-            style={{
-              padding: "4px 10px",
-              borderRadius: 50,
-              border: extractMode === m.value ? `1px solid ${CP_ACCENT}` : "1px solid var(--cp-border)",
-              background: extractMode === m.value ? CP_ACCENT_10 : "transparent",
-              color: extractMode === m.value ? CP_ACCENT : "var(--cp-text-muted)",
-              fontSize: 11,
-              fontWeight: extractMode === m.value ? 600 : 500,
-              cursor: "pointer",
-              fontFamily: "inherit",
-              transition: "all .15s",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-            }}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
-
       {error && (
-        <div style={{ marginTop: 12, padding: "8px 12px", background: "var(--cp-error-bg)", border: "1px solid var(--cp-error-border)", borderRadius: 4, fontSize: 13, color: "var(--cp-error-text)" }}>
-          {error}
-        </div>
+        <p role="alert" style={S.urlError}>
+          <TriangleAlert size={18} strokeWidth={2.25} aria-hidden="true" style={{ flex: "none" }} />
+          <span>{error}</span>
+        </p>
       )}
     </div>
   );

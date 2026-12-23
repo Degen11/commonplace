@@ -2,8 +2,8 @@ import { useRef, useEffect } from "react";
 import { LONG_PRESS_MS, LONG_PRESS_MOVE_PX } from "../config";
 
 // Long-press hook for mobile selection.
-// Uses raw touch events to avoid handler collisions with useSwipe's
-// @use-gesture/react bindings (both are spread onto the same element).
+// Uses raw touch events. useSwipe binds the same ones, so an element with both
+// needs mergeHandlers(): spreading them drops whichever comes first.
 // Enhanced with velocity-based cancellation: fast initial movement
 // cancels immediately, improving scroll vs press conflict handling.
 const VELOCITY_CANCEL_THRESHOLD = 0.4; // px/ms — fast swipe cancels long-press
@@ -80,5 +80,6 @@ export default function useLongPress(onLongPress, ms = LONG_PRESS_MS) {
     };
   }, []);
 
-  return { onTouchStart, onTouchMove, onTouchEnd, onClickCapture };
+  // The browser cancels the touch when it takes over for scrolling
+  return { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel: onTouchEnd, onClickCapture };
 }

@@ -2,6 +2,7 @@ import { useState, memo } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import useLongPress from "../hooks/useLongPress";
 import useSwipe from "../hooks/useSwipe";
+import { mergeHandlers } from "../utils/helpers";
 import EditForm from "./EditForm";
 import MobileSheet from "./MobileSheet";
 import { InlineSourceInput, InlineCategorySelect } from "./InlineEditors";
@@ -66,10 +67,11 @@ const CardItem = memo(function CardItem({
   const isSwipingRight = offsetX > 20;
   const swipeProgress = Math.min(Math.abs(offsetX) / 60, 1);
 
-  // On desktop, use dnd-kit listeners on the card; on mobile, use long-press + swipe
-  const interactionProps = isMobile
-    ? { ...longPress, ...swipeHandlers }
-    : { ...(isEd || isInlineEditing ? {} : listeners) };
+  // On desktop, use dnd-kit listeners on the card; on mobile, use long-press + swipe.
+  // Both gestures bind the same touch events, so they have to be merged, not spread.
+  // Neither runs while editing, where a long press is for placing the cursor.
+  const gestureProps = isMobile ? mergeHandlers(longPress, swipeHandlers) : listeners;
+  const interactionProps = isEd || isInlineEditing ? {} : gestureProps;
 
   return (
     <div ref={setNodeRef} style={{ position: "relative", borderRadius: 6, ...(isDragging ? { opacity: 0.35, transform: "scale(0.97)", filter: "grayscale(0.3)", transition: "opacity .2s, transform .2s, filter .2s" } : {}) }}>

@@ -26,7 +26,7 @@ Commonplace is a quote collection organizer. Users paste messy text (or import f
 - **motion 12** (Framer Motion successor) — animations via `motion/react`
 - **@base-ui/react 1** — headless Dialog (`ModalShell`), Menu (`QuoteActions`, `ExportDropdown`, `BulkBar`, `ToolbarSection`, `HeaderControls`), Popover (`QuickAddBar`, `CollectionsSidebar`, `BulkBar`, `ToolbarSection`) — provides focus traps, dismiss behavior, and ARIA semantics
 - **@dnd-kit** — drag-and-drop reordering (`@dnd-kit/core` 6 + `@dnd-kit/sortable` 10)
-- **@use-gesture/react 10** — touch gesture bindings for `useSwipe` (`useLongPress` uses raw touch events)
+- **@use-gesture/react 10** — touch gesture bindings for `useSwipe` (`useLongPress` uses raw touch events; combine the two with `mergeHandlers()`, since spreading both onto one element drops the shared touch handlers)
 - **react-modal-sheet 5** — mobile bottom sheet (`MobileSheet.jsx`)
 - **Fuse.js 7** — fuzzy search
 - **compromise 14** — NLP (proper noun detection in text formatting); lazy-loaded (~354KB) via `initNlp()` in `smartRestore.js` and split into its own `nlp` chunk
@@ -188,7 +188,7 @@ src/
     smartRestore.js            Smart session restore logic
     shareLinks.js              Public share URL helpers — getPublicShareId (/c/<id> or legacy #p=<id>), publicShareUrl; canNativeShare/nativeShare (Web Share API on touch devices); copyWithToast (every clipboard copy, success or error toast)
 
-  **/__tests__/                Tests colocated with their modules (58 files, 643 tests; api/__tests__ and src/__tests__/boot.test.js included)
+  **/__tests__/                Tests colocated with their modules (58 files, 649 tests; api/__tests__ and src/__tests__/boot.test.js included)
     components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, DeviceLinkModal, DupeModal, EditForm, HeaderBar, HeaderControls, InputPhase,
                                MobileSheet, NotificationBars, ProcessingPhase, QuoteActions, ResultsPhase, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
     contexts/                  QuotesContext
@@ -268,7 +268,7 @@ User input → smartSplit() → deduplicate against existing
 npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
-npm run test      # vitest run (58 test files, 643 tests across components, hooks, stores, utils, api)
+npm run test      # vitest run (58 test files, 649 tests across components, hooks, stores, utils, api)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
 npm run wordmark  # Regenerate the traced "Commonplace" wordmark SVG path

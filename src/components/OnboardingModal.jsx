@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { Sparkles, Layers, Gauge, ArrowRight } from "lucide-react";
 import { LS_ONBOARDED, MOBILE_BREAKPOINT_PX } from "../config";
 import { loadString, saveString } from "../utils/storage";
-import { CP_ACCENT, FONT_SANS } from "./styles";
+import { CP_ACCENT, FONT_SANS, CP_ACCENT_ON } from "./styles";
 import ModalShell from "./ModalShell";
 import ConfidenceTag from "./ConfidenceTag";
 
@@ -79,10 +79,10 @@ export default function OnboardingModal() {
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
             <div style={{
               width: 36, height: 36, borderRadius: 6,
-              background: `${CP_ACCENT}14`, display: "flex",
+              background: "var(--cp-select)", color: "var(--cp-select-text)", display: "flex",
               alignItems: "center", justifyContent: "center",
             }}>
-              {createElement(current.Icon, { size: 20, color: CP_ACCENT, strokeWidth: 1.5 })}
+              {createElement(current.Icon, { size: 20, strokeWidth: 1.5 })}
             </div>
             <Dialog.Title render={<h3 />} style={{ fontSize: 18, fontWeight: 700, color: "var(--cp-text)", letterSpacing: "-0.02em" }}>
               {current.title}
@@ -127,7 +127,7 @@ export default function OnboardingModal() {
               {STEPS.map((_, i) => (
                 <div key={i} style={{
                   width: 8, height: 8, borderRadius: "50%",
-                  background: i === step ? CP_ACCENT : "var(--cp-border)",
+                  background: i === step ? "var(--cp-accent)" : "var(--cp-border)",
                   transition: "background .2s",
                 }} />
               ))}
@@ -148,7 +148,7 @@ export default function OnboardingModal() {
                 autoFocus
                 style={{
                   padding: "8px 16px", borderRadius: 4, border: "none",
-                  background: CP_ACCENT, color: "#fff",
+                  background: CP_ACCENT, color: CP_ACCENT_ON,
                   fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: "inherit",
                   display: "inline-flex", alignItems: "center", gap: 6,
                 }}

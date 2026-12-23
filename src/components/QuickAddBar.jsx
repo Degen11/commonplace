@@ -1,9 +1,10 @@
+import CatDot from "./CatDot";
 import { useState, useRef, useEffect } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { makeSimilarityKey, similarityFromKeys } from "../utils/textFormatting";
 import { DUPE_SIMILARITY_THRESHOLD } from "../config";
 import { getCatColor, Z } from "../data/constants";
-import { styles, btnXs } from "./styles";
+import { styles, btnXs, CP_ACCENT, CP_ACCENT_ON } from "./styles";
 import { splitSource, isUnknownSource } from "../utils/quotes";
 import { sourceInputProps } from "./InlineEditors";
 import { TriangleAlert, ChevronDown, Plus, X } from "lucide-react";
@@ -92,12 +93,12 @@ export default function QuickAddBar({ onAdd, onClose, allCats, customCats, quote
                 height: isMobile ? 40 : 32, padding: "0 10px", fontSize: 13, fontFamily: "inherit",
                 border: "1px solid var(--cp-border)", borderRadius: 4,
                 background: catColor ? catColor.bg : "var(--cp-bg)",
-                color: catColor ? catColor.text : "var(--cp-text-muted)",
+                color: category ? "var(--cp-text)" : "var(--cp-text-muted)",
                 cursor: "pointer", fontWeight: category ? 500 : 400,
                 whiteSpace: "nowrap", flexShrink: 0,
               }}
             >
-              {category || "Category\u2026"}
+              {category ? <><CatDot color={catColor.text} />{category}</> : "Category\u2026"}
               <ChevronDown size={12} strokeWidth={2} />
             </Popover.Trigger>
             <Popover.Portal>
@@ -122,13 +123,13 @@ export default function QuickAddBar({ onAdd, onClose, allCats, customCats, quote
                         type="button"
                         onClick={() => { setCategory(c); setShowCatPicker(false); }}
                         style={{
-                          ...styles.tag, background: col.bg, color: col.text,
-                          border: isActive ? `1.5px solid ${col.text}` : "1.5px solid transparent",
+                          ...styles.tag, display: "inline-flex", alignItems: "center", gap: 6, background: col.bg,
+                          border: isActive ? "1.5px solid var(--cp-text)" : "1.5px solid transparent",
                           cursor: "pointer", fontFamily: "inherit",
                           fontSize: 11, padding: isMobile ? "6px 10px" : "3px 8px", borderRadius: 4,
                         }}
                       >
-                        {c}
+                        <CatDot color={col.text} />{c}
                       </button>
                     );
                   })}
@@ -142,8 +143,8 @@ export default function QuickAddBar({ onAdd, onClose, allCats, customCats, quote
             disabled={!text.trim()}
             style={{
               height: isMobile ? 40 : 32, padding: isMobile ? "0 18px" : "0 14px", fontSize: 13, fontWeight: 500, fontFamily: "inherit",
-              background: text.trim() ? "var(--cp-accent)" : "var(--cp-bg-tab)",
-              color: text.trim() ? "#fff" : "var(--cp-text-muted)",
+              background: text.trim() ? CP_ACCENT : "var(--cp-bg-tab)",
+              color: text.trim() ? CP_ACCENT_ON : "var(--cp-text-muted)",
               border: "none", borderRadius: 4,
               whiteSpace: "nowrap",
             }}

@@ -193,3 +193,11 @@ describe("MiniHeader", () => {
     expect(screen.queryByRole("menuitem", { name: "Dark mode" })).toBeNull();
   });
 });
+
+describe("ViewToggle selected state", () => {
+  it("marks only the current view as pressed", () => {
+    render(<ViewToggle view="table" compact setView={vi.fn()} setCompact={vi.fn()} />);
+    const pressed = name => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+    expect(["Table view", "Compact view", "Card view"].map(pressed)).toEqual(["false", "true", "false"]);
+  });
+});

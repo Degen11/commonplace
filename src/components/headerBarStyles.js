@@ -4,8 +4,8 @@ import { btnSm } from "./styles";
 // tokens, baseCSS and styles shared across components).
 export const headerStyles = {
   // Results header — #4 tightened padding rhythm
-  header:{padding:"24px 0 18px"},
-  headerTop:{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:12},
+  header:{padding:"0 0 18px"},
+  headerTop:{padding:"16px 0",display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:12},
   collectionHead:{display:"flex",alignItems:"baseline",flexWrap:"wrap",gap:"4px 12px",marginTop:24},
   collectionTitle:{margin:0,fontSize:30,lineHeight:1.15,fontWeight:700,letterSpacing:"-0.03em",color:"var(--cp-text)",overflowWrap:"anywhere"},
   collectionMeta:{fontSize:14,color:"var(--cp-text-muted)",fontVariantNumeric:"tabular-nums",letterSpacing:"0.01em"},

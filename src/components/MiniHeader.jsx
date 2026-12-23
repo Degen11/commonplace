@@ -41,7 +41,7 @@ export default function MiniHeader({
       <div style={{ maxWidth: 1120, width: "100%", padding: isMobile ? "8px 16px" : "10px 32px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
           <Logo size={16} />
-          {!isMobile && <Wordmark height={14} color="var(--cp-text-secondary)" />}
+          {!isMobile && <Wordmark height={14} color="var(--cp-text)" />}
         </span>
         <div style={{ display: "flex", gap: isMobile ? 4 : 6, alignItems: "center" }}>
           <SyncPill syncStatus={syncStatus} lastSynced={lastSynced} onManualSync={onManualSync} onOpenSync={onOpenSync} pillStyles={pillStyles} />
@@ -54,7 +54,7 @@ export default function MiniHeader({
           {!isMobile && exportDropdownContent}
           {/* On mobile, Add is the floating button ResultsPhase renders */}
           {!isMobile && (
-            <button className="hdr-btn" style={{ ...styles.addMoreBtn, fontSize: 11, padding: "4px 10px", display: "inline-flex", alignItems: "center", gap: 3 }} onClick={() => { preserveScroll(); setShowAddMore(!showAddMore); setTimeout(() => addMoreRef.current?.focus(), 100); }}>+ Add</button>
+            <button className="hdr-btn hdr-primary" style={{ ...styles.addMoreBtn, fontSize: 11, padding: "4px 10px", display: "inline-flex", alignItems: "center", gap: 3 }} onClick={() => { preserveScroll(); setShowAddMore(!showAddMore); setTimeout(() => addMoreRef.current?.focus(), 100); }}>+ Add</button>
           )}
           {/* Overflow menu */}
           <HeaderOverflowMenu

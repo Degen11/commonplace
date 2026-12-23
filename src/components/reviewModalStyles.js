@@ -1,4 +1,4 @@
-import { btnSm, CP_ACCENT } from "./styles";
+import { btnSm, CP_ACCENT, CP_ACCENT_ON } from "./styles";
 
 // ReviewModal's own styles
 export const reviewStyles = {
@@ -28,6 +28,6 @@ export const reviewStyles = {
   next:{flex:"1 1 0",minWidth:0,fontSize:12,color:"var(--cp-text-muted)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"},
   nextMobile:{flexBasis:"100%"},
   button:{...btnSm,display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,padding:"8px 14px",whiteSpace:"nowrap"},
-  save:{gap:8,background:CP_ACCENT,border:"1px solid transparent",color:"#fff"},
-  kbd:{fontFamily:"inherit",fontSize:11,padding:"1px 5px",borderRadius:4,background:"rgba(255,255,255,.16)",color:"#fff"},
+  save:{gap:8,background:CP_ACCENT,border:"1px solid transparent",color:CP_ACCENT_ON},
+  kbd:{fontFamily:"inherit",fontSize:11,padding:"1px 5px",borderRadius:4,background:"var(--cp-bg-hover)",border:"1px solid currentColor",color:"inherit"},
 };

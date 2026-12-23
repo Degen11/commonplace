@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { styles, dupeChoice, CP_ACCENT } from "./styles";
+import { styles, dupeChoice, CP_ACCENT, CP_ACCENT_ON } from "./styles";
 import { dupeStyles } from "./collectionDupeModalStyles";
 import { Search, Trash2, CircleCheckBig, Star, Folder } from "lucide-react";
 import ModalShell from "./ModalShell";
@@ -223,7 +223,7 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes, quotes 
               borderRadius: 4,
               border: "none",
               background: CP_ACCENT,
-              color: "white",
+              color: CP_ACCENT_ON,
               fontSize: 13,
               fontWeight: 500,
               fontFamily: "inherit",

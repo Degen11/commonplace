@@ -1,6 +1,7 @@
+import CatDot from "./CatDot";
 import { useState } from "react";
 import CategoryTag from "./CategoryTag";
-import { LP, libraryStyles as S, tagStyles } from "./inputPhaseStyles";
+import { LP, libraryStyles as S } from "./inputPhaseStyles";
 import { getCatColor } from "../data/constants";
 import { SCRAPS, SAMPLE_COLLECTIONS } from "../data/landing";
 import { pluralize } from "../utils/helpers";
@@ -50,7 +51,7 @@ export default function LandingLibrary() {
           <div className="lp-pills" style={S.pills}>
             {categories.map(name => (
               <button key={name} type="button" aria-pressed={name === category} style={{ ...S.pill, ...picked(name === category) }} onClick={() => show(collection, name)}>
-                {name !== "All" && <span aria-hidden="true" style={{ ...tagStyles.dot, background: getCatColor(name, []).text }} />}
+                {name !== "All" && <CatDot color={getCatColor(name, []).text} />}
                 {name}
               </button>
             ))}

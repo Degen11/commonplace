@@ -1,7 +1,8 @@
+import CatDot from "./CatDot";
 import { useState } from "react";
 import { X, Library, Check } from "lucide-react";
 import { getCatColor } from "../data/constants";
-import { styles, CP_ACCENT } from "./styles";
+import { styles, CP_ACCENT, CP_ACCENT_ON } from "./styles";
 import { emptyStyles } from "./emptyStateStyles";
 import { pluralize, toggleInSet } from "../utils/helpers";
 import { splitSource, isUnknownSource } from "../utils/quotes";
@@ -90,7 +91,7 @@ function CollectionStarter({ name, quotes, onAdd, onBrowseAll, isMobile }) {
               style={{ ...emptyStyles.starterRow, ...(i > 0 ? emptyStyles.starterRowRule : {}), ...(on ? emptyStyles.starterRowOn : {}) }}
             >
               <span aria-hidden="true" style={{ ...styles.check, ...(on ? styles.checkOn : {}) }}>
-                {on && <Check size={10} strokeWidth={3} color="#fff" />}
+                {on && <Check size={10} strokeWidth={3} />}
               </span>
               <span style={{ minWidth: 0 }}>
                 <span style={emptyStyles.starterText}>{displayText(q)}</span>
@@ -158,7 +159,7 @@ export default function EmptyState({
               style={{
                 display: "inline-flex", alignItems: "center", gap: 6,
                 padding: "8px 16px", borderRadius: 4, border: "1px solid transparent",
-                background: CP_ACCENT, color: "#fff", fontSize: 13, fontWeight: 500,
+                background: CP_ACCENT, color: CP_ACCENT_ON, fontSize: 13, fontWeight: 500,
                 cursor: "pointer", fontFamily: "inherit",
               }}
             >
@@ -180,21 +181,21 @@ export default function EmptyState({
           </p>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center", marginBottom: 20 }}>
             {catFilter !== "All" && (
-              <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "5px 8px 5px 12px", borderRadius: 50, border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", fontSize: 12, color: getCatColor(catFilter, customCats).text, cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
-                onClick={() => setCatFilter("All")}>{catFilter} <X size={12} strokeWidth={2} style={{ color: "var(--cp-text-muted)" }} aria-hidden="true" /></button>
+              <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "5px 8px 5px 12px", borderRadius: 50, border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", fontSize: 12, color: "var(--cp-text)", cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
+                onClick={() => setCatFilter("All")}><CatDot color={getCatColor(catFilter, customCats).text} />{catFilter} <X size={12} strokeWidth={2} style={{ color: "var(--cp-text-muted)" }} aria-hidden="true" /></button>
             )}
             {search && (
               <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "5px 8px 5px 12px", borderRadius: 50, border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", fontSize: 12, color: "var(--cp-text-secondary)", cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
                 onClick={() => setSearch("")}>“{search}” <X size={12} strokeWidth={2} style={{ color: "var(--cp-text-muted)" }} aria-hidden="true" /></button>
             )}
             {favFilter && (
-              <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "5px 8px 5px 12px", borderRadius: 50, border: "1px solid var(--cp-fav-chip-border)", background: "var(--cp-fav-chip-bg)", fontSize: 12, color: "var(--cp-fav-chip-text)", cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
-                onClick={() => setFavFilter(false)}>Favorites <X size={12} strokeWidth={2} style={{ color: "var(--cp-text-muted)" }} aria-hidden="true" /></button>
+              <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "5px 8px 5px 12px", borderRadius: 50, border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", fontSize: 12, color: "var(--cp-text)", cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
+                onClick={() => setFavFilter(false)}><span style={{ color: "var(--cp-star)" }}>★</span>Favorites <X size={12} strokeWidth={2} style={{ color: "var(--cp-text-muted)" }} aria-hidden="true" /></button>
             )}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center", animation: "slideD .2s ease" }}>
             <button className="hov-accent-solid clear-filters-btn" style={{
-              background: CP_ACCENT, border: "1px solid transparent", color: "#fff", cursor: "pointer",
+              background: CP_ACCENT, border: "1px solid transparent", color: CP_ACCENT_ON, cursor: "pointer",
               fontSize: 13, fontFamily: "inherit", fontWeight: 500, padding: "8px 16px",
               borderRadius: 4, display: "inline-flex", alignItems: "center", gap: 6,
             }}

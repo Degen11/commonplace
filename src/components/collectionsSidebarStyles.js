@@ -1,6 +1,6 @@
 // CollectionsSidebar's own styles (moved out of styles.js, which keeps the
 // tokens, baseCSS and styles shared across components).
-import { CP_ACCENT } from "./styles";
+import { CP_ACCENT, CP_ACCENT_ON } from "./styles";
 
 const smallBtn = {border:"none",borderRadius:4,fontSize:12,fontWeight:500,fontFamily:"inherit",cursor:"pointer"};
 
@@ -14,7 +14,7 @@ export const sidebarStyles = {
   // One-line field with a button inside: new collection, rename, smart group
   field:{display:"flex",alignItems:"center",border:"1px solid var(--cp-accent)",borderRadius:6,background:"var(--cp-bg-card)",overflow:"hidden"},
   fieldInput:{flex:1,minWidth:0,padding:"5px 8px",fontSize:13,fontFamily:"inherit",border:"none",outline:"none",background:"transparent",color:"var(--cp-text)"},
-  fieldBtn:{...smallBtn,flexShrink:0,display:"flex",justifyContent:"center",alignItems:"center",background:CP_ACCENT,color:"#fff",padding:"4px 8px",margin:2},
+  fieldBtn:{...smallBtn,flexShrink:0,display:"flex",justifyContent:"center",alignItems:"center",background:CP_ACCENT,color:CP_ACCENT_ON,padding:"4px 8px",margin:2},
   fieldHint:{fontSize:12,lineHeight:1.4,color:"var(--cp-text-muted)",padding:"4px 8px 6px"},
   // Delete confirmation, in place of the row
   deleteBox:{padding:8,margin:"2px 0",border:"1px solid var(--cp-border)",borderRadius:6,background:"var(--cp-bg-card)",fontSize:13,lineHeight:1.4},

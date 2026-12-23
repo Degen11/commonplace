@@ -4,7 +4,7 @@ import { handleRichTextShortcut } from "../utils/richTextKeys";
 import { pluralize, MOD_KEY } from "../utils/helpers";
 import { apiRequest } from "../utils/api";
 import { FALLBACK_CATEGORY } from "../data/constants";
-import { styles, CP_ACCENT, CP_ACCENT_10 } from "./styles";
+import { styles, CP_ACCENT, pickOn, CP_ACCENT_ON } from "./styles";
 import { sourceInputProps } from "./InlineEditors";
 import { Pencil, Bot, FileText, FolderOpen, CircleCheckBig, Link, Eye, Loader } from "lucide-react";
 import FormatToggle from "./FormatToggle";
@@ -204,7 +204,7 @@ export default function AddMorePanel({
             <button
               onClick={() => handleUrlFetch()}
               disabled={urlLoading || !urlInput.trim()}
-              style={{ padding: "7px 16px", borderRadius: 4, border: "none", background: CP_ACCENT, opacity: urlLoading || !urlInput.trim() ? .4 : 1, color: "#fff", fontSize: 13, fontWeight: 500, fontFamily: "inherit", whiteSpace: "nowrap" }}
+              style={{ padding: "7px 16px", borderRadius: 4, border: "none", background: CP_ACCENT, opacity: urlLoading || !urlInput.trim() ? .4 : 1, color: CP_ACCENT_ON, fontSize: 13, fontWeight: 500, fontFamily: "inherit", whiteSpace: "nowrap" }}
             >
               {urlLoading ? <Loader size={13} strokeWidth={2} className="spin" /> : "Fetch"}
             </button>
@@ -222,9 +222,8 @@ export default function AddMorePanel({
                 style={{
                   padding: "4px 10px",
                   borderRadius: 50,
-                  border: extractMode === m.value ? "1px solid var(--cp-accent)" : "1px solid var(--cp-border)",
-                  background: extractMode === m.value ? CP_ACCENT_10 : "var(--cp-bg-card)",
-                  color: extractMode === m.value ? "var(--cp-accent)" : "var(--cp-text-muted)",
+                  border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", color: "var(--cp-text-muted)",
+                  ...(extractMode === m.value ? pickOn : {}),
                   fontSize: 11,
                   fontWeight: extractMode === m.value ? 600 : 500,
                   cursor: "pointer",
@@ -250,7 +249,7 @@ export default function AddMorePanel({
                     onClick={() => setShowEntryPreview(p => !p)}
                     style={{
                       background: "none", border: "none", cursor: "pointer", fontFamily: "inherit",
-                      fontSize: 11, color: CP_ACCENT, fontWeight: 500, padding: "2px 6px",
+                      fontSize: 11, color: "var(--cp-accent)", fontWeight: 500, padding: "2px 6px",
                       borderRadius: 4, display: "inline-flex", alignItems: "center", gap: 3,
                       transition: "background .12s",
                     }}

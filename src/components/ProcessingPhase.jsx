@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { styles, FONT_SANS, CP_ACCENT, CLR_AMBER, CLR_EMERALD, CLR_VIOLET } from "./styles";
+import { styles, FONT_SANS, CLR_AMBER, CLR_EMERALD, CLR_VIOLET } from "./styles";
+import CatDot from "./CatDot";
 import { processingStyles } from "./processingPhaseStyles";
 import { getCatColor } from "../data/constants";
 import { ArrowRight, CircleCheckBig, Database, Globe, Sparkles, TriangleAlert } from "lucide-react";
@@ -18,10 +19,10 @@ const RING_STROKE = 5;
 const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
-function ProgressRing({ pct, isComplete }) {
+function ProgressRing({ pct }) {
   const offset = RING_CIRCUMFERENCE - (pct / 100) * RING_CIRCUMFERENCE;
   return (
-    <div style={{ position: "relative", width: RING_SIZE, height: RING_SIZE, marginBottom: 20 }}>
+    <div role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Identification progress" style={{ position: "relative", width: RING_SIZE, height: RING_SIZE, marginBottom: 20 }}>
       <svg width={RING_SIZE} height={RING_SIZE} style={{ transform: "rotate(-90deg)" }}>
         <circle
           cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={RING_RADIUS}
@@ -30,17 +31,16 @@ function ProgressRing({ pct, isComplete }) {
         <circle
           cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={RING_RADIUS}
           fill="none"
-          stroke={isComplete ? CLR_EMERALD : CP_ACCENT}
           strokeWidth={RING_STROKE}
           strokeDasharray={RING_CIRCUMFERENCE}
           strokeDashoffset={offset}
           strokeLinecap="round"
-          style={{ transition: "stroke-dashoffset 0.4s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.3s ease" }}
+          style={{ stroke: "var(--cp-accent)", transition: "stroke-dashoffset 0.4s cubic-bezier(0.16, 1, 0.3, 1)" }}
         />
       </svg>
       <span style={{
         position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
-        fontSize: 18, fontWeight: 700, fontFamily: FONT_SANS, color: isComplete ? CLR_EMERALD : "var(--cp-text-secondary)",
+        fontSize: 18, fontWeight: 700, fontFamily: FONT_SANS, color: "var(--cp-text)",
         letterSpacing: "-0.02em",
       }}>
         {pct}%
@@ -74,7 +74,7 @@ export function formatEta(totalSeconds) {
 
 // Estimate remaining seconds from a baseline sample captured at the start of the
 // (slow) AI phase, so the instant local-DB match jump never skews the rate.
-// Returns null until there's enough signal to be trustworthy — better to show
+// Returns null until there's enough signal to be trustworthy better to show
 // nothing than a misleading number.
 export function estimateRemaining({ now, sample, done, total }) {
   if (!sample || done <= sample.done || done >= total) return null;
@@ -95,7 +95,7 @@ function phaseSubtitle(progress, doneCount, total) {
       return `Matching ${pluralize(total, "entry", "entries")} against known quotes\u2026`;
     case "lookup":
       return doneCount > 0
-        ? `${doneCount} matched \u2014 checking online sources for ${remaining} more\u2026`
+        ? `${doneCount} matched. Checking online sources for ${remaining} more\u2026`
         : `Looking up sources for ${pluralize(total, "entry", "entries")}\u2026`;
     case "api":
       return doneCount > 0
@@ -141,7 +141,7 @@ export default function ProcessingPhase({
   }, [isComplete]);
 
   // Capture the AI-phase baseline once, the moment we enter it, using the
-  // ticking `now` clock (setState-during-render pattern — see useInfiniteScroll.js).
+  // ticking `now` clock (setState-during-render pattern see useInfiniteScroll.js).
   if (progress?.phase === "api" && apiSample == null) {
     setApiSample({ t: now, done: doneCount });
   }
@@ -154,7 +154,7 @@ export default function ProcessingPhase({
 
   return (
     <div style={styles.wrap}>
-      <nav style={processingStyles.nav}>
+      <nav className="top-bar" style={processingStyles.nav}>
         <motion.span layoutId="app-logo" style={{ ...processingStyles.navLogo, display: "flex", alignItems: "center", gap: 8 }} transition={{ type: "spring", stiffness: 350, damping: 30, mass: 0.8 }}><Logo size={22} /><Wordmark height={18} color="var(--cp-text)" /></motion.span>
         <div style={processingStyles.navRight}>
           <span style={{ color: "var(--cp-text-muted)", fontSize: 12, fontWeight: 500 }}>Step 2 of 2</span>
@@ -198,7 +198,7 @@ export default function ProcessingPhase({
                 {stats.failed > 0 && (
                   <div style={{ ...statChipStyle, color: CLR_AMBER, borderColor: "rgba(217,119,6,0.3)" }}>
                     <TriangleAlert size={13} strokeWidth={1.5} color={CLR_AMBER} />
-                    {stats.failed} couldn&rsquo;t be identified &mdash; retry from results
+                    {stats.failed} couldn&rsquo;t be identified. Retry from results
                   </div>
                 )}
               </div>
@@ -208,7 +208,7 @@ export default function ProcessingPhase({
           <>
             {total > 0 && (
               <motion.div layoutId="phase-action" transition={{ type: "spring", stiffness: 300, damping: 28, mass: 0.9 }}>
-                <ProgressRing pct={pct} isComplete={false} />
+                <ProgressRing pct={pct} />
               </motion.div>
             )}
             <h2 style={processingStyles.procTitle}>Organizing your collection…</h2>
@@ -225,7 +225,6 @@ export default function ProcessingPhase({
                 </span>
               )}
             </div>
-            <div style={processingStyles.track} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Identification progress"><div style={{ ...processingStyles.fill, width: `${pct}%`, ...(isComplete ? { background: CLR_EMERALD } : {}) }} /></div>
           </div>
         )}
         {isComplete && onSkipToResults ? (
@@ -268,12 +267,12 @@ export default function ProcessingPhase({
                     transition={{ default: { ...FEED_SPRING, delay }, layout: FEED_SPRING }}
                   >
                     <motion.span
-                      style={{ ...processingStyles.feedItemTag, justifySelf: "start", background: col.bg, color: col.text }}
+                      style={{ ...processingStyles.feedItemTag, justifySelf: "start", background: col.bg }}
                       initial={{ opacity: 0, scale: 0.8 }}
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ ...FEED_SPRING, delay: delay + 0.06 }}
                     >
-                      {item.category}
+                      <CatDot color={col.text} style={{ marginRight: 5, verticalAlign: 1 }} />{item.category}
                     </motion.span>
                     <span style={processingStyles.feedItemText}>{item.text}</span>
                     <motion.span

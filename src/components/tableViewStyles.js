@@ -7,7 +7,7 @@ export const tableStyles = {
     display:"flex",
     alignItems:"center",
     padding:"12px 0 8px 0",
-    borderBottom:"1px solid var(--cp-border)",
+    borderBottom:"1.5px solid var(--cp-text)",
     fontSize:11,
     color:"var(--cp-text-faint)",
     fontWeight:500,
@@ -33,7 +33,7 @@ export const tableStyles = {
 
   srcCompact:{minWidth:0,fontSize:12,lineHeight:1.4,color:"var(--cp-text-muted)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"},
 
-  favMark:{display:"inline-block",verticalAlign:"-1px",marginLeft:6,color:"var(--cp-fav-accent)"},
+  favMark:{display:"inline-block",verticalAlign:"-1px",marginLeft:6,color:"var(--cp-star)"},
 
   // Padding and matching negative margin: a bigger click target, same layout
   colSort:{display:"inline-flex",alignItems:"center",gap:4,padding:"6px 8px",margin:"-6px -8px",borderRadius:4,cursor:"pointer",color:"var(--cp-text-muted)",userSelect:"none"},

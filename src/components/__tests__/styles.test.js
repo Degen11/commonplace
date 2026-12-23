@@ -3,9 +3,9 @@ import { styles, baseCSS } from "../styles";
 
 describe("CSS animation definitions", () => {
   describe("newQuotePulse animation", () => {
-    it("is defined as a keyframe with blue highlight color", () => {
+    it("is defined as a keyframe that fades from the selected yellow", () => {
       expect(baseCSS).toContain("@keyframes newQuotePulse");
-      expect(baseCSS).toContain("rgba(59,130,246,");
+      expect(baseCSS).toMatch(/newQuotePulse\{from\{background-color:var\(--cp-bg-selected\)/);
     });
 
     it("new-quote-pulse class uses newQuotePulse at 1.5s", () => {
@@ -31,14 +31,14 @@ describe("CSS animation definitions", () => {
     });
 
     it("includes box-shadow for depth feedback", () => {
-      expect(styles.dropZoneActive.boxShadow).toContain("rgba(59,130,246,");
+      expect(styles.dropZoneActive.boxShadow).toMatch(/^0 4px 20px /);
     });
 
     it("includes transition for smooth activation", () => {
       expect(styles.dropZoneActive).toHaveProperty("transition", "all .2s ease");
     });
 
-    it("preserves the blue border color", () => {
+    it("sets a border color", () => {
       expect(styles.dropZoneActive).toHaveProperty("borderColor");
     });
   });

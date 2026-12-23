@@ -7,7 +7,7 @@ import {
   Plus, Trash2, ChevronLeft, ChevronRight, Library, Pencil, X,
   Bookmark, Wand2, Loader2, Copy, Download, Ellipsis,
 } from "lucide-react";
-import { CP_ACCENT_MUTED, FONT_SANS, styles } from "./styles";
+import { FONT_SANS, styles } from "./styles";
 import { ICON_OPTIONS, getIcon } from "./collectionIcons";
 import { sidebarStyles } from "./collectionsSidebarStyles";
 import AnimatedNumber from "./AnimatedNumber";
@@ -139,7 +139,7 @@ function CollectionRow({
       style={{
         display: "flex", alignItems: "center", gap: 8,
         padding: "7px 8px", borderRadius: 6, cursor: "pointer",
-        background: dragOver ? CP_ACCENT_MUTED : isActive ? "var(--cp-bg-hover)" : "transparent",
+        background: dragOver ? "var(--cp-pick)" : isActive ? "var(--cp-select)" : "transparent",
         transition: "background .12s, transform .15s ease",
         position: "relative",
         ...(dragOver ? { transform: "scale(1.03)", outline: "2px solid var(--cp-drag-insert)", outlineOffset: -2, animation: "dropGlow .8s ease infinite" } : {}),
@@ -157,7 +157,7 @@ function CollectionRow({
           style={{ display: "flex", alignItems: "center", flexShrink: 0, cursor: "pointer" }}
           onClick={e => { e.stopPropagation(); setIconPickerId(prev => prev === c.id ? null : c.id); }}
         >
-          {createElement(icon, { size: 14, strokeWidth: 1.5, color: isActive ? "var(--cp-accent)" : "var(--cp-text-muted)" })}
+          {createElement(icon, { size: 14, strokeWidth: 1.5, color: isActive ? "var(--cp-select-text)" : "var(--cp-text-muted)" })}
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Positioner side="top" align="start" sideOffset={6} style={{ zIndex: popupZ }}>
@@ -177,7 +177,7 @@ function CollectionRow({
         </Popover.Portal>
       </Popover.Root>
       <span style={{
-        flex: 1, fontSize: 13, color: isActive ? "var(--cp-text)" : "var(--cp-text-secondary)",
+        flex: 1, fontSize: 13, color: isActive ? "var(--cp-select-text)" : "var(--cp-text-secondary)",
         fontWeight: isActive ? 500 : 400,
         overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
       }}>
@@ -199,7 +199,7 @@ function CollectionRow({
         position: "absolute", right: 0, top: 0, bottom: 0,
         display: "flex", alignItems: "center", gap: 2,
         paddingLeft: 12, paddingRight: 6,
-        background: dragOver ? CP_ACCENT_MUTED : isActive ? "var(--cp-bg-hover)" : "var(--cp-bg)",
+        background: dragOver || isActive ? "inherit" : "var(--cp-bg)",
         opacity: hovered ? 1 : 0, pointerEvents: hovered ? "auto" : "none",
         transition: "opacity .1s",
       }}>
@@ -248,9 +248,9 @@ function CollapsedDropTarget({ c, isActive, setActiveCollectionId, Icon }) {
       aria-label={c.name}
       onClick={() => setActiveCollectionId(c.id)}
       style={{
-        background: dragOver ? CP_ACCENT_MUTED : isActive ? "var(--cp-bg-hover)" : "none",
+        background: dragOver ? "var(--cp-pick)" : isActive ? "var(--cp-select)" : "none",
         border: "none", cursor: "pointer",
-        color: isActive ? "var(--cp-accent)" : "var(--cp-text-muted)",
+        color: isActive ? "var(--cp-select-text)" : "var(--cp-text-muted)",
         padding: 6, borderRadius: 6,
         transition: "transform .15s ease",
         ...(dragOver ? { transform: "scale(1.1)", outline: "2px solid var(--cp-drag-insert)", outlineOffset: -2, animation: "dropGlow .8s ease infinite" } : {}),
@@ -411,9 +411,9 @@ export default function CollectionsSidebar({
           aria-label="All quotes"
           onClick={() => setActiveCollectionId(null)}
           style={{
-            background: activeCollectionId === null ? "var(--cp-bg-hover)" : "none",
+            background: activeCollectionId === null ? "var(--cp-select)" : "none",
             border: "none", cursor: "pointer",
-            color: activeCollectionId === null ? "var(--cp-accent)" : "var(--cp-text-muted)",
+            color: activeCollectionId === null ? "var(--cp-select-text)" : "var(--cp-text-muted)",
             padding: 6, borderRadius: 6,
           }}
         >
@@ -514,13 +514,13 @@ export default function CollectionsSidebar({
           style={{
             display: "flex", alignItems: "center", gap: 8, width: "100%",
             padding: "7px 8px", border: "none", borderRadius: 6,
-            background: activeCollectionId === null ? "var(--cp-bg-hover)" : "transparent",
+            background: activeCollectionId === null ? "var(--cp-select)" : "transparent",
             color: activeCollectionId === null ? "var(--cp-text)" : "var(--cp-text-secondary)",
             cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: activeCollectionId === null ? 500 : 400,
             textAlign: "left", transition: "background .12s",
           }}
         >
-          <Library size={14} strokeWidth={1.5} style={{ flexShrink: 0, color: activeCollectionId === null ? "var(--cp-accent)" : "var(--cp-text-muted)" }} />
+          <Library size={14} strokeWidth={1.5} style={{ flexShrink: 0, color: activeCollectionId === null ? "var(--cp-select-text)" : "var(--cp-text-muted)" }} />
           <span style={{ flex: 1 }}>All quotes</span>
           <span style={{ fontSize: 11, color: "var(--cp-text-muted)", minWidth: 20, textAlign: "right" }}><AnimatedNumber value={totalQuotes} /></span>
         </button>

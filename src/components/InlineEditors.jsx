@@ -1,3 +1,4 @@
+import CatDot from "./CatDot";
 import { useState, useRef, useEffect } from "react";
 import { getCatColor, Z } from "../data/constants";
 import { styles } from "./styles";
@@ -41,7 +42,7 @@ export const catMenuRows = count => `repeat(${Math.ceil(count / 2)}, auto)`;
 export function CategoryOption({ name, customCats, isCurrent }) {
   return (
     <>
-      <span aria-hidden="true" style={{ ...styles.catOptDot, background: getCatColor(name, customCats).text }} />
+      <CatDot color={getCatColor(name, customCats).text} />
       <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
       {isCurrent && <Check size={14} strokeWidth={2} aria-hidden="true" style={{ marginLeft: "auto", color: "var(--cp-accent)", flexShrink: 0 }} />}
     </>

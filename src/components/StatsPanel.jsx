@@ -1,5 +1,5 @@
 import { pluralize, pluralWord } from "../utils/helpers";
-import { btnSm, styles, CLR_AMBER, CLR_ORANGE } from "./styles";
+import { btnSm, styles, CLR_ORANGE } from "./styles";
 import { getCatColor, CONF_COLORS } from "../data/constants";
 import { useEffect } from "react";
 import AnimatedNumber from "./AnimatedNumber";
@@ -43,7 +43,7 @@ export default function StatsPanel({ quotes, computedStats, cc, customCats, onCl
     { value: quotes.length, label: pluralWord(quotes.length, "quote"), icon: FileText, color: "var(--cp-text-secondary)", iconColor: "var(--cp-text-muted)" },
     { value: computedStats.sourceCount, label: pluralWord(computedStats.sourceCount, "source"), icon: BookOpen, color: "var(--cp-text-secondary)", iconColor: "var(--cp-text-muted)" },
     { value: computedStats.avgWords, label: "avg words", icon: Hash, color: "var(--cp-text-secondary)", iconColor: "var(--cp-text-muted)" },
-    { value: stats.favCount, label: "favorites", icon: Star, color: "var(--cp-text-secondary)", iconColor: CLR_AMBER },
+    { value: stats.favCount, label: "favorites", icon: Star, color: "var(--cp-text-secondary)", iconColor: "var(--cp-star)" },
   ];
 
   const catEntries = Object.entries(cc).sort((a, b) => b[1] - a[1]).slice(0, 6);

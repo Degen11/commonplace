@@ -1,3 +1,4 @@
+import CatDot from "./CatDot";
 import { useState, useRef, useEffect, memo } from "react";
 import useWindowVirtualRows from "../hooks/useWindowVirtualRows";
 import { useSortable } from "@dnd-kit/sortable";
@@ -8,7 +9,7 @@ import useLongPress from "../hooks/useLongPress";
 import { displayText } from "../utils/export";
 import { getCatColor } from "../data/constants";
 import clsx from "clsx";
-import { styles, CP_ACCENT_40 } from "./styles";
+import { styles } from "./styles";
 import { tableStyles } from "./tableViewStyles";
 import { QUOTE_TRUNCATE_CHARS } from "../config";
 import { ArrowUp, Pencil, ChevronDown, GripVertical, Check, Star, Plus } from "lucide-react";
@@ -20,9 +21,9 @@ import { useResultsContext } from "../contexts/ResultsContext";
 
 // Column configuration — original flex-based layout
 const COL_BASE = {
-  content:  { flex: 1, minWidth: 200, paddingLeft: 0, paddingRight: 16, display: "flex", alignItems: "center" },
-  source:   { flex: "0 1 220px", minWidth: 100, maxWidth: 220, paddingLeft: 10, paddingRight: 12, display: "flex", alignItems: "center", gap: 6 },
-  category: { flex: "0 1 140px", minWidth: 80, paddingLeft: 10, paddingRight: 8, display: "flex", alignItems: "center" },
+  content:  { flex: 1, minWidth: 140, paddingLeft: 0, paddingRight: 16, display: "flex", alignItems: "center" },
+  source:   { flex: "0 1 220px", minWidth: 118, maxWidth: 220, paddingLeft: 10, paddingRight: 12, display: "flex", alignItems: "center", gap: 6 },
+  category: { flex: "0 0 140px", paddingLeft: 10, paddingRight: 8, display: "flex", alignItems: "center" },
 };
 
 const COL_CONFIG = {
@@ -140,10 +141,10 @@ const TableRow = memo(function TableRow({
           <div key="category" className={clsx({ "save-pulse": isSavedPulse && savedPulseField === "category" })} style={{ ...COL_BASE.category, gap: 6, overflow: "visible", position: "relative" }}>
             <span
               className="inline-cat"
-              style={{ ...styles.tag, background: col.bg, color: col.text, display: "inline-block", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "min(110px, 25vw)", cursor: "pointer" }}
+              style={{ ...styles.tag, background: col.bg, display: "inline-block", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "min(110px, 25vw)", cursor: "pointer" }}
               onClick={e => { e.stopPropagation(); if (!isEd) setInlineEdit({ id: q.id, field: "category" }); }}
               title={q.category}
-            >{q.category}</span>
+            ><CatDot color={col.text} style={{ marginRight: 6, verticalAlign: 1 }} />{q.category}</span>
             <ChevronDown className="edit-hint" size={11} strokeWidth={2} color="var(--cp-text-faint)" />
             {isInlineEditing && inlineEditField === "category" && (
               <InlineCategorySelect current={q.category} allCats={allCats} customCats={customCats} onSave={val => saveInlineField(q.id, "category", val)} onCancel={() => setInlineEdit(null)} align="right" />
@@ -191,7 +192,7 @@ const TableRow = memo(function TableRow({
           tabIndex={0}
           onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleSel(q.id, e.shiftKey); } }}
         >
-          {isSel && <Check size={10} strokeWidth={3} color="#fff" />}
+          {isSel && <Check size={10} strokeWidth={3} />}
         </div>
       </div>
 
@@ -360,7 +361,7 @@ export default function TableView({
               tabIndex={0}
               onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); selAll(); } }}
             >
-              {allSelected && <Check size={10} strokeWidth={3} color="#fff" />}
+              {allSelected && <Check size={10} strokeWidth={3} />}
             </div>
           </div>
           {columnOrder.map(colKey => {
@@ -374,7 +375,7 @@ export default function TableView({
               style={{
                 ...COL_CONFIG[colKey].style,
                 opacity: dragColId === colKey ? 0.4 : 1,
-                outline: dragColOver === colKey ? `2px dashed ${CP_ACCENT_40}` : "none",
+                outline: dragColOver === colKey ? "2px dashed var(--cp-accent)" : "none",
                 outlineOffset: 2,
                 borderRadius: 4,
               }}

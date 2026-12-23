@@ -23,13 +23,13 @@ export function FavBtn({ q, onFav }) {
       data-tip={q.favorite ? "Remove from favorites" : "Add to favorites"}
       aria-label={q.favorite ? "Remove from favorites" : "Add to favorites"}
       aria-pressed={q.favorite}
-      style={{ ...styles.actBtn, "--hover-color": "#F59E0B", ...(q.favorite ? { color: "#F59E0B" } : {}) }}
+      style={{ ...styles.actBtn, "--hover-color": "var(--cp-star)", ...(q.favorite ? { color: "var(--cp-star)" } : {}) }}
       onClick={handleClick}
     >
       <Star
         size={16}
-        fill={q.favorite ? "#F59E0B" : "none"}
-        color={q.favorite ? "#F59E0B" : "currentColor"}
+        fill={q.favorite ? "var(--cp-star)" : "none"}
+        color={q.favorite ? "var(--cp-star)" : "currentColor"}
         strokeWidth={1.5}
         className={clsx({ "fav-pop": animating })}
       />
@@ -130,7 +130,7 @@ export function OverflowMenu({ q, actionProps, isOpen, onToggle, showFavorite = 
               </Menu.Item>
               {showFavorite && (
                 <Menu.Item className="overflow-menu-item" style={menuItemStyle} onClick={() => actionProps.onFav(q.id)}>
-                  <Star size={14} fill={q.favorite ? "#F59E0B" : "none"} color={q.favorite ? "#F59E0B" : "currentColor"} strokeWidth={1.5} />
+                  <Star size={14} fill={q.favorite ? "var(--cp-star)" : "none"} color={q.favorite ? "var(--cp-star)" : "currentColor"} strokeWidth={1.5} />
                   <span>{q.favorite ? "Unfavorite" : "Favorite"}</span>
                 </Menu.Item>
               )}
@@ -175,7 +175,7 @@ export function OverflowMenu({ q, actionProps, isOpen, onToggle, showFavorite = 
                             onCheckedChange={next => (next ? actionProps.onAddToCollection : actionProps.onRemoveFromCollection)(c.id, [q.id])}
                           >
                             <span aria-hidden="true" style={{ ...styles.check, ...(on ? styles.checkOn : {}) }}>
-                              {on && <Check size={10} strokeWidth={3} color="#fff" />}
+                              {on && <Check size={10} strokeWidth={3} />}
                             </span>
                             <span style={quoteActionStyles.collectionName}>{c.name}</span>
                             {createElement(getIcon(c.icon), { size: 13, strokeWidth: 1.5, style: quoteActionStyles.collectionIcon })}

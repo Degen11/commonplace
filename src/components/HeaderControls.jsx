@@ -4,6 +4,7 @@
 // HeaderBar and MiniHeader compose their menus from these building blocks —
 // which sections appear (and in what order) intentionally differs between them.
 
+import clsx from "clsx";
 import { Menu } from "@base-ui/react/menu";
 import {
   List, AlignJustify, LayoutGrid,
@@ -36,14 +37,14 @@ export function ViewToggle({ view, compact, setView, setCompact, iconSize = 16, 
   const btnClass = withTips ? "ui-tip ui-tip-below view-btn" : "view-btn";
   const change = (apply) => () => { onSwitch?.(); apply(); };
   return (
-    <div style={controlStyles.viewTog}>
-      <button className={btnClass} data-tip={withTips ? "Table view" : undefined} aria-label="Table view" style={{ ...controlStyles.viewBtn, ...(view === "table" && !compact ? controlStyles.viewOn : {}) }} onClick={change(() => { setView("table"); setCompact(false); })}>
+    <div className="view-tog" style={controlStyles.viewTog}>
+      <button className={btnClass} data-tip={withTips ? "Table view" : undefined} aria-label="Table view" aria-pressed={view === "table" && !compact} style={{ ...controlStyles.viewBtn, ...(view === "table" && !compact ? controlStyles.viewOn : {}) }} onClick={change(() => { setView("table"); setCompact(false); })}>
         <List size={iconSize} strokeWidth={1.5} />
       </button>
-      <button className={btnClass} data-tip={withTips ? "Compact view" : undefined} aria-label="Compact view" style={{ ...controlStyles.viewBtn, ...(view === "table" && compact ? controlStyles.viewOn : {}) }} onClick={change(() => { setView("table"); setCompact(true); })}>
+      <button className={btnClass} data-tip={withTips ? "Compact view" : undefined} aria-label="Compact view" aria-pressed={view === "table" && compact} style={{ ...controlStyles.viewBtn, ...(view === "table" && compact ? controlStyles.viewOn : {}) }} onClick={change(() => { setView("table"); setCompact(true); })}>
         <AlignJustify size={iconSize} strokeWidth={1.5} />
       </button>
-      <button className={btnClass} data-tip={withTips ? "Card view" : undefined} aria-label="Card view" style={{ ...controlStyles.viewBtn, ...(view === "cards" ? controlStyles.viewOn : {}) }} onClick={change(() => setView("cards"))}>
+      <button className={btnClass} data-tip={withTips ? "Card view" : undefined} aria-label="Card view" aria-pressed={view === "cards"} style={{ ...controlStyles.viewBtn, ...(view === "cards" ? controlStyles.viewOn : {}) }} onClick={change(() => setView("cards"))}>
         <LayoutGrid size={iconSize} strokeWidth={1.5} />
       </button>
     </div>
@@ -58,11 +59,11 @@ const menuPopupStyle = {
   minWidth: 200, padding: 4, animation: "menuIn .14s ease",
 };
 
-export function HeaderOverflowMenu({ open, onOpenChange, trigger, triggerTip, triggerStyle, children }) {
+export function HeaderOverflowMenu({ open, onOpenChange, trigger, triggerTip, triggerStyle, triggerClassName, children }) {
   return (
     <Menu.Root open={open} onOpenChange={onOpenChange}>
       <Menu.Trigger
-        className={triggerTip ? "ui-tip ui-tip-below hdr-btn" : "hdr-btn"}
+        className={clsx("hdr-btn", triggerTip && "ui-tip ui-tip-below", triggerClassName)}
         data-tip={triggerTip}
         aria-label={triggerTip || "More actions"}
         style={triggerStyle}

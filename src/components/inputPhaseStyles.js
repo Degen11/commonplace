@@ -59,8 +59,8 @@ export const HP = {
   // padding that keeps descenders and the tight tracking from being cut off.
   headlineWord: { display: "inline-block", overflow: "hidden", padding: "0 .06em .12em 0", margin: "0 -.06em -.12em 0", verticalAlign: "top" },
   headlineInner: { display: "inline-block" },
-  heroSub: { margin: "20px 0 24px", maxWidth: 540, fontSize: "clamp(18px,1.5vw,21px)", lineHeight: 1.42, fontWeight: 500 },
-  heroFinePrint: { marginTop: 14, maxWidth: 540, fontSize: 15, lineHeight: 1.45, fontWeight: 500 },
+  heroSub: { margin: "20px 0 24px", maxWidth: 540, fontSize: "clamp(18px,1.5vw,21px)", lineHeight: 1.42, fontWeight: 500, textWrap: "pretty" },
+  heroFinePrint: { marginTop: 14, maxWidth: 540, fontSize: 15, lineHeight: 1.45, fontWeight: 500, textWrap: "pretty" },
 
   // Import strip
   strip: { background: LP.ink, padding: "26px 0", overflow: "hidden" },
@@ -86,29 +86,29 @@ export const HP = {
   // Features
   features: { background: LP.cream, padding: `0 ${PAGE_X} ${SECTION_Y}`, display: "flex", flexWrap: "wrap", gap: 18 },
   feature: { borderRadius: 6, padding: "clamp(22px,2.4vw,32px)" },
-  featurePicture: { flex: "1 1 340px", minWidth: 0, background: LP.sky, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 10 },
+  featurePicture: { flex: "1 1 340px", minWidth: 0, overflow: "hidden", background: LP.sky, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 10 },
   featureStack: { flex: "1.35 1 340px", minWidth: 0, display: "flex", flexDirection: "column", gap: 18 },
   featureRow: { flex: 1, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "20px 32px" },
   featureCopy: { flex: "1 1 230px", minWidth: 0 },
   featureTitle,
   featureText: { marginTop: 8, fontSize: 17, lineHeight: 1.45 },
-  pictures: { position: "relative", height: 304, overflow: "hidden" },
+  pictures: { position: "relative", height: 304 },
   picture: { position: "absolute", left: "50%", top: 26, width: 200, height: 250, marginLeft: -100, padding: "24px 20px", borderRadius: 4, boxShadow: "0 6px 16px rgba(20,24,31,.18)", display: "flex", flexDirection: "column", justifyContent: "center", gap: 14 },
   pictureQuote: { borderLeft: "2px solid", paddingLeft: 12, fontFamily: FONTS.serif, fontStyle: "italic", fontSize: 20, lineHeight: 1.3 },
   pictureSource: { paddingLeft: 14, fontSize: 14, fontWeight: 500 },
   dupes: { flex: "1.1 1 250px", minWidth: 0, position: "relative", height: 140 },
   dupe: { position: "absolute", left: 0, right: 0, borderRadius: 4, padding: "12px 16px", fontSize: 17, lineHeight: 1.35, boxShadow: "0 4px 12px rgba(20,24,31,.14)" },
   dupeKeep: { float: "right", fontWeight: 700 },
-  formats: { flex: "1.1 1 250px", minWidth: 0, display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 10, padding: "8px 0" },
+  formats: { flex: "1.1 1 250px", minWidth: 0, display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: "16px 10px", padding: "8px 0" },
   format: { height: 52, background: LP.paper, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 700 },
 
   // FAQ
   faq: { background: LP.ink, color: LP.paper, padding: `${SECTION_Y} ${PAGE_X}`, display: "flex", flexWrap: "wrap", gap: "28px 72px" },
   faqHead: { flex: "1 1 320px" },
   faqList: { flex: "2 1 520px", minWidth: 0, borderBottom: `2px solid ${LP.paper}` },
-  faqItem: { borderTop: `2px solid ${LP.paper}`, padding: "18px 0" },
-  faqQuestion: { listStyle: "none", cursor: "pointer", display: "flex", justifyContent: "space-between", gap: 16, fontSize: 19, fontWeight: 700, lineHeight: 1.3 },
-  faqAnswer: { margin: "10px 40px 0 0", fontSize: 16, lineHeight: 1.55, color: "#D3DAE4" },
+  faqItem: { borderTop: `2px solid ${LP.paper}` },
+  faqQuestion: { listStyle: "none", cursor: "pointer", padding: "18px 0", display: "flex", justifyContent: "space-between", gap: 16, fontSize: 19, fontWeight: 700, lineHeight: 1.3 },
+  faqAnswer: { margin: "-8px 40px 18px 0", fontSize: 16, lineHeight: 1.55, color: "#D3DAE4" },
 
   // Closing band
   closing: { background: LP.orange, padding: `clamp(36px,4.4vw,64px) ${PAGE_X}`, display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 26 },
@@ -161,7 +161,6 @@ export const deskStyles = {
 // Category tag: pale tint, ink text, colored dot
 export const tagStyles = {
   tag: { display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 8px", borderRadius: 4, fontSize: 13, fontWeight: 500, color: LP.ink },
-  dot: { flex: "none", width: 7, height: 7, borderRadius: "50%" },
 };
 
 // ── LandingLibrary ───────────────────────────────────────────────────────────

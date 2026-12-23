@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from "react";
-import { LS_THEME, THEME_COLOR_LIGHT, THEME_COLOR_DARK, THEME_COLOR_LANDING } from "../config";
+import { LS_THEME, THEME_COLOR_LIGHT, THEME_COLOR_DARK } from "../config";
 import { loadString, saveString, removeFromStorage } from "../utils/storage";
 
-// `landing`: the landing page is on screen. It has one look in either theme, so
-// the browser chrome takes its color rather than the theme's.
+// `landing`: the landing page is on screen. It stays light in either theme,
+// so the browser chrome does too.
 export default function useTheme({ landing = false } = {}) {
   const transitionTimerRef = useRef(null);
   const [dark, setDark] = useState(() => {
@@ -37,8 +37,7 @@ export default function useTheme({ landing = false } = {}) {
   // to the effective color makes whichever one the browser picks correct after an
   // explicit in-app toggle. `dark` already tracks system changes in auto mode.
   useEffect(() => {
-    const themeColor = dark ? THEME_COLOR_DARK : THEME_COLOR_LIGHT;
-    const color = landing ? THEME_COLOR_LANDING : themeColor;
+    const color = dark && !landing ? THEME_COLOR_DARK : THEME_COLOR_LIGHT;
     document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute("content", color));
   }, [dark, landing]);
 

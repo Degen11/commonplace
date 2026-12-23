@@ -44,10 +44,10 @@ export default function HeaderBar({
 
   return (
     <div ref={headerRef} style={headerStyles.header}>
-      <div style={headerStyles.headerTop}>
+      <div className="top-bar" style={headerStyles.headerTop}>
       <motion.h1 layoutId="app-logo" style={{ ...headerStyles.title, display: "flex", alignItems: "center", gap: 8 }} transition={{ type: "spring", stiffness: 350, damping: 30, mass: 0.8 }}>
-        <Logo size={22} />
-        <Wordmark height={20} color="var(--cp-text-secondary)" />
+        <Logo size={22} color="var(--cp-text)" />
+        <Wordmark height={20} color="var(--cp-text)" />
       </motion.h1>
       <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
         <SyncPill syncStatus={syncStatus} lastSynced={lastSynced} onManualSync={onManualSync} onOpenSync={onOpenSync} pillStyles={pillStyles} />
@@ -69,6 +69,7 @@ export default function HeaderBar({
           open={mobileMenuOpen}
           onOpenChange={setMobileMenuOpen}
           triggerTip="More actions"
+          triggerClassName="hdr-ghost"
           triggerStyle={isMobile ? styles.hdrIconBtn : headerStyles.hdrGhostBtn}
           trigger={<Ellipsis size={isMobile ? 19 : 16} strokeWidth={1.75} />}
         >

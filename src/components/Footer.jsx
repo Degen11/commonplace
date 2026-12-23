@@ -52,7 +52,7 @@ export default function Footer({ styles }) {
 // The landing page's version: same links, spelled out in one row
 export function LandingFooter() {
   return (
-    <footer style={HP.footer}>
+    <footer className="lp-footer" style={HP.footer}>
       <span style={HP.footerName}>Built by Degen Hill</span>
       <a href="https://www.degenh.com" target="_blank" rel="noopener noreferrer" style={HP.footerLink}>
         <Globe size={18} strokeWidth={2} aria-hidden="true" /> degenh.com

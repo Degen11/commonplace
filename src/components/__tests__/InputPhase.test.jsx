@@ -93,7 +93,7 @@ describe("InputPhase rendering", () => {
 
   it("says it's free, and what leaves the browser", () => {
     render(<InputPhase {...makeProps()} />);
-    expect(screen.getByText(/Free, no account\..*go to Claude to find the source/)).toBeDefined();
+    expect(screen.getByText(/Free, no account\..*go to AI to find the source/)).toBeDefined();
   });
 });
 

@@ -17,7 +17,7 @@ const HEADLINE = ["You", "saved", "it", "somewhere."];
 const STOPS = [
   { title: "3,700+ known quotes", text: "Built in, so a match is instant.", result: "Not this one" },
   { title: "Wikiquote and Open Library", text: "A quick look through the public shelves.", result: "Still nothing" },
-  { title: "Claude, by Anthropic", text: "Reads whatever is left and makes a call.", result: "Simone Weil" },
+  { title: "An educated guess", text: "AI reads whatever is left and works out who said it.", result: "Simone Weil" },
 ];
 
 // The three share-image styles, last one on top
@@ -113,7 +113,7 @@ export default function InputPhase({ rawInput, setInputTab, ...pasteProps }) {
             />
             <p className="lp-hero-text" style={HP.heroFinePrint}>
               Free, no account. Your library lives in your browser, with an anonymous cloud backup. Quotes we can&rsquo;t
-              match go to Claude to find the source.
+              match go to AI to find the source.
             </p>
           </div>
           <div style={HP.heroDesk}>

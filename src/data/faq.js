@@ -13,7 +13,7 @@ export const FAQ_ITEMS = [
   },
   {
     q: "How does it find the source?",
-    a: "It checks 3,700+ known quotes first. If there's no match it looks on Wikiquote and Open Library, and Claude by Anthropic takes anything still unsolved.",
+    a: "It checks 3,700+ known quotes first. If there's no match it looks on Wikiquote and Open Library, and AI takes anything still unsolved. If it's only a guess, it's marked as one.",
   },
   {
     q: "What can I import?",
@@ -25,6 +25,6 @@ export const FAQ_ITEMS = [
   },
   {
     q: "Are my quotes private?",
-    a: "They're saved in your browser and backed up to the cloud under an anonymous code. No name, email or login is involved. Quotes it can't match are sent to Claude to find the source.",
+    a: "They're saved in your browser and backed up to the cloud under an anonymous code. No name, email or login is involved. Quotes it can't match are sent to an AI service to find the source. The privacy page says which one.",
   },
 ];

@@ -63,7 +63,7 @@ describe("AddMorePanel — tabs", () => {
     expect(tab("Import").style.boxShadow).not.toBe("none");
     expect(tab("Import").style.background).toBe("var(--cp-bg-card)");
     expect(tab("Paste & identify").style.boxShadow).toBe("none");
-    expect(tab("Paste & identify").style.background).toBe("transparent");
+    expect(tab("Paste & identify").style.backgroundColor).toBe("transparent");
 
     fireEvent.click(tab("Quick add"));
     expect(screen.getByPlaceholderText("Type or paste a single quote…")).toBeDefined();

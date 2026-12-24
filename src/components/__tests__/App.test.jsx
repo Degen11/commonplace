@@ -262,22 +262,19 @@ describe("App — phase management", () => {
 });
 
 describe("App — draft persistence", () => {
-  let originalLocalStorage;
-
   beforeEach(() => {
     storeState.quotes = [];
-    originalLocalStorage = globalThis.localStorage;
     const store = {};
-    globalThis.localStorage = {
+    vi.stubGlobal("localStorage", {
       getItem: (k) => store[k] ?? null,
       setItem: (k, v) => { store[k] = v; },
       removeItem: (k) => { delete store[k]; },
       clear: () => { for (const k in store) delete store[k]; },
-    };
+    });
   });
 
   afterEach(() => {
-    globalThis.localStorage = originalLocalStorage;
+    vi.unstubAllGlobals();
   });
 
   it("renders without crashing when localStorage is available", async () => {
@@ -287,12 +284,13 @@ describe("App — draft persistence", () => {
   });
 
   it("renders without crashing when localStorage is unavailable", async () => {
-    globalThis.localStorage = {
-      getItem: () => { throw new Error("SecurityError"); },
+    const getItem = vi.fn(() => { throw new Error("SecurityError"); });
+    vi.stubGlobal("localStorage", {
+      getItem,
       setItem: () => { throw new Error("SecurityError"); },
       removeItem: () => {},
       clear: () => {},
-    };
+    });
     // App should not crash — it swallows storage errors
     let error = null;
     try {
@@ -302,6 +300,7 @@ describe("App — draft persistence", () => {
       error = e;
     }
     expect(error).toBeNull();
+    expect(getItem).toHaveBeenCalled();
   });
 });
 

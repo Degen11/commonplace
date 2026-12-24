@@ -55,12 +55,13 @@ public/                       Static assets
   privacy.html, terms.html    Static legal pages (served at /privacy, /terms via `cleanUrls` in vercel.json)
   404.html                    Real 404 page (Vercel serves it for unmatched paths; there's no catch-all rewrite)
   boot.js                     Render-blocking pre-paint script: saved theme class, hides the prerendered landing markup for returning visitors / share links, starts the landing entrance for everyone else
-  robots.txt                  SEO file (sitemap.xml is generated at build time — see vite.config.js)
+  robots.txt                  Crawler rules: public pages open to all, /api/ closed except what share pages need, AI-training crawlers kept off /c/ (sitemap.xml and llms.txt are generated at build time — see vite.config.js)
 
 scripts/
   generate-icons.mjs          Renders favicon.svg → PNG/ICO app icons (uses @resvg/resvg-js)
   generate-og-image.mjs       Renders og-image.svg → og-image.png in the brand fonts from api/_fonts/ (uses @resvg/resvg-js)
   prerender.mjs               Post-build step of `npm run build`: renders the landing page into dist/index.html
+  check-seo.mjs               Crawls dist/ without JavaScript (`npm run check:seo`, after a build; CI runs it): titles, canonicals, JSON-LD, links, word counts, sitemap, llms.txt
   check-migrations.sh         Applies supabase/migrations/*.sql twice to $DATABASE_URL and checks the end state (RLS on, no policies); run by the CI `migrations` job
   generate-wordmark.mjs       Traces "Commonplace" from Playfair Display Bold → wordmarkPath.js (uses opentype.js)
 
@@ -72,7 +73,7 @@ api/                          Vercel serverless functions (Node.js)
   _shareData.js               Shared-collection lookup + featured-quote helpers (used by share, share-page, og)
   _fonts/                     TTF copies of the brand fonts (with fixed family names) for satori/resvg
   share.js                    GET/POST — public collection sharing (30-day expiry)
-  share-page.js               GET /c/:id (via vercel.json rewrite) — app shell with per-collection title/description/OG tags, noindex
+  share-page.js               GET /c/:id (via vercel.json rewrite) — app shell with per-collection title/description/OG tags and the quotes as plain HTML (in place of the landing markup, for agents without JS), noindex
   auto-group.js               POST — AI-powered thematic quote grouping
   lookup.js                   POST — external lookup (Wikiquote, Open Library, cache)
   fetch-url.js                POST — extract content from URLs
@@ -120,7 +121,7 @@ src/
     FormatToggle.jsx           "Clean up formatting" switch, shared by the landing page and AddMorePanel (no Base UI, so the landing page stays light)
     InlineEditors.jsx          Click-to-edit source/category with autocomplete; also exports CategoryOption + catMenuRows, the two-column category menu shared with BulkBar
     CollectionsSidebar.jsx     Collection management sidebar — Collections list (+ / collapse in its header), then a Tools group (Smart group, Find duplicates); quote/source counts live in the results header, not here. Rows show export/rename/delete on hover; the mobile sheet and touch tablets get a ··· menu instead
-    OnboardingModal.jsx        First-run 3-step walkthrough (the last step's tips differ on phones), shown on first arrival at results (not the landing page)
+    OnboardingModal.jsx        First-run 3-step walkthrough (the last step's tips differ on phones), shown on first arrival at results (not the landing page, nor a shared collection)
     QuoteActions.jsx           Shared action components (FavBtn, CopyBtn, and OverflowMenu, the one ··· menu for table rows and cards, with a tick list of collections)
     collectionIcons.js         Collection icon set + `getIcon`, shared by the sidebar and the ··· menu
     ConfidenceTag.jsx          Quiet dot + word beside a source for medium ("unverified") / low ("needs review") matches (high shows nothing)
@@ -175,6 +176,7 @@ src/
     constants.js               Categories, colors, confidence levels, example quotes, sanitization
     localQuotes.js             3,700+ curated quotes — lazy-loaded via dynamic import. Gives each entry a normalized key `k` (via `normalize()`; `t` stays as written, for display) and builds LOCAL_MAP, ENTRY_WORDSETS (Map<entry,Set<word>>) and WORD_INDEX (inverted word→entries map) from `k` at module init. Compare against `k`, never `t`
     faq.js                     Shared FAQ content — renders as a visible section on the landing page AND generates index.html's FAQPage JSON-LD at build time (see vite.config.js), so the two can't drift
+    llmsTxt.js                 Builds /llms.txt (site summary for AI agents) from faq.js at build time
     landing.js                 Landing page sample data — the hero's notes (which the library preview reuses), sample collections, import strip
 
   utils/
@@ -195,7 +197,7 @@ src/
     smartRestore.js            Smart session restore logic
     shareLinks.js              Public share URL helpers — getPublicShareId (/c/<id> or legacy #p=<id>), publicShareUrl; canNativeShare/nativeShare (Web Share API on touch devices); copyWithToast (every clipboard copy, success or error toast)
 
-  **/__tests__/                Tests colocated with their modules (64 files, 694 tests; api/__tests__ and src/__tests__/boot.test.js included)
+  **/__tests__/                Tests colocated with their modules (65 files, 704 tests; api/__tests__ and src/__tests__/boot.test.js included)
     components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, CollectionsSidebar, DeviceLinkModal, DupeModal, EditForm, EmptyState, ExportDropdown, HeaderBar, HeaderControls, InputPhase,
                                MobileSheet, NotificationBars, ProcessingPhase, QuoteActions, ResultsPhase, ReviewModal, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
     contexts/                  QuotesContext
@@ -275,7 +277,8 @@ User input → smartSplit() → deduplicate against existing
 npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
-npm run test      # vitest run (64 test files, 694 tests across components, hooks, stores, utils, api)
+npm run test      # vitest run (65 test files, 704 tests across components, hooks, stores, utils, api)
+npm run check:seo # Crawl dist/ the way a search engine or AI agent would (run after build)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
 npm run wordmark  # Regenerate the traced "Commonplace" wordmark SVG path
@@ -387,7 +390,9 @@ Z.INTRO           3000  Landing page entrance cover
 - **Landing page on phones** — "Organize my quotes" has to be on screen without scrolling on any upright phone, down to 320×568. The short-phone rules at the end of the `lp-*` block in `baseCSS` do that, so re-check that size after changing the hero
 - **Landing page is light only** — `.lp` repeats the light tokens in `baseCSS`, so components inside it stay light when the theme is dark. The hero's notes move by `transform` only, since `left`/`top` would count as layout shift
 - **No catch-all rewrite** — `vercel.json` only rewrites `/api/*` and `/c/:id`; unknown paths get `public/404.html` with a real 404. The service worker's `navigateFallbackAllowlist` likewise only serves the app shell for `/` and `/c/:id`. Don't bring back the `/((?!api/).*)` → `/` rewrite; it turned every mistyped URL into a soft-404 copy of the homepage
-- **Sitemap is generated** — the `generateSitemap` plugin in `vite.config.js` writes `dist/sitemap.xml`, with each page's `<lastmod>` from the last git commit touching its files (omitted when git can't tell, e.g. shallow clones). Add new public pages to `SITEMAP_PAGES`
+- **Sitemap is generated** — the `generateSitemap` plugin in `vite.config.js` writes `dist/sitemap.xml`, with each page's `<lastmod>` from the last git commit touching its files (omitted when git can't tell, e.g. shallow clones). Add new public pages to `SITEMAP_PAGES` and to `src/data/llmsTxt.js` (`check:seo` fails if they disagree)
+- **Shared pages carry their quotes in the HTML** — `api/share-page.js` swaps whatever is between the `<!--landing-->` comments (written by `prerender.mjs`) for the collection. Escape everything with `esc()`, keep it `noindex`, and don't block `/c/` for `User-agent: *` in robots.txt, or crawlers can't see the noindex
+- **Supabase query builders have no `.catch()`** — only `then()`. A fire-and-forget query is `.then(() => {}, () => {})`; `.catch()` throws a TypeError
 - **Onboarding localStorage key** — `LS_ONBOARDED` (`commonplace_onboarded`) tracks whether the user has seen the first-run modal. Don't reset this without user intent
 - **Don't remove `babel-plugin-react-compiler`** from `vite.config.js` — the entire codebase relies on compiler-managed memoization. Removing it would cause performance regressions since manual `memo`/`useCallback`/`useMemo` have been stripped everywhere except the few exceptions listed under "React Compiler handles memoization" above
 - **Don't remove `LayoutGroup`** from `App.jsx` — it wraps `AnimatePresence` and enables shared element transitions (`layoutId`) across phases. Removing it breaks the logo morph and button→ring transitions between input/processing/results. If adding new `layoutId` props, ensure they're unique and only used on elements that should visually connect across phase transitions

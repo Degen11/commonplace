@@ -29,7 +29,8 @@ export default withApiHandler(async (req, res, { supabase }) => {
       const { data } = result;
 
       // Increment view count (fire and forget)
-      supabase.rpc('increment_view_count', { share_id: id }).catch(() => {});
+      // Query builders only have then(), no catch(); calling catch() throws
+      supabase.rpc('increment_view_count', { share_id: id }).then(() => {}, () => {});
 
       return res.status(200).json({
         quotes: data.quotes,

@@ -28,6 +28,8 @@ describe("SyncPill", () => {
     expect(screen.getByText("Saved")).toBeTruthy();
     rerender(<SyncPill syncStatus="error" pillStyles={pillStyles} />);
     expect(screen.getByText("Sync error")).toBeTruthy();
+    rerender(<SyncPill syncStatus="offline" pillStyles={pillStyles} />);
+    expect(screen.getByText("Offline")).toBeTruthy();
   });
 
   it("is a non-interactive span when no handlers are provided", () => {

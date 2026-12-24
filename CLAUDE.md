@@ -135,7 +135,10 @@ src/
     DupeModal.jsx              Quote duplicate detection modal — tints the words that differ from the saved quote
     EmptyState.jsx             Empty state placeholder UI; an empty collection offers four of your own quotes to add
     ErrorBoundary.jsx          Top-level React error boundary
-    SectionErrorBoundary.jsx   Section-scoped error boundary
+    SectionErrorBoundary.jsx   Section-scoped error boundary (`fallback`, `onError`; a code chunk that didn't download gets a Reload button)
+    ResultsSkeleton.jsx        Placeholder for the results screen while its code or quotes load; also exports PlainTopBar
+    SharedLinkScreen.jsx       What a shared link shows while it opens, and why it didn't (expired, not found, cut off, offline, unreachable)
+    LoadingOverlay.jsx         Spinner over the page while a dialog's code loads
     ExportDropdown.jsx         Export format menu; inside a collection a switch picks that collection (default) or all quotes
     Footer.jsx                 App footer, and `LandingFooter`
     Logo.jsx                   Folded speech-bubble icon mark
@@ -193,13 +196,15 @@ src/
     richTextKeys.js            Key constants for rich text handling
     uuid.js                    UUID v4 generation
     smartRestore.js            Smart session restore logic
+    lazyLoad.js                importWithRetry (use for every `lazy()`: React remembers a rejected import for good), withDeadline, isChunkLoadError
+    urlImport.js               fetchUrlPreview, normalizeUrl: the one way to pull text from a web page
     shareLinks.js              Public share URL helpers — getPublicShareId (/c/<id> or legacy #p=<id>), publicShareUrl; canNativeShare/nativeShare (Web Share API on touch devices); copyWithToast (every clipboard copy, success or error toast)
 
-  **/__tests__/                Tests colocated with their modules (64 files, 694 tests; api/__tests__ and src/__tests__/boot.test.js included)
+  **/__tests__/                Tests colocated with their modules (66 files, 720 tests; api/__tests__ and src/__tests__/boot.test.js included)
     components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, CollectionsSidebar, DeviceLinkModal, DupeModal, EditForm, EmptyState, ExportDropdown, HeaderBar, HeaderControls, InputPhase,
                                MobileSheet, NotificationBars, ProcessingPhase, QuoteActions, ResultsPhase, ReviewModal, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
     contexts/                  QuotesContext
-    hooks/                     identifyBatch, lookupConfidence, processingDupes, processingErrors, useDndQuotes, useEditState, useLongPress, useProcessing,
+    hooks/                     identifyBatch, lookupConfidence, processingDupes, processingErrors, processingRecovery, useDndQuotes, useEditState, useLongPress, useProcessing,
                                useQuoteActions, useSync, useViewPreferences
     stores/                    quotesStore, quotesStoreCollections
     data/                      localQuotes
@@ -275,7 +280,7 @@ User input → smartSplit() → deduplicate against existing
 npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
-npm run test      # vitest run (64 test files, 694 tests across components, hooks, stores, utils, api)
+npm run test      # vitest run (66 test files, 720 tests across components, hooks, stores, utils, api)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
 npm run wordmark  # Regenerate the traced "Commonplace" wordmark SVG path
@@ -358,6 +363,14 @@ Z.INTRO           3000  Landing page entrance cover
 - Share links come in two formats: hash links (`#s=<base64>`) decode client-side, public links (`/c/<id>`, formerly `#p=<id>`, which still works) fetch from server. Both are handled in `QuotesContext.jsx` mount effect. `/c/<id>` is rewritten to `api/share-page.js`, which serves the built index.html with that collection's title, description and `og:image=/api/og?id=<id>` (plus `noindex`), so each shared link unfurls as its own card
 - Rate limiting falls back to per-instance in-memory tracking when Supabase is unavailable. In serverless environments each invocation can get a fresh map, making this weaker than persistent rate limiting. The in-memory fallback is better than no enforcement but not bulletproof
 
+## Loading, empty and error states
+
+- **Nothing waits forever.** Every request and lazy import the user is waiting on has a deadline (`config.js`), and the pipeline in `useProcessing` always ends with the entries saved. If a step fails it is skipped, not fatal
+- **Retry fixes quotes in place.** Failed entries are saved as "Unknown source" and `failedEntries` keeps their quote IDs. `retryFailed()` updates those quotes, skipping any deleted or edited since. Don't send them back through `processEntries`, which would treat them as duplicates
+- **Shared views never touch the visitor's library.** Enter one with `showShared()`, which sets the quotes and the flag in one update. Setting quotes first saves them over the visitor's own. "Make it yours" is `adoptShared()`, which adds to what's saved
+- **Sync status is honest.** "Saved" only appears after the server confirms, "Saving…" only after `SYNC_INDICATOR_DELAY_MS`, and `offline` is its own state. After a failed first pull, the next push pulls again first. `restoreFailed` drives the "couldn't check for quotes you saved before" line on the paste box
+- **Error copy** says what happened and what to do next, uses `role="alert"`, and sits next to the thing that failed. Keep what's on screen while something reloads (dim it, don't replace it)
+
 ## What to avoid
 
 - **Don't change localStorage keys** — they're defined in `config.js` and used by both the store and the sync system. Changing them breaks existing users' data
@@ -367,7 +380,7 @@ Z.INTRO           3000  Landing page entrance cover
 - **App icons are generated** — `public/favicon.ico`, `apple-touch-icon.png`, and `icon-*.png` come from `npm run icons` (renders `favicon.svg`). Don't hand-edit the PNGs; if the SVG artwork changes, re-run the script (it depends on favicon.svg's structure — 32×32 viewBox, background `<rect>` first)
 - **OG images** — `public/og-image.png` (from `npm run og-image`, rendering `public/og-image.svg`) is the default `og:image`/`twitter:image` for the homepage and legal pages. `/api/og?id=<shareId>` renders per-collection cards for `/c/:id` pages; it only accepts a share ID (no `text`/`source` params), so it can't be used to mint branded cards with made-up quotes — keep it that way. Both use the TTFs in `api/_fonts/` (satori and resvg can't read `.woff2`; the shipped Satoshi `.woff2` files also report their family as "false", which the copies fix) and the traced wordmark path, never styled text. `vercel.json` `functions.includeFiles` bundles the fonts with `og.js`. In `og.js`, the `h()` helper must give childless nodes `children: undefined`, not `[]`, or satori throws requiring an explicit `display` style on every such node
 - **Theme color triple** — `THEME_COLOR_LIGHT`/`THEME_COLOR_DARK` in `config.js`, the `theme-color` metas in `index.html`, and `theme_color` in the `vite.config.js` PWA manifest must all stay in sync (currently `#A5CEF2` / `#1E3A55`, matching `--cp-bar`). The manifest's `background_color` matches the light `--cp-bg`
-- **API calls go through `apiRequest()`** (`utils/api.js`), not raw `fetch()`: it adds the shared headers, applies `API_TIMEOUT_MS` (a timeout throws an error named `TimeoutError`; a caller-cancelled `signal` still throws `AbortError`), and throws the server's `error` message with `.status` attached. The InputPhase pre-warm ping and `useProcessing`'s `/api/lookup` call are the exceptions (fire-and-forget, or a lookup failure that's deliberately non-fatal). `describeApiError` (`utils/apiErrors.js`) shows a server-supplied 429 message as-is, so the daily AI cap reads as "try again tomorrow", not a generic rate limit
+- **API calls go through `apiRequest()`** (`utils/api.js`), not raw `fetch()`: it adds the shared headers, applies `API_TIMEOUT_MS` (a timeout throws an error named `TimeoutError`; a caller-cancelled `signal` still throws `AbortError`), and throws the server's `error` message with `.status` attached. The InputPhase pre-warm ping (fire-and-forget) and the shared-link fetch in `QuotesContext` (it needs the status code) are the exceptions. `describeApiError` (`utils/apiErrors.js`) shows a server-supplied 429 message as-is, so the daily AI cap reads as "try again tomorrow", not a generic rate limit
 - **Clipboard copies go through `copyWithToast()`** (`utils/shareLinks.js`) so every copy shows the same success toast or an error toast, never failing silently. Inline "Copied" feedback on a button lasts `COPY_PULSE_MS`
 - **Don't remove the `X-Requested-With` header** from client-side API calls — all serverless functions validate it as CSRF protection. It's not authentication, though: scripts can send any header, which is why the paid AI endpoints also have a global daily cap
 - **Sync device ID goes in the `X-Device-Id` header**, not the URL — it's the only credential for a device's data and URLs end up in request logs. `api/sync.js` still accepts `?device_id=` for clients on an old cached build

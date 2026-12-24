@@ -5,11 +5,18 @@
 export const SYNC_DEBOUNCE_MS       = 2000;
 export const SYNC_MAX_RETRIES       = 4;
 export const SYNC_INITIAL_DELAY_MS  = 2000;  // first retry after 2s, then 4s, 8s, 16s
+export const SYNC_INDICATOR_DELAY_MS = 800;  // a routine backup only shows "Saving…" once it takes this long
+export const SYNC_PULL_TIMEOUT_MS   = 15_000;
 export const SYNC_ERROR_THROTTLE_MS = 5 * 60 * 1000; // 5 minutes between user-facing error toasts
 
 // API
 export const API_TIMEOUT_MS         = 30_000;
 export const AUTO_GROUP_TIMEOUT_MS  = 45_000;
+export const AUTO_GROUP_BATCH_SIZE  = 500;    // most quotes /api/auto-group reads in one request
+export const LOOKUP_TIMEOUT_MS      = 15_000; // optional step: past this, go straight to AI
+export const LOCAL_DB_TIMEOUT_MS    = 20_000; // waiting for the known-quotes chunk to download
+export const NLP_TIMEOUT_MS         = 6_000;  // formatting falls back to regex without it
+export const SHARE_IMAGE_ASSET_TIMEOUT_MS = 5_000; // fonts and author names, both optional
 export const API_BATCH_SIZE         = 10;
 export const API_BATCH_CONCURRENCY  = 3;      // /api/identify batches in flight at once
 
@@ -22,6 +29,11 @@ export const DELETE_ANIM_MS         = ANIM_FAST_MS;
 export const COPY_PULSE_MS          = 1200;
 export const SAVED_PULSE_MS         = ANIM_SLOW_MS;
 export const PROCESSING_DONE_MS     = 1500;
+export const PROCESSING_SLOW_MS     = 12_000; // no progress for this long: say so
+export const TOAST_MS               = 2500;
+export const TOAST_ERROR_MS         = 6000;   // long enough to read what went wrong
+export const TOAST_ACTION_MS        = 7000;   // long enough to reach for Undo or Retry
+export const TOAST_LINK_MS          = 30_000; // holds a link the person still has to copy
 export const SEARCH_DEBOUNCE_MS     = 300;
 export const DRAFT_SAVE_DEBOUNCE_MS = 500;
 export const PERSIST_DEBOUNCE_MS    = 300;

@@ -9,12 +9,13 @@ import { TIMEOUT_MESSAGE } from "./api";
 export function describeApiError(err) {
   const msg = err?.message || "";
   if (err?.name === "TimeoutError") return TIMEOUT_MESSAGE;
+  if (err?.name === "NetworkError") return msg;
 
   // Prefer the status apiRequest attached; fall back to parsing older
   // "API returned 429"-style messages.
   const statusMatch = msg.match(/\b(\d{3})\b/);
   const status = Number.isInteger(err?.status) ? err.status : statusMatch ? parseInt(statusMatch[1], 10) : null;
-  const serverMessage = Number.isInteger(err?.status) && msg && !msg.startsWith("Request failed") ? msg : null;
+  const serverMessage = Number.isInteger(err?.status) && msg && !err.generic && !msg.startsWith("Request failed") ? msg : null;
 
   if (status === 429) return serverMessage || "Rate limited — too many requests. Wait a moment and try again.";
   if (status === 401 || status === 403) return "Authentication error — the API key may be invalid or expired.";

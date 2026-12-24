@@ -11,7 +11,7 @@ import {
 import { styles } from "./styles";
 import { pluralize } from "../utils/helpers";
 import { publicShareUrl, canNativeShare, nativeShare, copyWithToast } from "../utils/shareLinks";
-import { SHARE_URL_WARN_LENGTH, SHARE_URL_MAX_LENGTH } from "../config";
+import { SHARE_URL_WARN_LENGTH, SHARE_URL_MAX_LENGTH, TOAST_LINK_MS } from "../config";
 import { apiRequest } from "../utils/api";
 import { Z } from "../data/constants";
 
@@ -125,7 +125,8 @@ export default function ExportDropdown({
         const url = publicShareUrl(data.id);
         const copyLink = () => navigator.clipboard.writeText(url)
           .then(() => showToast(`Public page link copied! Expires in 30 days (${pluralize(data.count, "quote")}).`, null, null, "success", { id: toastId }))
-          .catch(() => showToast(`Public page created: ${url}`, null, null, "success", { id: toastId }));
+          // Too long after the click for the browser to allow it. A fresh click works.
+          .catch(() => showToast(`Your public page is ready: ${url}`, "Copy link", () => copyWithToast(url, showToast, "Public page link copied"), "success", { id: toastId, duration: TOAST_LINK_MS }));
         close();
         if (!canNativeShare({ url })) return copyLink();
         // A cancelled sheet still falls back to copying, so the link isn't lost
@@ -137,7 +138,7 @@ export default function ExportDropdown({
       })
       .catch(err => {
         const msg = err.name === "TimeoutError"
-          ? "Request timed out \u2014 couldn't create public page."
+          ? "Creating the page took too long. Try again."
           : (err.message || "Couldn't create public page.");
         showToast(msg, "Retry", handlePublicLink, "error", { id: toastId });
       })

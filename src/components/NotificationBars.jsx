@@ -1,6 +1,6 @@
 import { Fragment } from "react";
+import clsx from "clsx";
 import { AnimatePresence, motion } from "motion/react";
-import { styles } from "./styles";
 import { notifStyles } from "./notificationBarsStyles";
 import { TriangleAlert, Zap, Bot, Globe, CircleX, RefreshCw, Eye, X } from "lucide-react";
 import { pluralize, pluralWord } from "../utils/helpers";
@@ -23,9 +23,9 @@ const barVariants = {
  */
 export default function NotificationBars({
   // Shared view
-  isSharedView, setIsSharedView, quotesLength,
+  isSharedView, onAdopt, quotesLength,
   // API error
-  apiError, failedEntries, retryFailed, dismissApiError,
+  apiError, failedEntries, retryFailed, isRetrying, dismissApiError,
   // Stats
   stats, dismissStats,
 }) {
@@ -35,17 +35,21 @@ export default function NotificationBars({
         <motion.div key="shared" className="notif-bar-wrapper" variants={barVariants} initial="initial" animate="animate" exit="exit" style={{ overflow: "hidden" }}>
           <div style={{ ...notifStyles.shareBanner, margin: 0 }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Eye size={15} strokeWidth={1.5} /> You're viewing a shared collection ({pluralize(quotesLength, "quote")})</span>
-            <button style={notifStyles.shareBannerBtn} onClick={() => { setIsSharedView(false); try { window.history.replaceState(null, "", "/"); } catch {} }}>Make it yours</button>
+            <button style={notifStyles.shareBannerBtn} onClick={onAdopt}>Make it yours</button>
           </div>
         </motion.div>
       )}
 
       {apiError && (
         <motion.div key="error" className="notif-bar-wrapper" variants={barVariants} initial="initial" animate="animate" exit="exit" style={{ overflow: "hidden" }}>
-          <div style={{ ...notifStyles.errorBar, margin: 0 }}>
+          <div role="alert" style={{ ...notifStyles.errorBar, margin: 0 }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "var(--cp-text-secondary)" }}><TriangleAlert size={15} strokeWidth={2} style={{ color: "var(--cp-danger)", flexShrink: 0 }} /> {apiError}</span>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto" }}>
-              {failedEntries.length > 0 && <button style={notifStyles.retryBtn} onClick={retryFailed}>Retry {pluralize(failedEntries.length, "entry", "entries")}</button>}
+              {failedEntries.length > 0 && (
+                <button style={{ ...notifStyles.retryBtn, ...(isRetrying ? { opacity: 0.6, cursor: "default" } : {}) }} onClick={retryFailed} disabled={isRetrying}>
+                  <RefreshCw size={12} strokeWidth={2} aria-hidden="true" className={clsx({ spin: isRetrying })} /> {isRetrying ? "Retrying…" : `Retry ${pluralize(failedEntries.length, "entry", "entries")}`}
+                </button>
+              )}
               <button className="bar-dismiss" style={notifStyles.barDismiss} aria-label="Dismiss error" onClick={dismissApiError}><X size={14} strokeWidth={2} /></button>
             </div>
           </div>

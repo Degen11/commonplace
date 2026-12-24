@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import { smartSplit } from "../utils/textFormatting";
 import { handleRichTextShortcut } from "../utils/richTextKeys";
 import { pluralize, MOD_KEY } from "../utils/helpers";
-import { apiRequest } from "../utils/api";
+import { fetchUrlPreview, NO_TEXT_MESSAGE } from "../utils/urlImport";
 import { FALLBACK_CATEGORY } from "../data/constants";
 import { styles, CP_ACCENT, pickOn, CP_ACCENT_ON } from "./styles";
 import { sourceInputProps } from "./InlineEditors";
@@ -67,15 +67,14 @@ export default function AddMorePanel({
     e.target.value = "";
   };
 
-  const handleUrlFetch = async (modeOverride) => {
+  const handleUrlFetch = async () => {
     const trimmed = urlInput.trim() || lastUrlRef.current;
-    if (!trimmed) return;
-    const useMode = modeOverride || extractMode;
+    if (!trimmed || urlLoading) return;
     setUrlLoading(true);
     setUrlError(null);
     try {
-      const data = await apiRequest("/api/fetch-url", { body: { url: trimmed, extractMode: useMode } });
-      if (!data.lines || data.lines.length === 0) throw new Error("No text content found");
+      const data = await fetchUrlPreview(trimmed, extractMode);
+      if (!data.lines || data.lines.length === 0) throw new Error(NO_TEXT_MESSAGE);
       lastUrlRef.current = trimmed;
       setUrlPreview(data);
       setShowPreviewModal(true);
@@ -93,16 +92,11 @@ export default function AddMorePanel({
     setTab("identify");
   };
 
+  // Rejects when it fails, so the dialog can say so and keep the old lines
   const handlePreviewRefetch = async (newMode) => {
-    const trimmed = lastUrlRef.current;
-    if (!trimmed) return;
+    const data = await fetchUrlPreview(lastUrlRef.current, newMode);
     setExtractMode(newMode);
-    try {
-      const data = await apiRequest("/api/fetch-url", { body: { url: trimmed, extractMode: newMode } });
-      setUrlPreview(data);
-    } catch (e) {
-      setUrlError(e.message);
-    }
+    setUrlPreview(data);
   };
 
   const tabStyle = (active) => ({
@@ -195,18 +189,20 @@ export default function AddMorePanel({
             <input
               type="url"
               value={urlInput}
-              onChange={e => setUrlInput(e.target.value)}
+              onChange={e => { setUrlInput(e.target.value); setUrlError(null); }}
+              aria-label="Web page address"
+              aria-invalid={!!urlError}
               onKeyDown={e => { if (e.key === "Enter") handleUrlFetch(); }}
               placeholder="https://example.com/quotes"
               enterKeyHint="go"
               style={{ flex: 1, padding: "7px 10px", borderRadius: 4, border: "1px solid var(--cp-border)", background: "var(--cp-bg-input, #fff)", color: "var(--cp-text)", fontSize: 13, fontFamily: "inherit", outline: "none" }}
             />
             <button
-              onClick={() => handleUrlFetch()}
+              onClick={handleUrlFetch}
               disabled={urlLoading || !urlInput.trim()}
               style={{ padding: "7px 16px", borderRadius: 4, border: "none", background: CP_ACCENT, opacity: urlLoading || !urlInput.trim() ? .4 : 1, color: CP_ACCENT_ON, fontSize: 13, fontWeight: 500, fontFamily: "inherit", whiteSpace: "nowrap" }}
             >
-              {urlLoading ? <Loader size={13} strokeWidth={2} className="spin" /> : "Fetch"}
+              {urlLoading ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Loader size={13} strokeWidth={2} className="spin" aria-hidden="true" /> Fetching…</span> : "Fetch"}
             </button>
           </div>
 
@@ -236,7 +232,7 @@ export default function AddMorePanel({
             ))}
           </div>
 
-          {urlError && <div style={{ marginTop: 6, fontSize: 11, color: "var(--cp-danger)" }}>{urlError}</div>}
+          {urlError && <div role="alert" style={{ marginTop: 8, fontSize: 12, lineHeight: 1.5, color: "var(--cp-danger)" }}>{urlError}</div>}
 
           {addMoreInput.trim() && (
             <>
@@ -277,7 +273,7 @@ export default function AddMorePanel({
                   ))}
                   {smartSplit(addMoreInput.trim()).length > 25 && (
                     <div style={{ padding: "3px 0", color: "var(--cp-text-faint)", fontStyle: "italic" }}>
-                      ...and {smartSplit(addMoreInput.trim()).length - 25} more
+                      …and {smartSplit(addMoreInput.trim()).length - 25} more
                     </div>
                   )}
                 </div>

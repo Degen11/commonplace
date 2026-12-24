@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import { Toaster } from "sonner";
 import useToasts from "../hooks/useToasts";
+import { TOAST_MS } from "../config";
 
 const ToastContext = createContext(null);
 
@@ -36,7 +37,7 @@ export function ToastProvider({ children }) {
             fontWeight: 600,
           },
         }}
-        duration={2500}
+        duration={TOAST_MS}
       />
     </ToastContext.Provider>
   );

@@ -1,4 +1,6 @@
 import { splitSource } from "./quotes";
+import { withDeadline } from "./lazyLoad";
+import { SHARE_IMAGE_ASSET_TIMEOUT_MS } from "../config";
 import { LOGO_BUBBLE_PATH, LOGO_FLAP_PATH, LOGO_FLAP_OPACITY } from "../components/logoPaths";
 
 // Attribution: the author (or a film's title) in the text color, the rest under it in `attr`
@@ -64,7 +66,7 @@ export function attributionLines({ source, category }, knownAuthors) {
 
 // Same lazy chunk the lookup uses. Without it (offline, never loaded) only the
 // check for an author-first source is lost.
-const loadAuthorNames = () => import("../data/localQuotes").then(m => authorNames(m.default)).catch(() => new Set());
+const loadAuthorNames = () => withDeadline(import("../data/localQuotes"), SHARE_IMAGE_ASSET_TIMEOUT_MS).then(m => authorNames(m.default)).catch(() => new Set());
 
 function wrapText(ctx, text, maxW) {
   const words = (text || "").split(" ");
@@ -90,10 +92,10 @@ export async function generateShareImage(q, styleName = "classic") {
 
   // Canvas text doesn't wait for a font to load, and nothing else on the page uses
   // Playfair, so ask for the exact faces or the first image comes out in Georgia.
-  await Promise.all([
+  // A font that doesn't arrive in time is drawn in the fallback instead.
+  await withDeadline(Promise.all([
     "italic 48px 'Playfair Display'", "bold 48px 'Playfair Display'", "500 40px 'Satoshi'", "400 32px 'Satoshi'",
-  ].map(f => document.fonts.load(f).catch(() => {})));
-  await document.fonts.ready;
+  ].map(f => document.fonts.load(f).catch(() => {}))).then(() => document.fonts.ready), SHARE_IMAGE_ASSET_TIMEOUT_MS).catch(() => {});
 
   // Use an offscreen canvas to measure text before deciding final height
   const measure = document.createElement("canvas");

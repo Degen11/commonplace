@@ -1,11 +1,13 @@
 import { useState, useRef, lazy, Suspense } from "react";
 import { TriangleAlert } from "lucide-react";
 import { pasteStyles as S } from "./inputPhaseStyles";
-import { apiRequest } from "../utils/api";
+import { importWithRetry } from "../utils/lazyLoad";
+import { fetchUrlPreview, NO_TEXT_MESSAGE } from "../utils/urlImport";
 
 // Lazy: the modal pulls in Base UI's Dialog (ModalShell), which the landing
 // page otherwise doesn't need on first load.
-const UrlPreviewModal = lazy(() => import("./UrlPreviewModal"));
+const loadPreviewModal = () => importWithRetry(() => import("./UrlPreviewModal"));
+const UrlPreviewModal = lazy(loadPreviewModal);
 
 export default function UrlImportPanel({ onLoad }) {
   const [url, setUrl] = useState("");
@@ -16,30 +18,37 @@ export default function UrlImportPanel({ onLoad }) {
   const [showModal, setShowModal] = useState(false);
   const lastUrlRef = useRef("");
 
-  const fetchUrl = async (trimmed, mode, { showLoading = false, openModal = false } = {}) => {
-    if (!trimmed) return;
-    if (showLoading) { setLoading(true); setError(null); }
+  const handleFetch = async () => {
+    const target = url.trim() || lastUrlRef.current;
+    if (!target || loading) return;
+    setLoading(true);
+    setError(null);
     try {
-      const data = await apiRequest("/api/fetch-url", { body: { url: trimmed, extractMode: mode } });
-      if (openModal && (!data.lines || data.lines.length === 0)) throw new Error("No text content found on that page");
-      lastUrlRef.current = trimmed;
-      setPreview(data);
-      if (openModal) setShowModal(true);
+      // The dialog's code comes down alongside the page, so it opens at once.
+      // Without it, take the whole page rather than nothing.
+      const [data, canPreview] = await Promise.all([
+        fetchUrlPreview(target, extractMode),
+        loadPreviewModal().then(() => true, () => false),
+      ]);
+      if (!data.lines?.length) throw new Error(NO_TEXT_MESSAGE);
+      if (canPreview) {
+        lastUrlRef.current = target;
+        setPreview(data);
+        setShowModal(true);
+      } else {
+        onLoad(data.lines.join("\n"));
+      }
     } catch (e) {
       setError(e.message);
-    } finally {
-      if (showLoading) setLoading(false);
     }
+    setLoading(false);
   };
 
-  const handleFetch = (modeOverride) => {
-    const trimmed = url.trim() || lastUrlRef.current;
-    fetchUrl(trimmed, modeOverride || extractMode, { showLoading: true, openModal: true });
-  };
-
-  const handleRefetch = (newMode) => {
+  // Rejects when it fails, so the dialog can say so and keep the old lines
+  const handleRefetch = async (newMode) => {
+    const data = await fetchUrlPreview(lastUrlRef.current, newMode);
     setExtractMode(newMode);
-    fetchUrl(lastUrlRef.current, newMode);
+    setPreview(data);
   };
 
   return (
@@ -73,7 +82,7 @@ export default function UrlImportPanel({ onLoad }) {
         />
         <button
           type="button"
-          onClick={() => handleFetch()}
+          onClick={handleFetch}
           disabled={loading || !url.trim()}
           style={S.urlButton}
         >

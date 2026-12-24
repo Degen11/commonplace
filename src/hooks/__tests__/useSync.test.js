@@ -6,13 +6,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 // useSync talks to /api/sync only through apiRequest — stub it so the hook's
 // real debounce, guards, mutation retry and error throttling all run.
-vi.mock("../../utils/api", () => ({ apiRequest: vi.fn() }));
+vi.mock("../../utils/api", async (importOriginal) => ({ ...await importOriginal(), apiRequest: vi.fn() }));
 
 import { apiRequest } from "../../utils/api";
 import useSync from "../useSync";
 import { useQuotesStore } from "../../stores/quotesStore";
 import {
-  SYNC_DEBOUNCE_MS, SYNC_ERROR_THROTTLE_MS, LS_DEVICE_ID, LS_SYNC_ENGAGED,
+  SYNC_DEBOUNCE_MS, SYNC_INDICATOR_DELAY_MS, SYNC_ERROR_THROTTLE_MS, LS_DEVICE_ID, LS_SYNC_ENGAGED,
 } from "../../config";
 
 // Long enough for every retry of a failing push (2s, 4s, 8s, 16s backoff)
@@ -66,7 +66,7 @@ describe("useSync — pull", () => {
 
     await act(async () => { await result.current.pull(); });
 
-    expect(apiRequest).toHaveBeenCalledWith("/api/sync", { headers: { "X-Device-Id": result.current.deviceId } });
+    expect(apiRequest).toHaveBeenCalledWith("/api/sync", expect.objectContaining({ headers: { "X-Device-Id": result.current.deviceId } }));
     expect(onCloudData).toHaveBeenCalledWith(cloud.quotes, ["Mine"], [{ id: "c1" }]);
     expect(localStorage.getItem(LS_SYNC_ENGAGED)).toBe("1");
     expect(useQuotesStore.getState().initialLoading).toBe(false);
@@ -102,6 +102,37 @@ describe("useSync — pull", () => {
 
     expect(useQuotesStore.getState().syncStatus).toBe("error");
     expect(useQuotesStore.getState().initialLoading).toBe(false);
+  });
+
+  it("a server error is a failed pull, not an empty cloud", async () => {
+    apiRequest.mockRejectedValue(Object.assign(new Error("Failed to load data"), { status: 500 }));
+    const { result } = setup();
+    await act(async () => { await result.current.pull(); });
+    expect(useQuotesStore.getState().syncStatus).toBe("error");
+    expect(useQuotesStore.getState().initialLoading).toBe(false);
+  });
+
+  it("gives up at once when offline, instead of waiting for a connection", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    apiRequest.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { result } = setup();
+    await act(async () => { await result.current.pull(); });
+    expect(useQuotesStore.getState().syncStatus).toBe("offline");
+    expect(useQuotesStore.getState().initialLoading).toBe(false);
+  });
+
+  it("after a failed pull, the next push pulls again first and then goes through", async () => {
+    apiRequest.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { result } = setup();
+    await act(async () => { await result.current.pull(); });
+    apiRequest.mockReset().mockResolvedValue({ quotes: [] });
+
+    act(() => { result.current.schedulePush([q("a")], [], [], []); });
+    await advance(SYNC_DEBOUNCE_MS);
+
+    expect(apiRequest.mock.calls[0][1].body).toBeUndefined();
+    expect(pushCalls()).toHaveLength(1);
+    expect(useQuotesStore.getState().syncStatus).toBe("synced");
   });
 
   it("a successful pull unlocks pushes", async () => {
@@ -213,6 +244,47 @@ describe("useSync — debounced push", () => {
   });
 });
 
+describe("useSync — status", () => {
+  it("only says saved once the server has confirmed it", async () => {
+    let confirm;
+    apiRequest.mockImplementation(() => new Promise(resolve => { confirm = resolve; }));
+    const { result } = setup();
+    await ready(result);
+    act(() => { result.current.schedulePush([q("a")], [], [], []); });
+
+    await advance(SYNC_DEBOUNCE_MS);
+    expect(useQuotesStore.getState().syncStatus).toBe("idle");
+    await advance(SYNC_INDICATOR_DELAY_MS);
+    expect(useQuotesStore.getState().syncStatus).toBe("syncing");
+    expect(useQuotesStore.getState().lastSynced).toBeNull();
+
+    await act(async () => { confirm({ ok: true }); });
+    expect(useQuotesStore.getState().syncStatus).toBe("synced");
+    expect(useQuotesStore.getState().lastSynced).toBeInstanceOf(Date);
+  });
+
+  it("follows the connection dropping and coming back", async () => {
+    apiRequest.mockResolvedValue({ ok: true });
+    const { result } = setup();
+    await ready(result);
+    act(() => { window.dispatchEvent(new Event("offline")); });
+    expect(useQuotesStore.getState().syncStatus).toBe("offline");
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect(useQuotesStore.getState().syncStatus).toBe("idle"); // nothing to send
+  });
+
+  it("doesn't retry a request the server refused", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    apiRequest.mockRejectedValue(Object.assign(new Error("Too many quotes after merge"), { status: 400 }));
+    const { result } = setup();
+    await ready(result);
+    act(() => { result.current.schedulePush([q("a")], [], [], []); });
+    await advance(ALL_RETRIES_MS);
+    expect(pushCalls()).toHaveLength(1);
+    expect(useQuotesStore.getState().syncStatus).toBe("error");
+  });
+});
+
 describe("useSync — push failures", () => {
   async function failPush(result) {
     act(() => { result.current.schedulePush([q("a")], [], [], []); });
@@ -252,18 +324,18 @@ describe("useSync — push failures", () => {
 
     await failPush(result);
     expect(onSyncError).toHaveBeenCalledTimes(1);
-    expect(onSyncError).toHaveBeenLastCalledWith("Couldn't back up to cloud — will retry on next change.");
+    expect(onSyncError).toHaveBeenLastCalledWith("Couldn't back up to the cloud. Your quotes are still saved in this browser.");
 
     // A second failure inside the throttle window is not surfaced
     await failPush(result);
     expect(onSyncError).toHaveBeenCalledTimes(1);
 
     // Once the window passes, the next failure is surfaced — and since it's
-    // no longer the first in a row, with the "unavailable" wording
+    // no longer the first in a row, with the "isn't working" wording
     await advance(SYNC_ERROR_THROTTLE_MS);
     await failPush(result);
     expect(onSyncError).toHaveBeenCalledTimes(2);
-    expect(onSyncError).toHaveBeenLastCalledWith("Cloud backup unavailable — your data is saved locally.");
+    expect(onSyncError).toHaveBeenLastCalledWith("Cloud backup isn't working right now. Your quotes are still saved in this browser.");
   });
 
   it("a success resets the consecutive-failure count", async () => {
@@ -282,7 +354,7 @@ describe("useSync — push failures", () => {
     await advance(SYNC_ERROR_THROTTLE_MS);
     await failPush(result);
     expect(onSyncError).toHaveBeenCalledTimes(2);
-    expect(onSyncError).toHaveBeenLastCalledWith("Couldn't back up to cloud — will retry on next change.");
+    expect(onSyncError).toHaveBeenLastCalledWith("Couldn't back up to the cloud. Your quotes are still saved in this browser.");
   });
 
   it("re-pushes the latest payload when the browser comes back online", async () => {

@@ -12,6 +12,7 @@ import { DEFAULT_CATEGORIES } from "../data/constants";
 import { pluralize } from "../utils/helpers";
 import { loadString, saveString, removeFromStorage } from "../utils/storage";
 import { smartSplit } from "../utils/textFormatting";
+import { importWithRetry } from "../utils/lazyLoad";
 import {
   DRAFT_SAVE_DEBOUNCE_MS,
   LS_DRAFT,
@@ -23,12 +24,22 @@ import {
 import InputPhase from "./InputPhase";
 import ProcessingPhase from "./ProcessingPhase";
 import SectionErrorBoundary from "./SectionErrorBoundary";
+import ResultsSkeleton from "./ResultsSkeleton";
+import SharedLinkScreen from "./SharedLinkScreen";
+import LoadingOverlay from "./LoadingOverlay";
 import TooltipLayer from "./TooltipLayer";
 
-const ResultsPhase = lazy(() => import("./ResultsPhase"));
+const loadResults = () => importWithRetry(() => import("./ResultsPhase"));
+const loadDupeModal = () => importWithRetry(() => import("./DupeModal"));
+const loadReviewModal = () => importWithRetry(() => import("./EntryReviewModal"));
+const ResultsPhase = lazy(loadResults);
 const OnboardingModal = lazy(() => import("./OnboardingModal"));
-const DupeModal = lazy(() => import("./DupeModal"));
-const EntryReviewModal = lazy(() => import("./EntryReviewModal"));
+const DupeModal = lazy(loadDupeModal);
+const EntryReviewModal = lazy(loadReviewModal);
+
+// Fetch code ahead of the moment it's needed. A failure here doesn't matter:
+// it's asked for again when it's really wanted.
+const prefetch = (...loaders) => loaders.forEach(load => load().catch(() => {}));
 
 export default function Commonplace() {
   const { showToast } = useToastContext();
@@ -39,6 +50,7 @@ export default function Commonplace() {
   const customCats = useQuotesStore(s => s.customCats);
   const setCustomCats = useQuotesStore(s => s.setCustomCats);
   const initialLoading = useQuotesStore(s => s.initialLoading);
+  const sharedLink = useQuotesStore(s => s.sharedLink);
   const trackDeletion = useQuotesStore(s => s.trackDeletion);
   const untrackDeletion = useQuotesStore(s => s.untrackDeletion);
   const collections = useQuotesStore(s => s.collections);
@@ -52,10 +64,10 @@ export default function Commonplace() {
   const [phase, setPhase]         = useState(() => quotes.length > 0 ? "results" : "input");
   const [rawInput, setRawInput]   = useState(() => loadString(LS_DRAFT, ""));
 
-  const processing = useProcessing({ quotes, setQuotes, allCats, goPhase: setPhase });
+  const processing = useProcessing({ quotes, setQuotes, allCats, goPhase: setPhase, showToast });
   const {
     isProcessing, processingDone, progress, identifiedFeed,
-    apiError, failedEntries,
+    apiError, failedEntries, isRetrying,
     stats,
     pendingDupes, dupeDecisions, setDupeDecision,
     formattingEnabled, setFormattingEnabled,
@@ -72,7 +84,10 @@ export default function Commonplace() {
     handleFileImport,
   } = useQuoteActions({ quotes, setQuotes, allCats, showToast, identifyBatch, trackDeletion, untrackDeletion, cleanCollectionRefs, collections, addToCollection });
 
-  const { dark, cycleTheme: toggleTheme, themeMode } = useTheme({ landing: phase === "input" });
+  // A shared link has its own loading and error screen instead of the landing page
+  const openingShared = sharedLink.status !== "idle";
+
+  const { dark, cycleTheme: toggleTheme, themeMode } = useTheme({ landing: phase === "input" && !openingShared });
   const [inputTab, setInputTab]               = useState("paste");
   const [isDragOver, setIsDragOver]           = useState(false);
   const [importedFileName, setImportedFileName] = useState(null);
@@ -106,10 +121,22 @@ export default function Commonplace() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [phase, processingDone]);
 
+  // The dialogs that can follow "Organize", once there's something to organize
+  const hasDraft = !!rawInput.trim();
   useEffect(() => {
+    if (hasDraft) prefetch(loadReviewModal, loadDupeModal);
+  }, [hasDraft]);
+
+  // Results come next, so have their code ready by the time the work is done
+  useEffect(() => {
+    if (phase === "processing") prefetch(loadResults);
+  }, [phase]);
+
+  useEffect(() => {
+    if (openingShared) return; // the page already has the collection's own title
     const baseTitle = "Commonplace";
     if (phase === "processing" && progress) {
-      document.title = `(${progress.done}/${progress.total}) Organizing... \u2014 ${baseTitle}`;
+      document.title = `(${progress.done}/${progress.total}) Organizing\u2026 \u2014 ${baseTitle}`;
     } else if (quotes.length > 0) {
       document.title = `(${quotes.length}) ${baseTitle}`;
     } else if (phase === "input") {
@@ -120,7 +147,7 @@ export default function Commonplace() {
     } else {
       document.title = baseTitle;
     }
-  }, [quotes, phase, progress]);
+  }, [quotes, phase, progress, openingShared]);
 
   const [pendingReview, setPendingReview] = useState(null);
 
@@ -148,6 +175,24 @@ export default function Commonplace() {
 
   const handleReviewCancel = () => {
     setPendingReview(null);
+  };
+
+  const handleCancelProcessing = () => {
+    const { saved, left, toResults, addRest } = cancelProcessing();
+    // Back on the landing page the text is still in the box, so nothing is lost
+    if (!toResults || left === 0) return;
+    showToast(
+      saved > 0
+        ? `Stopped. Saved ${pluralize(saved, "quote")}, ${left} not identified yet.`
+        : `Stopped before anything was identified.`,
+      saved > 0 ? "Save the rest too" : "Save them anyway",
+      addRest,
+    );
+  };
+
+  const handleRetryFailed = async () => {
+    const fixed = await retryFailed();
+    if (fixed > 0) showToast(`Identified ${pluralize(fixed, "quote")}`, null, null, "success");
   };
 
   const importCollections = (imported) => {
@@ -188,25 +233,40 @@ export default function Commonplace() {
       <TooltipLayer />
       <SpeedInsights />
 
+      <SectionErrorBoundary fallback={null}>
       <Suspense fallback={null}>
         {/* Shown on first arrival at results, not on the landing page — it explains
             confidence levels and collections, which only mean something once
             there's something on screen to point at. */}
         {phase === "results" && <OnboardingModal />}
-        <DupeModal
-          pendingDupes={pendingDupes}
-          dupeDecisions={dupeDecisions}
-          setDupeDecision={setDupeDecision}
-          onContinue={handleDupesContinue}
-        />
-        {pendingReview && (
+      </Suspense>
+      </SectionErrorBoundary>
+
+      {/* If either dialog can't load, carry on with its default answer
+          (skip duplicates, take every entry) instead of dropping the paste */}
+      {pendingDupes.length > 0 && (
+        <SectionErrorBoundary fallback={null} onError={handleDupesContinue}>
+        <Suspense fallback={<LoadingOverlay />}>
+          <DupeModal
+            pendingDupes={pendingDupes}
+            dupeDecisions={dupeDecisions}
+            setDupeDecision={setDupeDecision}
+            onContinue={handleDupesContinue}
+          />
+        </Suspense>
+        </SectionErrorBoundary>
+      )}
+      {pendingReview && (
+        <SectionErrorBoundary fallback={null} onError={() => handleReviewConfirm(pendingReview, false)}>
+        <Suspense fallback={<LoadingOverlay />}>
           <EntryReviewModal
             lines={pendingReview}
             onConfirm={handleReviewConfirm}
             onCancel={handleReviewCancel}
           />
-        )}
-      </Suspense>
+        </Suspense>
+        </SectionErrorBoundary>
+      )}
 
       {/* reducedMotion="user" — disables motion/react transforms when the OS requests reduced motion */}
       <MotionConfig reducedMotion="user">
@@ -215,8 +275,15 @@ export default function Commonplace() {
           It would fade out the prerendered landing markup the moment React
           replaces it (see main.jsx); later phase changes still animate. */}
       <AnimatePresence mode="wait" initial={false}>
+      {/* ── Shared link, on its way or failed ── */}
+      {phase === "input" && openingShared && (
+        <motion.div key="shared" variants={phaseVariants} initial="initial" animate="animate" exit="exit">
+          <SharedLinkScreen sharedLink={sharedLink} />
+        </motion.div>
+      )}
+
       {/* ── Input phase ── */}
-      {phase === "input" && (
+      {phase === "input" && !openingShared && (
         <motion.div key="input" variants={phaseVariants} initial="initial" animate="animate" exit="exit">
         <SectionErrorBoundary name="Input">
           <InputPhase
@@ -244,7 +311,7 @@ export default function Commonplace() {
             identifiedFeed={identifiedFeed}
             customCats={customCats}
             processingDone={processingDone}
-            onCancel={cancelProcessing}
+            onCancel={handleCancelProcessing}
             onSkipToResults={skipToResults}
             stats={stats}
           />
@@ -255,12 +322,14 @@ export default function Commonplace() {
       {/* ── Results phase ── */}
       {phase === "results" && (
         <motion.div key="results" variants={phaseVariants} initial="initial" animate="animate" exit="exit">
-          <Suspense fallback={null}>
+          <SectionErrorBoundary name="Your library">
+          <Suspense fallback={<ResultsSkeleton />}>
           <ResultsPhase
             apiError={apiError}
             failedEntries={failedEntries}
             stats={stats}
-            retryFailed={retryFailed}
+            retryFailed={handleRetryFailed}
+            isRetrying={isRetrying}
             dismissApiError={dismissApiError}
             dismissStats={dismissStats}
             processEntries={processEntries}
@@ -280,6 +349,7 @@ export default function Commonplace() {
             onClearReset={clearParentState}
           />
           </Suspense>
+          </SectionErrorBoundary>
         </motion.div>
       )}
       </AnimatePresence>

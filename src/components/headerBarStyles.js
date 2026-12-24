@@ -14,6 +14,10 @@ export const headerStyles = {
   // Mobile: collection title doubles as the collection switcher
   collectionSwitch:{display:"inline-flex",alignItems:"center",gap:6,padding:0,border:"none",background:"none",cursor:"pointer",fontFamily:"inherit",textAlign:"left",color:"var(--cp-text)"},
 
+  // The same switch in the phone's sticky header
+  miniTitle:{gap:4,minWidth:0,fontSize:17,fontWeight:700,letterSpacing:"-0.02em"},
+  miniTitleText:{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"},
+
   title:{color:"var(--cp-text-secondary)"},
 
   addMoreBtnActive:{background:"var(--cp-bg-tab)",color:"var(--cp-text)",borderColor:"var(--cp-border)"},

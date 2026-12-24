@@ -8,6 +8,8 @@ import { CLR_GREEN } from "./styles";
 
 export default function SyncPill({ syncStatus, lastSynced, onManualSync, onOpenSync, pillStyles }) {
   const [hovered, setHovered] = useState(false);
+  // A tap counts as both hover and focus, which left the tip stuck on screen
+  const show = () => { if (!window.matchMedia?.("(hover: none)")?.matches) setHovered(true); };
 
   if (syncStatus === "idle") return null;
 
@@ -64,14 +66,15 @@ export default function SyncPill({ syncStatus, lastSynced, onManualSync, onOpenS
 
   return (
     <Pill
+      className={interactive ? "tap-area" : undefined}
       style={style}
       aria-live="polite"
       aria-atomic="true"
       {...(interactive ? { type: "button", "aria-label": ariaLabel } : {})}
       onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
+      onMouseEnter={show}
       onMouseLeave={() => setHovered(false)}
-      onFocus={() => setHovered(true)}
+      onFocus={show}
       onBlur={() => setHovered(false)}
     >
       {isError && <RefreshCw size={10} strokeWidth={2} />}

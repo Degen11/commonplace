@@ -50,17 +50,18 @@ export function CategoryOption({ name, customCats, isCurrent }) {
 }
 
 // ── Inline category picker. `align` is the edge it lines up with: the table's
-// category column is on the right, so it opens inward from there ──
-export function InlineCategorySelect({ current, allCats, onSave, onCancel, customCats, align = "left" }) {
+// category column is on the right, so it opens inward from there. `inSheet`
+// drops the menu box: the bottom sheet around it is the box, and closes itself ──
+export function InlineCategorySelect({ current, allCats, onSave, onCancel, customCats, align = "left", inSheet = false }) {
   const boxRef = useRef(null);
 
   useEffect(() => {
     const handleKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } };
-    const handleClick = (e) => { if (boxRef.current && !boxRef.current.contains(e.target)) onCancel(); };
+    const handleClick = (e) => { if (!inSheet && boxRef.current && !boxRef.current.contains(e.target)) onCancel(); };
     document.addEventListener("keydown", handleKey);
     document.addEventListener("mousedown", handleClick);
     return () => { document.removeEventListener("keydown", handleKey); document.removeEventListener("mousedown", handleClick); };
-  }, [onCancel]);
+  }, [onCancel, inSheet]);
 
   return (
     <div
@@ -68,10 +69,11 @@ export function InlineCategorySelect({ current, allCats, onSave, onCancel, custo
       onClick={e => e.stopPropagation()}
       style={{
         ...styles.catMenu, gridTemplateRows: catMenuRows(allCats.length),
-        maxWidth: "calc(100vw - 68px)", // stays inside a phone card
-        position: "absolute", top: "calc(100% + 4px)", [align]: 0, zIndex: Z.DROPDOWN,
-        background: "var(--cp-bg-card)", border: "1px solid var(--cp-border)", borderRadius: 6,
-        boxShadow: "var(--cp-shadow-md)", padding: 4, animation: "slideD .12s ease",
+        ...(inSheet ? { width: "100%", maxWidth: "none", maxHeight: "none", padding: "4px 0" } : {
+          position: "absolute", top: "calc(100% + 4px)", [align]: 0, zIndex: Z.DROPDOWN,
+          background: "var(--cp-bg-card)", border: "1px solid var(--cp-border)", borderRadius: 6,
+          boxShadow: "var(--cp-shadow-md)", padding: 4, animation: "slideD .12s ease",
+        }),
       }}
     >
       {[...allCats].sort((a, b) => a.localeCompare(b)).map(c => (
@@ -80,7 +82,7 @@ export function InlineCategorySelect({ current, allCats, onSave, onCancel, custo
           className="dd-opt"
           aria-current={c === current ? "true" : undefined}
           onClick={() => onSave(c)}
-          style={{ ...styles.catOpt, ...(c === current ? { fontWeight: 500, color: "var(--cp-text)" } : {}) }}
+          style={{ ...styles.catOpt, ...(inSheet ? { fontSize: 15 } : {}), ...(c === current ? { fontWeight: 500, color: "var(--cp-text)" } : {}) }}
         >
           <CategoryOption name={c} customCats={customCats} isCurrent={c === current} />
         </button>

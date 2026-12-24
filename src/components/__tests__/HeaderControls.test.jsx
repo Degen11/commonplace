@@ -148,13 +148,20 @@ describe("MiniHeader", () => {
     expect(screen.queryByText("Export")).toBeNull();
   });
 
-  it("mobile: menu contains theme item and export section; hides shortcuts", () => {
-    const props = miniProps({ isMobile: true, exportDropdownContent: <div>export-content</div> });
+  it("mobile: shows the open collection, search and export in the bar, with no export or shortcuts in the menu", () => {
+    const onOpenCollections = vi.fn();
+    const onSearch = vi.fn();
+    const props = miniProps({ isMobile: true, exportDropdownContent: <div>export-content</div>, collectionTitle: "Stoics", onOpenCollections, onSearch });
     render(<MiniHeader {...props} />);
+    expect(screen.getByText("export-content")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stoics, switch collection" }));
+    expect(onOpenCollections).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(onSearch).toHaveBeenCalled();
+
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(screen.getByText("Actions")).toBeTruthy();
-    expect(screen.getByText("Export")).toBeTruthy();
-    expect(screen.getByText("export-content")).toBeTruthy();
+    expect(screen.queryByText("Export")).toBeNull();
     expect(screen.queryByText("Keyboard shortcuts")).toBeNull();
   });
 

@@ -136,6 +136,7 @@ function CollectionRow({
   return (
     <div
       ref={setNodeRef}
+      className={isMobileSheet ? "sidebar-row" : undefined}
       style={{
         display: "flex", alignItems: "center", gap: 8,
         padding: "7px 8px", borderRadius: 6, cursor: "pointer",
@@ -151,7 +152,8 @@ function CollectionRow({
       <Popover.Root open={iconPickerId === c.id} onOpenChange={(open) => { if (!open) setIconPickerId(null); }}>
         <Popover.Trigger
           render={<span />}
-          className="ui-tip"
+          nativeButton={false}
+          className="ui-tip tap-area"
           data-tip="Change icon"
           aria-label="Change icon"
           style={{ display: "flex", alignItems: "center", flexShrink: 0, cursor: "pointer" }}
@@ -442,6 +444,7 @@ export default function CollectionsSidebar({
   return (
     <motion.div
       key="expanded"
+      className={isMobileSheet ? "coll-sheet" : undefined}
       initial={isMobileSheet ? false : { width: 48, opacity: 0 }}
       animate={isMobileSheet ? { opacity: 1 } : { width: 220, opacity: 1, transition: { width: { type: "spring", stiffness: 400, damping: 30 }, opacity: { duration: 0.15, delay: 0.05 } } }}
       style={expandedStyle}
@@ -510,6 +513,7 @@ export default function CollectionsSidebar({
       {/* All Quotes */}
       <div style={{ padding: "2px 8px 2px 0" }}>
         <button
+          className={isMobileSheet ? "sidebar-row" : undefined}
           onClick={() => setActiveCollectionId(null)}
           style={{
             display: "flex", alignItems: "center", gap: 8, width: "100%",

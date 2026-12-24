@@ -30,7 +30,7 @@ export default function ShortcutsModal({ onClose }) {
       onClose={onClose}
       popupStyle={{
         background: "var(--cp-bg-card)", borderRadius: 6, padding: 0,
-        maxWidth: "min(90vw, 420px)", width: "100%", overflow: "hidden",
+        maxWidth: "min(90vw, 420px)", width: "100%",
       }}
     >
       <div style={{

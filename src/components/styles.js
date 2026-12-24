@@ -110,7 +110,16 @@ export const baseCSS = `
   html.dark{${DARK_TOKENS}}
   @media(prefers-color-scheme:dark){html:not(.light){${DARK_TOKENS}}}
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--cp-bg);color:var(--cp-text);font-family:'Satoshi',-apple-system,sans-serif}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  body{background:var(--cp-bg);color:var(--cp-text);font-family:'Satoshi',-apple-system,sans-serif;overflow-wrap:break-word}
+  /* Quote text: "anywhere", unlike break-word, also shrinks min-content, so one
+     long link can't widen the list and the page with it. Not on buttons, which
+     would then break mid-word when space is tight. */
+  .qcard,.qrow{overflow-wrap:anywhere}
+  .qcard button,.qrow button{overflow-wrap:break-word}
+  /* Buttons have their own :active feedback, and don't need the double-tap zoom delay */
+  a,button,label,summary,select,[role="button"],[role="menuitem"],[role="checkbox"]{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  .modal-popup{overscroll-behavior:contain}
 
   /* Smooth theme transition — CSS custom property crossfade (fallback when View Transitions unavailable).
      Deliberately NOT applied to :root/html itself — that's the root scrolling element, and giving it a
@@ -139,6 +148,7 @@ export const baseCSS = `
   @keyframes tpDot{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
   @keyframes bulkSlideUp{0%{opacity:0;transform:translateY(100%) scale(0.97)}50%{opacity:1;transform:translateY(-5px) scale(1.01)}75%{transform:translateY(1px) scale(1)}100%{transform:translateY(0) scale(1)}}
   @keyframes overlayFade{from{opacity:0}to{opacity:1}}
+  @keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
   @keyframes exitFade{to{opacity:0}}
   @keyframes spin{to{transform:rotate(360deg)}}
   @keyframes menuIn{0%{opacity:0;transform:scale(.92) translateY(-2px)}60%{opacity:1;transform:scale(1.01)}100%{opacity:1;transform:scale(1)}}
@@ -639,7 +649,9 @@ export const baseCSS = `
   @media(max-width:640px){
     .hdr-btn{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
     .view-btn{min-height:44px;min-width:44px}
-    .cat-pill{min-height:36px;padding:6px 12px !important}
+    /* The row's own 10px padding holds the rest of a 44px target */
+    .cat-pill{position:relative;min-height:36px;padding:6px 12px !important}
+    .cat-pill::before{content:"";position:absolute;inset:-5px 0}
     .check-div{display:flex;align-items:center;justify-content:center}
     .act-btn{min-height:44px;min-width:44px}
 
@@ -657,16 +669,35 @@ export const baseCSS = `
     .cat-pill{scroll-snap-align:start}
 
     /* Prevent text selection on interactive mobile elements */
-    .qcard,.qrow,.cat-pill,.hdr-btn{-webkit-user-select:none;user-select:none}
+    .qcard,.qrow,.cat-pill,.hdr-btn{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 
     /* Tighter wrap padding on mobile */
     .cp-wrap{padding-left:max(16px,env(safe-area-inset-left)) !important;padding-right:max(16px,env(safe-area-inset-right)) !important}
 
-    /* Sort dropdown full width on mobile */
-    .mobile-sort-drop{left:auto !important;right:0 !important;min-width:180px !important}
+    /* Dialogs dock to the bottom edge as sheets, above the keyboard (--kb, see
+       useKeyboardInset). No backdrop blur: animating one drops frames on phones. */
+    .modal-backdrop{backdrop-filter:none !important;-webkit-backdrop-filter:none !important;animation:overlayFade .2s ease-out !important}
+    .modal-wrap{align-items:flex-end !important;padding:0 !important;bottom:var(--kb,0px) !important;animation:sheetUp .3s cubic-bezier(0.16,1,0.3,1) !important}
+    .modal-popup{width:100% !important;max-width:none !important;max-height:calc(100dvh - var(--kb,0px) - env(safe-area-inset-top) - 24px) !important;border-radius:12px 12px 0 0 !important}
+    .modal-popup::after{content:"";display:block;flex:none;height:env(safe-area-inset-bottom)}
+    .stats-panel{border:none !important;border-radius:0 !important;box-shadow:none !important;animation:none !important}
+    .export-menu{max-height:min(var(--available-height),620px) !important}
+    .dupe-entry{flex-direction:column;align-items:stretch !important;gap:12px !important}
+    .dupe-actions{width:100%}
+    .dupe-actions button{flex:1 1 auto;justify-content:center;padding:8px 12px !important}
 
-    /* BulkBar responsive — allow wrapping on mobile */
-    .bulk-bar-mobile{flex-wrap:wrap !important;width:calc(100vw - 16px) !important;gap:2px !important;padding:6px !important;bottom:8px !important}
+    /* Forms inside a bottom sheet: thumb-sized fields and buttons */
+    .sheet-form :is(input:not([type=file]),select,button:not([role=switch],.sheet-chip)){min-height:44px}
+    .sheet-form .sheet-chip{min-height:36px}
+    .sheet-form [role=switch]{min-height:32px}
+    .sheet-form select{flex:1}
+
+    /* Collections sheet: rows as tall as each other, text as large as the cards' */
+    .coll-sheet .sidebar-row{min-height:48px;font-size:15px !important}
+    .coll-sheet .sidebar-row>span{font-size:inherit !important}
+    .coll-sheet .sidebar-icon-btn{width:44px !important;height:44px !important;margin:-10px 0}
+
+    .bulk-bar-mobile{flex-wrap:nowrap !important;width:calc(100vw - 16px) !important;gap:2px !important;padding:6px !important;bottom:8px !important}
   }
 
   /* Touch-only devices (phones and tablets alike): hover styles above are gated
@@ -679,6 +710,7 @@ export const baseCSS = `
     .coll-hover{display:none !important}
     .coll-count{opacity:1 !important}
     .edit-hint{opacity:0.4 !important}
+    .kb-hint{display:none}
     .qcard .ca{opacity:1 !important}
   }
 
@@ -700,28 +732,32 @@ export const baseCSS = `
      checkboxes get an invisible ::before hit area so the layout doesn't shift;
      rows in menus and the mobile bulk bar grow for real. */
   @media(pointer:coarse){
-    .check-div,.checkbox-visual,.overflow-btn,.attention-dismiss,.bar-dismiss,.cards-mobile .inline-cat{position:relative}
+    /* Under 16px, iOS zooms the page in when a field takes focus. Covers phones on their side and tablets too. */
+    input,select,textarea{font-size:16px !important}
+    .check-div,.checkbox-visual,.overflow-btn,.attention-dismiss,.bar-dismiss,.tap-area,.cards-mobile .inline-cat{position:relative}
     .cards-mobile .inline-cat::before{content:"";position:absolute;inset:-5px -6px -12px}
     .export-scope,.review-chip,.review-btn{min-height:44px}
     .check-div::before{content:"";position:absolute;inset:-11px}
     .checkbox-visual::before{content:"";position:absolute;inset:-14px}
-    .overflow-btn::before,.attention-dismiss::before,.bar-dismiss::before{content:"";position:absolute;inset:min(0px,calc((44px - 100%) / -2))}
+    .overflow-btn::before,.attention-dismiss::before,.bar-dismiss::before,.tap-area::before{content:"";position:absolute;inset:min(0px,calc((44px - 100%) / -2))}
     .add-cat-btn{min-height:44px !important;min-width:44px !important}
-    .overflow-menu-item,.overflow-menu-item-destructive,.hdr-overflow-item,.dd-opt{min-height:44px}
+    .overflow-menu-item,.overflow-menu-item-destructive,.hdr-overflow-item,.hdr-overflow-destructive,.dd-opt{min-height:44px !important}
+    .modal-popup :is(.confirm-cancel,.confirm-yes,.edit-cancel,.hov-accent-solid,.hov-accent-tint,.hov-danger-tint,.hov-neutral-tint,.modal-btn){min-height:44px}
     .filter-chip,.reset-btn,.clear-filters-btn,.load-more-btn,.sidebar-field-btn{min-height:44px}
     .bulk-bar-mobile button,.bulk-bar-mobile select{min-height:44px}
   }
 
-  /* Small phones (iPhone SE etc) */
-  @media(max-width:375px){
-    .cat-pill{font-size:11px !important;padding:5px 8px !important;min-height:32px}
-  }
   /* The narrowest phones: keep the results bar on one line */
-  @media(max-width:359px){
+  /* The bar stays one row: when "Saved" arrives it must not push the page down */
+  @media(max-width:640px){
     .top-bar,.top-bar>div{flex-wrap:nowrap !important;gap:2px !important}
-    .top-bar h1 svg:last-child{width:auto;height:15px}
+  }
+  @media(max-width:389px){.top-bar h1 svg:last-child{width:auto;height:17px}}
+  @media(max-width:359px){
+    .top-bar h1 svg:last-child{width:auto;height:14px}
     .lp-footer{column-gap:12px !important}
     .lp-scrap-quote{font-size:14px}
+    .bulk-cat-label,.add-tab svg{display:none}
   }
 
   /* Reduced motion — collapse all CSS animations/transitions to near-instant.
@@ -796,6 +832,8 @@ export const styles = {
 
   // Mobile: thumb-reach "Add quotes" button, bottom right
   addFab:{position:"fixed",right:"calc(16px + env(safe-area-inset-right))",bottom:"calc(20px + env(safe-area-inset-bottom))",height:52,padding:"0 22px 0 18px",border:"none",borderRadius:999,background:CP_ACCENT,color:CP_ACCENT_ON,fontSize:15,fontWeight:500,fontFamily:"inherit",display:"inline-flex",alignItems:"center",gap:8,boxShadow:"0 6px 20px rgba(30,42,56,0.28)",cursor:"pointer",zIndex:Z.OVERLAY},
+  addFabRound:{width:52,height:52,padding:0,justifyContent:"center",borderRadius:"50%"},
+  skeletonCard:{display:"flex",flexDirection:"column",gap:8,padding:16,marginBottom:12,border:"1px solid var(--cp-border)",borderRadius:6,background:"var(--cp-bg-card)"},
   exportBtn:btnSm,
   addMoreBtn:{...btnSm,display:"inline-flex",alignItems:"center",gap:5,border:`1px solid ${CP_ACCENT}`,background:CP_ACCENT,color:CP_ACCENT_ON},
   statsBtn:btnSm,
@@ -810,7 +848,7 @@ export const styles = {
   statsPanel:{background:"var(--cp-bg-panel)",border:"1px solid var(--cp-border)",borderRadius:6,padding:20,margin:0,animation:"slideD .25s ease",boxShadow:"0 8px 32px rgba(0,0,0,.12)"},
 
   // Dupe modal — #9 removed shadow (overlay provides depth)
-  dupeModalBox:{background:"var(--cp-bg-card)",borderRadius:6,padding:0,maxWidth:"min(90vw, 560px)",width:"100%",overflow:"clip",fontFamily:FONT_SANS,maxHeight:"85vh",display:"flex",flexDirection:"column"},
+  dupeModalBox:{background:"var(--cp-bg-card)",borderRadius:6,padding:0,maxWidth:"min(90vw, 560px)",width:"100%",overflow:"clip",fontFamily:FONT_SANS,maxHeight:"85dvh",display:"flex",flexDirection:"column"},
   dupeModalHeader:{padding:"18px 20px 14px",borderBottom:"1px solid var(--cp-border)"},
   dupeModalTitle:{fontSize:16,fontWeight:700,color:"var(--cp-text-secondary)",marginBottom:4,fontFamily:FONT_SANS},
   dupeModalSub:{fontSize:13,color:"var(--cp-text-muted)",fontFamily:FONT_SANS},

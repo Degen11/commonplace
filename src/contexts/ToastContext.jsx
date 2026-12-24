@@ -14,7 +14,8 @@ export function ToastProvider({ children }) {
         position="bottom-center"
         // Sonner's defaults (24px, 16px under 600px wide) ignore the home bar
         offset={{ bottom: "calc(24px + env(safe-area-inset-bottom))" }}
-        mobileOffset={{ bottom: "calc(16px + env(safe-area-inset-bottom))" }}
+        // On phones, sit above the Add button and the bulk bar rather than on them
+        mobileOffset={{ bottom: "calc(84px + env(safe-area-inset-bottom))" }}
         toastOptions={{
           style: {
             background: "var(--cp-toast-bg)",

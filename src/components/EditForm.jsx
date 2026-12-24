@@ -77,6 +77,7 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
 
   return (
     <div
+      className={isMobile ? "sheet-form" : undefined}
       style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: inCard ? 8 : 0 }}
       onClick={e => e.stopPropagation()}
     >
@@ -90,7 +91,8 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onSave(q.id, text, source, category); }
         }}
         aria-label="Quote text"
-        autoFocus={!(inline && missingSource)}
+        // On a phone the keyboard would cover half the sheet before you pick a field
+        autoFocus={!isMobile && !(inline && missingSource)}
       />
 
       <div style={{
@@ -169,15 +171,15 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
         />
         <select
           aria-label="Category"
-          style={{ ...editFormStyles.category, ...(isMobile ? { height: 40, padding: "0 26px 0 10px" } : {}) }}
+          style={{ ...editFormStyles.category, ...(isMobile ? { flex: "1 0 100%", margin: 0 } : {}) }}
           value={category}
           onChange={e => setCategory(e.target.value)}
           onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}
         >
           {allCats.map(c => <option key={c} value={c}>{c}</option>)}
         </select>
-        <button className="edit-cancel" style={{ ...editFormStyles.cancel, ...(isMobile ? { padding: "8px 12px", fontSize: 14, minHeight: 40 } : {}) }} onClick={onCancel}>Cancel</button>
-        <button className="edit-save" style={{ ...editFormStyles.save, ...(isMobile ? { padding: "8px 16px", fontSize: 14, minHeight: 40 } : {}) }} onClick={() => onSave(q.id, text, source, category)}>Save</button>
+        <button className="edit-cancel" style={{ ...editFormStyles.cancel, ...(isMobile ? { flex: 1, fontSize: 15, border: "1px solid var(--cp-border)", color: "var(--cp-text)" } : {}) }} onClick={onCancel}>Cancel</button>
+        <button className="edit-save" style={{ ...editFormStyles.save, ...(isMobile ? { flex: 1, fontSize: 15 } : {}) }} onClick={() => onSave(q.id, text, source, category)}>Save</button>
       </div>
 
     </div>

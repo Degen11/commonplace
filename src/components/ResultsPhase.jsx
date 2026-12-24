@@ -339,7 +339,7 @@ export default function ResultsPhase({
   useEffect(() => {
     const h = e => {
       if (editingId) {
-        const clickedInside = e.target.closest('.qrow, .qcard, textarea, input, button, select');
+        const clickedInside = e.target.closest('.qrow, .qcard, .react-modal-sheet-container, textarea, input, button, select');
         if (!clickedInside) {
           setEditingId(null);
         }
@@ -621,7 +621,7 @@ export default function ResultsPhase({
     showToast(`Exported ${pluralize(colQuotes.length, "quote")} from "${col.name}" as CSV`, null, null, "success");
   };
 
-  const makeExportDropdown = (triggerStyle, triggerClassName, triggerTip, triggerContent, triggerLabel) => (
+  const makeExportDropdown = (triggerStyle, triggerClassName, triggerTip, triggerContent, triggerLabel, onScreen = true) => (
     <ExportDropdown
       quotes={quotes}
       activeCollection={activeCollection}
@@ -629,7 +629,8 @@ export default function ResultsPhase({
       selected={selected}
       hasActiveFilters={hasActiveFilters}
       showToast={showToast}
-      open={showExport}
+      // The header and the sticky header each have one, and share the open state
+      open={showExport && onScreen}
       onOpenChange={setShowExport}
       collections={collections}
       triggerStyle={triggerStyle}
@@ -639,6 +640,27 @@ export default function ResultsPhase({
       triggerLabel={triggerLabel}
     />
   );
+
+  const addPanel = (
+    <AddMorePanel
+      addMoreInput={addMoreInput} setAddMoreInput={setAddMoreInput}
+      addMoreFormatting={addMoreFormatting} setAddMoreFormatting={setAddMoreFormatting}
+      addMoreRef={addMoreRef}
+      onAddMore={handleAddMore}
+      onQuickAdd={handleQuickAdd}
+      onCancel={() => { setShowAddMore(false); setAddMoreInput(""); }}
+      allCats={allCats}
+      onFileImport={(file, setter, nameSetter) => handleFileImport(file, setter, nameSetter, importCollections)}
+      existingCount={quotes.length}
+      isMobile={isMobile}
+    />
+  );
+
+  // The search field lives in the toolbar at the top, so go there first
+  const handleMobileSearch = () => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    window.dispatchEvent(new CustomEvent("cp:focus-search"));
+  };
 
   // ── Keyboard shortcuts ──
 
@@ -749,8 +771,8 @@ export default function ResultsPhase({
               addMoreRef={addMoreRef}
               headerRef={headerRef}
               exportDropdownContent={isMobile
-                ? makeExportDropdown(styles.hdrIconBtn, "hdr-btn", undefined, <Download size={19} strokeWidth={1.75} />, "Export or share your collection")
-                : makeExportDropdown(styles.exportBtn, "ui-tip ui-tip-below hdr-btn", "Export or share your collection")}
+                ? makeExportDropdown(styles.hdrIconBtn, "hdr-btn", undefined, <Download size={19} strokeWidth={1.75} />, "Export or share your collection", headerVisible)
+                : makeExportDropdown(styles.exportBtn, "ui-tip ui-tip-below hdr-btn", "Export or share your collection", undefined, undefined, headerVisible)}
               onOpenCollections={() => setShowMobileCollections(true)}
               syncStatus={syncStatus}
               lastSynced={lastSynced}
@@ -789,7 +811,12 @@ export default function ResultsPhase({
               showStats={showStats} setShowStats={setShowStats}
               showAddMore={showAddMore} setShowAddMore={setShowAddMore}
               addMoreRef={addMoreRef}
-              exportDropdownContent={makeExportDropdown({ ...styles.exportBtn, fontSize: 11, padding: "4px 10px" }, "hdr-btn")}
+              exportDropdownContent={isMobile
+                ? makeExportDropdown(styles.hdrIconBtn, "hdr-btn", undefined, <Download size={19} strokeWidth={1.75} />, "Export or share your collection")
+                : makeExportDropdown({ ...styles.exportBtn, fontSize: 11, padding: "4px 10px" }, "hdr-btn")}
+              collectionTitle={activeCollection ? activeCollection.name : "All quotes"}
+              onOpenCollections={() => setShowMobileCollections(true)}
+              onSearch={handleMobileSearch}
               preserveScroll={preserveScroll}
               syncStatus={syncStatus}
               lastSynced={lastSynced}
@@ -806,21 +833,23 @@ export default function ResultsPhase({
             />
           )}
 
-          <AnimatePresence>
           {showStats && (
             <StatsOverlay
               quotes={quotes}
               computedStats={getComputedStats()}
               cc={countBy(quotes, "category")}
               customCats={customCats}
-              headerVisible={headerVisible}
-              preserveScroll={preserveScroll}
               onClose={() => setShowStats(false)}
               onStartReview={() => { setShowStats(false); startReview(quotes); }}
             />
           )}
-          </AnimatePresence>
 
+          {/* Phones add in a sheet, wherever the page is scrolled. Swiping it away keeps the draft; Cancel clears it. */}
+          {isMobile ? (
+            <MobileSheet isOpen={showAddMore} onClose={() => setShowAddMore(false)}>
+              {addPanel}
+            </MobileSheet>
+          ) : (
           <AnimatePresence>
           {showAddMore && (
             headerVisible ? (
@@ -831,19 +860,7 @@ export default function ResultsPhase({
                 exit={{ opacity: 0, height: 0, transition: { duration: 0.15, ease: "easeIn" } }}
                 style={{ overflow: "hidden" }}
               >
-                <div style={styles.addMorePanel}>
-                  <AddMorePanel
-                    addMoreInput={addMoreInput} setAddMoreInput={setAddMoreInput}
-                    addMoreFormatting={addMoreFormatting} setAddMoreFormatting={setAddMoreFormatting}
-                    addMoreRef={addMoreRef}
-                    onAddMore={handleAddMore}
-                    onQuickAdd={handleQuickAdd}
-                    onCancel={() => { setShowAddMore(false); setAddMoreInput(""); }}
-                    allCats={allCats}
-                    onFileImport={(file, setter, nameSetter) => handleFileImport(file, setter, nameSetter, importCollections)}
-                    existingCount={quotes.length}
-                  />
-                </div>
+                <div style={styles.addMorePanel}>{addPanel}</div>
               </motion.div>
             ) : (
               <motion.div
@@ -852,28 +869,18 @@ export default function ResultsPhase({
                 animate={{ opacity: 1, y: 0, transition: { duration: 0.25, ease: "easeOut" } }}
                 exit={{ opacity: 0, y: -10, transition: { duration: 0.15, ease: "easeIn" } }}
                 style={{
-                  position: "fixed", top: isMobile ? 61 : 49, left: 0, right: 0,
+                  position: "fixed", top: 49, left: 0, right: 0,
                   zIndex: Z.OVERLAY, background: "var(--cp-bg)",
-                  padding: isMobile ? "12px 16px" : "12px 32px", borderBottom: "1px solid var(--cp-border)",
+                  padding: "12px 32px", borderBottom: "1px solid var(--cp-border)",
                   boxShadow: "0 4px 16px rgba(0,0,0,0.06)",
                 }}
               >
-                <div style={{ maxWidth: 1120, margin: "0 auto" }}>
-                  <AddMorePanel
-                    addMoreInput={addMoreInput} setAddMoreInput={setAddMoreInput}
-                    addMoreFormatting={addMoreFormatting} setAddMoreFormatting={setAddMoreFormatting}
-                    addMoreRef={addMoreRef}
-                    onAddMore={handleAddMore}
-                    onQuickAdd={handleQuickAdd}
-                    onCancel={() => { setShowAddMore(false); setAddMoreInput(""); }}
-                    onFileImport={(file, setter, nameSetter) => handleFileImport(file, setter, nameSetter, importCollections)}
-                    existingCount={quotes.length}
-                  />
-                </div>
+                <div style={{ maxWidth: 1120, margin: "0 auto" }}>{addPanel}</div>
               </motion.div>
             )
           )}
           </AnimatePresence>
+          )}
 
           <AnimatePresence>
           {showBulkBar && (
@@ -1002,7 +1009,13 @@ export default function ResultsPhase({
           {/* Skeleton rows during initial cloud pull */}
           {initialLoading && quotes.length === 0 && (
             <div style={{ paddingTop: 8 }}>
-              {Array.from({ length: 6 }, (_, i) => (
+              {Array.from({ length: 6 }, (_, i) => isMobile && view === "cards" ? (
+                <div key={i} style={{ ...styles.skeletonCard, opacity: 1 - i * 0.1 }}>
+                  <div className="skeleton-bar" style={{ height: 14, width: "95%" }} />
+                  <div className="skeleton-bar" style={{ height: 14, width: `${50 + (i % 3) * 12}%` }} />
+                  <div className="skeleton-bar" style={{ height: 11, width: "38%", marginTop: 8 }} />
+                </div>
+              ) : (
                 <div key={i} className="skeleton-row" style={{ opacity: 1 - i * 0.1 }}>
                   <div style={{ width: 20 }} />
                   <div style={{ width: 16, height: 16 }} className="skeleton-bar" />
@@ -1174,10 +1187,12 @@ export default function ResultsPhase({
           {isMobile && !showBulkBar && !showAddMore && !inlineEdit && (
           <button
             className="mobile-fab hov-accent-solid"
-            onClick={() => { setShowAddMore(true); setTimeout(() => addMoreRef.current?.focus(), 100); }}
-            style={styles.addFab}
+            aria-label="Add quotes"
+            onClick={() => { setShowAddMore(true); setTimeout(() => addMoreRef.current?.focus({ preventScroll: true }), 100); }}
+            // Just the plus once you're reading down the list, so it covers less of the cards
+            style={{ ...styles.addFab, ...(headerVisible ? {} : styles.addFabRound) }}
           >
-            <Plus size={18} strokeWidth={2.25} aria-hidden="true" /> Add quotes
+            <Plus size={headerVisible ? 18 : 22} strokeWidth={2.25} aria-hidden="true" />{headerVisible && " Add quotes"}
           </button>
           )}
           <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }} modifiers={[anchorToCursor]}>

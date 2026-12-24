@@ -11,12 +11,19 @@ const runBoot = () => new Function(source)();
 const classes = () => [...document.documentElement.classList].sort();
 
 describe("public/boot.js", () => {
+  // Reduced motion keeps the landing entrance (and its class) out of every
+  // test except the ones about it, which turn it back on.
+  let reduced;
+
   beforeEach(() => {
+    reduced = true;
+    vi.stubGlobal("matchMedia", () => ({ matches: reduced }));
     localStorage.clear();
     sessionStorage.clear();
     document.documentElement.className = "";
     window.history.replaceState(null, "", "/");
   });
+  afterEach(() => { vi.unstubAllGlobals(); });
 
   it("uses the same storage keys and share prefixes as config.js", () => {
     expect(source).toContain(`"${LS_THEME}"`);
@@ -64,15 +71,12 @@ describe("public/boot.js", () => {
   });
 
   describe("landing page entrance", () => {
-    let reduced;
     beforeEach(() => {
       reduced = false;
       vi.useFakeTimers();
-      vi.stubGlobal("matchMedia", () => ({ matches: reduced }));
-      window.matchMedia = globalThis.matchMedia;
       document.body.innerHTML = '<div id="cp-intro"></div>';
     });
-    afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
 
     it("plays once per session", () => {
       runBoot();

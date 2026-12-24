@@ -39,7 +39,7 @@ Commonplace is a quote collection organizer. Users paste messy text (or import f
 - **@vercel/analytics + @vercel/speed-insights** — rendered in `App.jsx`
 - **vite-plugin-pwa** — service worker / PWA manifest (precaches the app shell + icons, serves the shell only for `/` and `/c/:id` navigations but `globIgnores` the lazy `localQuotes`/`nlp`/`ResultsPhase` chunks, which are instead CacheFirst runtime-cached on first use; fonts are self-hosted under `public/fonts/` so they're precached like any other static asset, not runtime-cached from a third-party origin)
 - **Vercel** — hosting + serverless functions
-- **Vitest 4** — test runner (configured in `vite.config.js`)
+- **Vitest 5** — test runner (configured in `vite.config.js`)
 - **ESLint 10** — flat config (`eslint.config.js`), React Compiler compatibility checks
 
 ## Architecture

@@ -158,7 +158,7 @@ describe("useProcessing — handleDupesContinue", () => {
     expect(result.current.stats).toMatchObject({ dupes: 1, total: 2 });
     expect(goPhase).toHaveBeenNthCalledWith(1, "processing");
     expect(goPhase).toHaveBeenLastCalledWith("results");
-    const saved = setQuotes.mock.calls[0][0];
+    const saved = setQuotes.mock.calls[0][0]([]);
     expect(saved.map(q => q.text)).toEqual([JOBS, DAVINCI]);
   });
 
@@ -172,7 +172,7 @@ describe("useProcessing — handleDupesContinue", () => {
     expect(identifyCalls[0].map(i => i.text)).toEqual([JOBS, DAVINCI, JOBS_NEAR]);
     expect(identifyCalls[0][2].hint).toBe("S. Jobs");
     expect(result.current.stats).toMatchObject({ dupes: 0, total: 3 });
-    expect(setQuotes.mock.calls[0][0]).toHaveLength(3);
+    expect(setQuotes.mock.calls[0][0]([])).toHaveLength(3);
   });
 
   it("merge keeps the duplicate with both sources as its hint", async () => {
@@ -228,7 +228,7 @@ describe("useProcessing — local lookup match", () => {
     expect(identifyCalls).toHaveLength(1);
     expect(identifyCalls[0].map(i => i.text)).toEqual([DAVINCI]);
 
-    const saved = setQuotes.mock.calls[0][0];
+    const saved = setQuotes.mock.calls[0][0]([]);
     expect(saved[0]).toMatchObject({
       text: JOBS, source: "Stanford Commencement Address - Steve Jobs", category: "Speech", confidence: "high",
     });
@@ -246,7 +246,7 @@ describe("useProcessing — local lookup match", () => {
     await flushTimers();
 
     expect(globalThis.fetch).not.toHaveBeenCalled();
-    expect(setQuotes.mock.calls[0][0]).toHaveLength(2);
+    expect(setQuotes.mock.calls[0][0]([])).toHaveLength(2);
     expect(result.current.stats).toMatchObject({ local: 2, lookup: 0, api: 0 });
   });
 });

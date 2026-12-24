@@ -13,6 +13,34 @@ export function parseCSVLine(line) {
   return fields;
 }
 
+/**
+ * Split a CSV file into rows of fields. A quoted field can hold line breaks,
+ * so the file can't just be split on them. Blank rows are left out.
+ */
+export function parseCSVRows(content) {
+  const rows = [];
+  let row = [], cur = "", inQuote = false;
+  const endField = () => { row.push(cur.trim()); cur = ""; };
+  const endRow = () => { endField(); if (row.some(Boolean)) rows.push(row); row = []; };
+  for (let i = 0; i < content.length; i++) {
+    const ch = content[i];
+    if (inQuote) {
+      if (ch !== '"') cur += ch;
+      else if (content[i + 1] === '"') { cur += '"'; i++; }
+      else inQuote = false;
+    }
+    // Only a quote mark that starts a field wraps it; one inside is just text
+    else if (ch === '"' && !cur.trim()) { inQuote = true; cur = ""; }
+    else if (ch === ",") endField();
+    else if (ch === "\n") endRow();
+    else if (ch !== "\r") cur += ch;
+  }
+  // A quote that never closes would swallow the rest of the file
+  if (inQuote) return content.split(/\r?\n/).filter(l => l.trim()).map(parseCSVLine);
+  endRow();
+  return rows;
+}
+
 export function parseKindleClippings(content) {
   const clips = content.split("==========").filter(c => c.trim());
   const results = [];
@@ -49,6 +77,35 @@ export function parseKindleClippings(content) {
   return results;
 }
 
+const str = (v) => (typeof v === "string" ? v.trim() : "");
+const CONFIDENCES = new Set(["high", "medium", "low"]);
+
+/**
+ * Read a backup made by exportJSON, or return null if the file is something
+ * else. Its quotes are already identified, so they go straight back into the
+ * library instead of through the AI again.
+ */
+export function parseBackup(content) {
+  let data;
+  try { data = JSON.parse(content); } catch { return null; }
+  const isOurs = Array.isArray(data?.quotes) && data.quotes.length > 0 && data.quotes.every(q =>
+    str(q?.id) && typeof q.text === "string" && typeof q.source === "string" && typeof q.category === "string" && "favorite" in q);
+  if (!isOurs) return null;
+  return {
+    quotes: data.quotes.filter(q => q.text.trim()).map(q => ({
+      id: q.id,
+      text: q.text,
+      source: q.source,
+      category: q.category,
+      confidence: CONFIDENCES.has(q.confidence) ? q.confidence : "low",
+      favorite: q.favorite === true,
+    })),
+    collections: (Array.isArray(data.collections) ? data.collections : [])
+      .filter(c => str(c?.id) && str(c.name) && Array.isArray(c.quoteIds))
+      .map(c => ({ id: c.id, name: c.name, quoteIds: c.quoteIds.filter(id => typeof id === "string"), ...(str(c.icon) ? { icon: c.icon } : {}) })),
+  };
+}
+
 export function parseJSONQuotes(content) {
   try {
     const data = JSON.parse(content);
@@ -60,11 +117,11 @@ export function parseJSONQuotes(content) {
     const entries = arr.map(item => {
       if (typeof item === "string") return { text: item.trim(), hint: null };
       if (!item || typeof item !== "object") return null;
-      const text = (item.text || item.quote || item.content || item.highlight || item.passage || "").trim();
+      const text = str(item.text) || str(item.quote) || str(item.content) || str(item.highlight) || str(item.passage);
       if (!text) return null;
-      const source = (item.source || "").trim();
-      const author = (item.author || item.by || "").trim();
-      const title = (item.title || item.book || item.work || "").trim();
+      const source = str(item.source);
+      const author = str(item.author) || str(item.by);
+      const title = str(item.title) || str(item.book) || str(item.work);
       const hint = source || (title && author ? `${title} - ${author}` : title || author) || null;
       return { text, hint, id: item.id || null };
     }).filter(Boolean);
@@ -83,37 +140,59 @@ export function parseJSONQuotes(content) {
   }
 }
 
+const ATTRIBUTION = /^[—\-~–]\s*/;
+const MAX_ATTRIBUTION_CHARS = 120;
+// "— *Source* ⭐ — *Collections*", as exportMD writes it, or a plain "— Source"
+const readAttribution = (line) => {
+  const rest = line.replace(ATTRIBUTION, "").trim();
+  return rest.match(/^\*(.+?)\*/)?.[1] || rest;
+};
+
 export function parseMarkdownQuotes(content) {
   const results = [];
-  const lines = content.split("\n");
-  let currentQuote = "";
+  let quoteLines = [];
+  // Our own export also lists sayings as "- text — source". In anyone else's
+  // file a list could be anything, so there only blockquotes count.
+  const isOurExport = /^\uFEFF?\s*# Commonplace Export/.test(content);
 
-  for (let i = 0; i < lines.length; i++) {
-    const trimmed = lines[i].trim();
+  const endQuote = (nextLine = "") => {
+    if (quoteLines.length === 0) return false;
+    const last = quoteLines.at(-1);
+    let hint = null, usedNextLine = false;
+    if (quoteLines.length > 1 && ATTRIBUTION.test(last) && last.length <= MAX_ATTRIBUTION_CHARS) {
+      hint = readAttribution(quoteLines.pop());
+    } else if (ATTRIBUTION.test(nextLine)) {
+      hint = readAttribution(nextLine);
+      usedNextLine = true;
+    }
+    const text = quoteLines.join(" ").trim();
+    if (text) results.push({ text, hint });
+    quoteLines = [];
+    return usedNextLine;
+  };
 
+  for (const line of content.split("\n")) {
+    const trimmed = line.trim();
     if (trimmed.startsWith("> ") || trimmed === ">") {
-      currentQuote += (currentQuote ? " " : "") + trimmed.slice(1).trim();
-    } else {
-      if (currentQuote) {
-        let hint = null;
-        if (trimmed && /^[—\-~–]/.test(trimmed)) {
-          hint = trimmed.replace(/^[—\-~–]\s*/, "").trim();
-        }
-        results.push({ text: currentQuote.trim(), hint });
-        currentQuote = "";
-      }
+      const text = trimmed.slice(1).trim();
+      if (text) quoteLines.push(text);
+      continue;
+    }
+    if (endQuote(trimmed)) continue;
+    if (isOurExport && trimmed.startsWith("- ")) {
+      results.push({ text: trimmed.slice(2).replace(/ \u2B50(?: \u2014 \*.+\*)?$| \u2014 \*[^*]+\*$/, ""), hint: null });
     }
   }
-  if (currentQuote) results.push({ text: currentQuote.trim(), hint: null });
+  endQuote();
 
   return results;
 }
 
 export function parseNotionCSV(content) {
-  const lines = content.split("\n");
-  if (lines.length < 2) return [];
+  const [headerRow, ...rows] = parseCSVRows(content);
+  if (rows.length === 0) return [];
 
-  const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase().trim());
+  const headers = headerRow.map(h => h.toLowerCase());
 
   // Notion databases often export with "Name" as the primary column
   // Look for quote-like columns first, then fall back to "name"
@@ -128,9 +207,7 @@ export function parseNotionCSV(content) {
   const titleIdx = titleCols.reduce((found, key) => found >= 0 ? found : headers.indexOf(key), -1);
 
   const results = [];
-  for (let i = 1; i < lines.length; i++) {
-    if (!lines[i].trim()) continue;
-    const fields = parseCSVLine(lines[i]);
+  for (const fields of rows) {
     const text = fields[textIdx]?.trim();
     if (!text) continue;
 
@@ -149,10 +226,10 @@ export function parseNotionCSV(content) {
 }
 
 export function parseReadwiseCSV(content) {
-  const lines = content.split("\n");
-  if (lines.length < 2) return [];
+  const [headerRow, ...rows] = parseCSVRows(content);
+  if (rows.length === 0) return [];
 
-  const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase().trim());
+  const headers = headerRow.map(h => h.toLowerCase());
 
   const highlightIdx = headers.indexOf("highlight");
   // Prefer "book title" over generic "title", same for author
@@ -164,9 +241,7 @@ export function parseReadwiseCSV(content) {
   if (highlightIdx < 0) return [];
 
   const results = [];
-  for (let i = 1; i < lines.length; i++) {
-    if (!lines[i].trim()) continue;
-    const fields = parseCSVLine(lines[i]);
+  for (const fields of rows) {
     const text = fields[highlightIdx]?.trim();
     if (!text) continue;
 

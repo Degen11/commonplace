@@ -142,7 +142,7 @@ export async function callAnthropic(payload, { timeoutMs = ANTHROPIC.TIMEOUT_MS 
   if (!response.ok) {
     console.error('Anthropic API error:', response.status);
     if (response.status === 429) {
-      return { ok: false, status: 429, error: 'AI rate limit reached. Please wait a moment and try again.' };
+      return { ok: false, status: 429, retryAfter: 30, error: 'AI rate limit reached. Please wait a moment and try again.' };
     }
     if (response.status === 401) {
       return { ok: false, status: 502, error: 'AI authentication failed. Please contact support.' };
@@ -295,6 +295,8 @@ export function withApiHandler(handler, {
     const ip = getClientIp(req);
     if (rateLimit) {
       if (!(await checkRateLimit(`${rateLimit.name}:${ip}`, rateLimit.limit, supabase))) {
+        // Worth waiting for, unlike the daily AI cap, so only this says when to retry
+        res.setHeader('Retry-After', '60');
         return res.status(429).json({ error: ERROR_MESSAGES.RATE_LIMITED });
       }
     }

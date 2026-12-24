@@ -15,7 +15,7 @@ import { ResultsProvider, useResultsContext } from "../contexts/ResultsContext";
 import { getCatColor, sanitizeName, DEFAULT_CATEGORIES, UNKNOWN_SOURCE, FALLBACK_CATEGORY, CONF_ORDER, Z } from "../data/constants";
 import { makeSimilarityKey, similarityFromKeys } from "../utils/textFormatting";
 import { generateId } from "../utils/uuid";
-import { findDuplicateGroups, sourceCounts, needsReview } from "../utils/quotes";
+import { findDuplicateGroups, sourceCounts, needsReview, snapshotQuotes, restoreQuotes, snapshotMemberships } from "../utils/quotes";
 import {
   DUPE_SIMILARITY_THRESHOLD,
   LS_QUOTES, LS_CATS, LS_FILTERS, LS_DRAFT, LS_SIDEBAR, SIDEBAR_OPEN_MIN_PX,
@@ -168,11 +168,11 @@ export default function ResultsPhase({
   // From useQuoteActions (stays in App.jsx)
   deletingId, copiedId, reidentifyingIds,
   handleDelete, copyQuote, reIdentify, batchReIdentify,
-  handleFileImport,
+  handleFileImport, initialDraft = "",
   // From useTheme (stays in App.jsx)
   dark, toggleTheme, themeMode,
   // Callbacks from App.jsx
-  importCollections, onClearReset,
+  onRestoreBackup, onClearReset,
 }) {
   const { showToast } = useToastContext();
 
@@ -245,8 +245,8 @@ export default function ResultsPhase({
   const [showExport, setShowExport]           = useState(false);
   const [showSort, setShowSort]               = useState(false);
   const [showStats, setShowStats]             = useState(false);
-  const [showAddMore, setShowAddMore]         = useState(false);
-  const [addMoreInput, setAddMoreInput]       = useState("");
+  const [showAddMore, setShowAddMore]         = useState(!!initialDraft.trim());
+  const [addMoreInput, setAddMoreInput]       = useState(initialDraft);
   const [addMoreFormatting, setAddMoreFormatting] = useState(false);
   const [confirmClear, setConfirmClear]       = useState(false);
   const [newCatName, setNewCatName]           = useState("");
@@ -444,8 +444,9 @@ export default function ResultsPhase({
         `Cleared ${pluralize(quotesSnapshot.length, "quote")}`,
         "Undo",
         () => {
-          setQuotes(quotesSnapshot);
-          setCustomCats(catsSnapshot);
+          // Quotes added since the clear stay, after the restored ones
+          setQuotes(prev => restoreQuotes(prev, snapshotQuotes(quotesSnapshot, clearedIds)));
+          setCustomCats(prev => [...new Set([...catsSnapshot, ...prev])]);
           untrackDeletion(clearedIds);
         },
       );
@@ -488,9 +489,8 @@ export default function ResultsPhase({
   };
 
   const handleDupeDeleteBatch = (quoteIds) => {
-    const snapshot = quotes.filter(q => quoteIds.includes(q.id));
-    const idToIdx = new Map(quotes.map((q, i) => [q.id, i]));
-    const indices = snapshot.map(q => ({ quote: q, idx: idToIdx.get(q.id) ?? -1 }));
+    const snapshot = snapshotQuotes(quotes, quoteIds);
+    const memberships = snapshotMemberships(collections, quoteIds);
     trackDeletion(quoteIds);
     const idSet = new Set(quoteIds);
     setQuotes(prev => prev.filter(q => !idSet.has(q.id)));
@@ -499,14 +499,9 @@ export default function ResultsPhase({
       `Removed ${pluralize(quoteIds.length, "duplicate")}`,
       "Undo",
       () => {
-        setQuotes(prev => {
-          const restored = [...prev];
-          indices
-            .sort((a, b) => a.idx - b.idx)
-            .forEach(({ quote, idx }) => restored.splice(Math.min(idx, restored.length), 0, quote));
-          return restored;
-        });
+        setQuotes(prev => restoreQuotes(prev, snapshot));
         untrackDeletion(quoteIds);
+        memberships.forEach(({ id, quoteIds: ids }) => addToCollection(id, ids));
       },
     );
   };
@@ -581,7 +576,7 @@ export default function ResultsPhase({
   };
 
   const handleAddToCollection = (collectionId, quoteIds) => {
-    const { added, skipped } = addToCollection(collectionId, quoteIds);
+    const { added, skipped, addedIds } = addToCollection(collectionId, quoteIds);
     const col = collections.find(c => c.id === collectionId);
     const name = col?.name || "collection";
     const parts = [];
@@ -595,7 +590,7 @@ export default function ResultsPhase({
     showToast(
       msg,
       added > 0 ? "Undo" : undefined,
-      added > 0 ? () => removeFromCollection(collectionId, quoteIds) : undefined,
+      added > 0 ? () => removeFromCollection(collectionId, addedIds) : undefined,
     );
   };
 
@@ -606,6 +601,8 @@ export default function ResultsPhase({
   };
 
   const showBulkBar = selected.size > 0;
+  // More than a few gets a confirmation first, from the bar or the keyboard
+  const onBulkDelete = () => selected.size > 3 ? setConfirmBulkDel(true) : bulkDel();
 
   const actionProps = {
     onFav,
@@ -669,7 +666,7 @@ export default function ResultsPhase({
     reviewOpen: reviewIds !== null,
     selAll,
     visible, filtered: collectionFiltered, hasMore, loadMore,
-    onFav, handleDelete, bulkDel,
+    onFav, handleDelete, onBulkDelete,
     setEditingId, setSearch,
     lastSelectedIndex,
   });
@@ -853,7 +850,7 @@ export default function ResultsPhase({
                     onQuickAdd={handleQuickAdd}
                     onCancel={() => { setShowAddMore(false); setAddMoreInput(""); }}
                     allCats={allCats}
-                    onFileImport={(file, setter, nameSetter) => handleFileImport(file, setter, nameSetter, importCollections)}
+                    onFileImport={(file, setter, nameSetter) => handleFileImport(file, setter, nameSetter, onRestoreBackup)}
                     existingCount={quotes.length}
                   />
                 </div>
@@ -880,7 +877,7 @@ export default function ResultsPhase({
                     onQuickAdd={handleQuickAdd}
                     onCancel={() => { setShowAddMore(false); setAddMoreInput(""); }}
                     allCats={allCats}
-                    onFileImport={(file, setter, nameSetter) => handleFileImport(file, setter, nameSetter, importCollections)}
+                    onFileImport={(file, setter, nameSetter) => handleFileImport(file, setter, nameSetter, onRestoreBackup)}
                     existingCount={quotes.length}
                   />
                 </div>
@@ -899,7 +896,7 @@ export default function ResultsPhase({
               style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: Z.BULK_BAR }}
             >
             <BulkBar
-              onDelete={() => selected.size > 3 ? setConfirmBulkDel(true) : bulkDel()}
+              onDelete={onBulkDelete}
               onBatchReIdentify={() => batchReIdentify(selected)}
             />
             </motion.div>

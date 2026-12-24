@@ -27,7 +27,7 @@ export default withApiHandler(async (req, res, { supabase, ip }) => {
 
   const safeBody = {
     model: ANTHROPIC.MODEL,
-    max_tokens: 1024, // indices only — very small output
+    max_tokens: 4096, // indices only, but 500 of them take about 2,000 tokens
     system: SYSTEM_PROMPT,
     messages: [{ role: 'user', content: userContent }],
   };

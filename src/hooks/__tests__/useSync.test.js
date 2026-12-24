@@ -449,3 +449,35 @@ describe("useSync — delta push", () => {
     expect(pushCalls()[1][1].body.quotes).toEqual(quotes);
   });
 });
+
+describe("useSync — ordering", () => {
+  const defer = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
+
+  it("waits for a pull that's still running before it pushes", async () => {
+    const pull = defer();
+    apiRequest.mockImplementation((_, opts) => (opts?.body === undefined ? pull.promise : Promise.resolve({ ok: true })));
+    const { result } = setup();
+    await act(async () => { result.current.markReady(); result.current.pull(); });
+    act(() => { result.current.schedulePush([q("a")], [], [], []); });
+    await advance(SYNC_DEBOUNCE_MS + 100);
+    expect(pushCalls()).toHaveLength(0);
+    await act(async () => { pull.resolve({ quotes: [], customCategories: [], collections: [] }); });
+    await advance(100);
+    expect(pushCalls()).toHaveLength(1);
+  });
+
+  it("sends one push at a time, so an older one can't land last", async () => {
+    const first = defer();
+    apiRequest.mockImplementationOnce(() => first.promise).mockResolvedValue({ ok: true });
+    const { result } = setup();
+    await ready(result);
+    act(() => { result.current.schedulePush([q("a")], [], [], []); });
+    await advance(SYNC_DEBOUNCE_MS + 100);
+    act(() => { result.current.schedulePush([q("a"), q("b")], [], [], []); });
+    await advance(SYNC_DEBOUNCE_MS + 100);
+    expect(pushCalls()).toHaveLength(1);
+    await act(async () => { first.resolve({ ok: true }); });
+    await advance(100);
+    expect(pushCalls()).toHaveLength(2);
+  });
+});

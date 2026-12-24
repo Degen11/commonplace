@@ -14,7 +14,7 @@ vi.mock("node:dns", async (importOriginal) => ({
   lookup: vi.fn((host, opts, cb) => cb(null, dnsState.connect)),
 }));
 
-const { default: fetchUrl, pinnedLookup, get, decodedBody } = await import("../fetch-url.js");
+const { default: fetchUrl, pinnedLookup, get, decodedBody, decodeEntities } = await import("../fetch-url.js");
 
 const PUBLIC = [{ address: "93.184.216.34", family: 4 }];
 const LOOPBACK = [{ address: "127.0.0.1", family: 4 }];
@@ -118,5 +118,11 @@ describe("get + decodedBody", () => {
     dnsState.connect = LOOPBACK;
     await expect(get(new URL(`http://local.test:${port}/`))).rejects.toMatchObject({ code: "EPRIVATEHOST" });
     expect(hits).toBe(0);
+  });
+});
+
+describe("decodeEntities", () => {
+  it("decodes numbered characters instead of dropping them, once each", () => {
+    expect(decodeEntities("don&#8217;t &#x201C;stop&#x201D;&nbsp;&amp;lt; caf&#233; &eacute; &#0;&#xD800;")).toBe("don\u2019t \u201Cstop\u201D &lt; caf\u00e9 &eacute; ");
   });
 });

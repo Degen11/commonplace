@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import useLatestRef from "./useLatestRef";
 import { fallbackCategory, QUOTED_CATS, UNKNOWN_SOURCE } from "../data/constants";
 import { smartSplit } from "../utils/textFormatting";
-import { parseKindleClippings, parseReadwiseCSV, parseCSVLine, parseJSONQuotes, parseMarkdownQuotes, parseNotionCSV } from "../utils/parsers";
+import { parseKindleClippings, parseReadwiseCSV, parseCSVRows, parseBackup, parseJSONQuotes, parseMarkdownQuotes, parseNotionCSV } from "../utils/parsers";
 import { generateShareImage } from "../utils/shareImage";
 import { downloadBlob } from "../utils/export";
 import { DELETE_ANIM_MS, COPY_PULSE_MS, LOCAL_DB_TIMEOUT_MS, MAX_IMPORT_FILE_BYTES } from "../config";
@@ -10,17 +10,23 @@ import { withDeadline } from "../utils/lazyLoad";
 import { identifyInBatches } from "../utils/identifyBatches";
 import { copyWithToast } from "../utils/shareLinks";
 import { describeApiError } from "../utils/apiErrors";
+import { snapshotMemberships, revertIdentity } from "../utils/quotes";
+import { touch } from "../utils/sync";
 import { addToSet, removeFromSet, addAllToSet, removeAllFromSet, pluralize } from "../utils/helpers";
 
 // Without the built-in database, the AI can still answer
 const loadLocalLookup = () => withDeadline(import("../data/localQuotes"), LOCAL_DB_TIMEOUT_MS)
   .then(m => m.localLookup, () => () => null);
 
+// Same text, source and category, i.e. nobody has edited it
+const sameIdentity = (a, b) => a.text === b.text && a.source === b.source && a.category === b.category;
+
 export default function useQuoteActions({ quotes, setQuotes, allCats, showToast, identifyBatch, trackDeletion, untrackDeletion, cleanCollectionRefs, collections, addToCollection }) {
   const [deletingId, setDeletingId]             = useState(null);
   const [copiedId, setCopiedId]                 = useState(null);
   const [reidentifyingIds, setReidentifyingIds] = useState(new Set());
 
+  const deletingRef          = useRef(new Set());
   const reidentifyAbortRefs  = useRef(new Map());
   const quotesRef            = useLatestRef(quotes);
   const collectionsRef       = useLatestRef(collections);
@@ -37,30 +43,34 @@ export default function useQuoteActions({ quotes, setQuotes, allCats, showToast,
   // We capture the ID of the *preceding* quote (neighbor) so that undo can
   // re-insert relative to it — immune to index shifts from other deletes.
   const handleDelete = (id) => {
-    const current = quotesRef.current;
-    const idx = current.findIndex(q => q.id === id);
-    const deleted = current[idx];
-    const neighborId = idx > 0 ? current[idx - 1].id : null;
+    // Asked again during the fade-out: one delete, one undo
+    if (deletingRef.current.has(id)) return;
+    deletingRef.current.add(id);
     setDeletingId(id);
     setTimeout(() => {
-      setDeletingId(null);
+      deletingRef.current.delete(id);
+      setDeletingId(prev => prev === id ? null : prev);
+      const current = quotesRef.current;
+      const idx = current.findIndex(q => q.id === id);
+      if (idx < 0) return; // already gone (another tab, a bulk delete)
+      const deleted = current[idx];
+      const neighborId = idx > 0 ? current[idx - 1].id : null;
       // Snapshot collection memberships before cleanup
-      const collectionSnapshot = (collectionsRef.current || [])
-        .filter(c => c.quoteIds.includes(id))
-        .map(c => c.id);
+      const collectionSnapshot = snapshotMemberships(collectionsRef.current, [id]);
       setQuotes(p => p.filter(q => q.id !== id));
       trackDeletion([id]);
       if (cleanCollectionRefs) cleanCollectionRefs([id]);
       showToast("Quote deleted", "Undo", () => {
         setQuotes(p => {
+          if (p.some(q => q.id === id)) return p;
           const n = [...p];
           const insertAt = neighborId ? n.findIndex(q => q.id === neighborId) + 1 : 0;
-          n.splice(insertAt, 0, deleted);
+          n.splice(insertAt, 0, touch(deleted));
           return n;
         });
         untrackDeletion([id]);
         // Restore collection memberships
-        collectionSnapshot.forEach(cId => addToCollection(cId, [id]));
+        collectionSnapshot.forEach(c => addToCollection(c.id, [id]));
       });
     }, DELETE_ANIM_MS);
   };
@@ -111,20 +121,29 @@ export default function useQuoteActions({ quotes, setQuotes, allCats, showToast,
       setReidentifyingIds(prev => removeFromSet(prev, q.id));
     };
 
+    // The answer is for the quote as it was. One edited or deleted by hand
+    // while the request was out keeps what the person did.
+    const apply = (source, category, confidence) => {
+      const now = quotesRef.current.find(x => x.id === q.id);
+      if (!now) return;
+      if (!sameIdentity(now, q)) {
+        showToast("You changed this quote while it was being looked up, so your version was kept.");
+        return;
+      }
+      setQuotes(prev => prev.map(x => x.id === q.id && sameIdentity(x, q) ? { ...x, source, category, confidence, updatedAt: Date.now() } : x));
+      showToast(describeChanges(q, source, category), "Undo", () => {
+        setQuotes(prev => revertIdentity(prev, new Map([[q.id, q]])));
+      });
+    };
+
     try {
       const localLookup = await loadLocalLookup();
       if (controller.signal.aborted) return;
 
       const local = localLookup(q.text, null, { exactOnly: true });
       if (local) {
-        const snapshot = { ...q };
-        setQuotes(prev => prev.map(x => x.id === q.id ? {
-          ...x, source: local.source, category: local.category, confidence: local.confidence, updatedAt: Date.now(),
-        } : x));
         clearId();
-        showToast(describeChanges(q, local.source, local.category), "Undo", () => {
-          setQuotes(prev => prev.map(x => x.id === q.id ? snapshot : x));
-        });
+        apply(local.source, local.category, local.confidence);
         return;
       }
 
@@ -134,19 +153,7 @@ export default function useQuoteActions({ quotes, setQuotes, allCats, showToast,
 
       if (results.length > 0) {
         const r = results[0];
-        const newSource = r.source || UNKNOWN_SOURCE;
-        const newCategory = fallbackCategory(r.category, allCats);
-        const snapshot = { ...q };
-        setQuotes(prev => prev.map(x => x.id === q.id ? {
-          ...x,
-          source: newSource,
-          category: newCategory,
-          confidence: r.confidence || "low",
-          updatedAt: Date.now(),
-        } : x));
-        showToast(describeChanges(q, newSource, newCategory), "Undo", () => {
-          setQuotes(prev => prev.map(x => x.id === q.id ? snapshot : x));
-        });
+        apply(r.source || UNKNOWN_SOURCE, fallbackCategory(r.category, allCats), r.confidence || "low");
       } else {
         showToast("Couldn't re-identify this quote. Try again in a moment.", null, null, "error");
       }
@@ -179,14 +186,20 @@ export default function useQuoteActions({ quotes, setQuotes, allCats, showToast,
       setReidentifyingIds(prev => removeAllFromSet(prev, owned));
     };
 
-    const snapshot = new Map(qs.map(q => [q.id, { ...q }]));
-    const updated = new Set();
+    const before = new Map(qs.map(q => [q.id, q]));
+    const updated = new Map();
+    const answered = new Set();
     const apply = (id, fields) => {
-      updated.add(id);
-      setQuotes(prev => prev.map(x => x.id === id ? { ...x, ...fields, updatedAt: Date.now() } : x));
+      const q = before.get(id);
+      answered.add(id);
+      // Edited by hand or deleted since the run started: that stays
+      const now = quotesRef.current.find(x => x.id === id);
+      if (!now || !sameIdentity(now, q)) return;
+      updated.set(id, q);
+      setQuotes(prev => prev.map(x => x.id === id && sameIdentity(x, q) ? { ...x, ...fields, updatedAt: Date.now() } : x));
     };
     // Only roll back quotes this run changed
-    const undo = () => setQuotes(prev => prev.map(q => updated.has(q.id) ? snapshot.get(q.id) : q));
+    const undo = () => setQuotes(prev => revertIdentity(prev, updated));
 
     let lastError = null;
     try {
@@ -229,22 +242,24 @@ export default function useQuoteActions({ quotes, setQuotes, allCats, showToast,
     }
 
     const total = qs.length;
-    const missed = total - updated.size;
+    const missed = total - answered.size;
     if (updated.size === 0) {
       showToast(lastError ? describeApiError(lastError) : `Couldn't re-identify ${pluralize(total, "quote")}`, null, null, "error");
     } else if (missed > 0) {
       const reason = lastError ? ` \u2014 ${describeApiError(lastError)}` : "";
       showToast(`Re-identified ${updated.size} of ${pluralize(total, "quote")}; ${missed} failed${reason}`, "Undo", undo, "error");
     } else {
-      showToast(`Re-identified ${pluralize(total, "quote")}`, "Undo", undo, "success");
+      showToast(`Re-identified ${pluralize(updated.size, "quote")}`, "Undo", undo, "success");
     }
   };
 
   // ── File import ──
+  // One entry per line, so a quote with line breaks has to be joined into one
+  const oneLine = (text) => text.replace(/\s*\r?\n\s*/g, " ");
   const entriesToContent = (entries) =>
-    entries.map(en => en.hint ? `${en.text} \u2014 ${en.hint}` : en.text).join("\n");
+    entries.map(en => oneLine(en.hint ? `${en.text} \u2014 ${en.hint}` : en.text)).join("\n");
 
-  const handleFileImport = (file, setRawInput, setImportedFileName, onImportCollections) => {
+  const handleFileImport = (file, setRawInput, setImportedFileName, onRestoreBackup) => {
     if (!file) return;
 
     // Gate: reject files that are too large to process safely in the browser
@@ -263,13 +278,15 @@ export default function useQuoteActions({ quotes, setQuotes, allCats, showToast,
       let skippedCount = 0;
 
       if (ext === "json") {
-        const { entries, collections } = parseJSONQuotes(content);
+        const backup = onRestoreBackup && parseBackup(content);
+        if (backup) {
+          onRestoreBackup(backup);
+          return;
+        }
+        const { entries } = parseJSONQuotes(content);
         if (entries.length > 0) {
           content = entriesToContent(entries);
           formatLabel = "JSON";
-          if (collections.length > 0 && onImportCollections) {
-            onImportCollections(collections);
-          }
         } else {
           showToast("Couldn't find quotes in JSON file. Expected an array with text/quote/content fields.", null, null, "error");
           return;
@@ -290,36 +307,25 @@ export default function useQuoteActions({ quotes, setQuotes, allCats, showToast,
           formatLabel = "Kindle highlights";
         }
       } else if (ext === "csv") {
-        const headerLine = content.split("\n")[0]?.toLowerCase() || "";
-        if (headerLine.includes("highlight")) {
-          const totalDataLines = content.split("\n").filter((l, i) => i > 0 && l.trim()).length;
-          const entries = parseReadwiseCSV(content);
-          if (entries.length > 0) {
-            skippedCount = totalDataLines - entries.length;
-            content = entriesToContent(entries);
-            formatLabel = "Readwise";
-          }
+        const rows = parseCSVRows(content);
+        const headers = (rows[0] || []).map(h => h.toLowerCase());
+        const readwise = headers.includes("highlight") ? parseReadwiseCSV(content) : [];
+        // Notion and similar: has source/author columns
+        const withSources = readwise.length > 0 ? [] : parseNotionCSV(content);
+        if (readwise.length > 0) {
+          skippedCount = rows.length - 1 - readwise.length;
+          content = entriesToContent(readwise);
+          formatLabel = "Readwise";
+        } else if (withSources.some(e => e.hint)) {
+          content = entriesToContent(withSources);
+          formatLabel = "CSV";
         } else {
-          // Try Notion-style CSV (has source/author columns)
-          const notionEntries = parseNotionCSV(content);
-          if (notionEntries.length > 0 && notionEntries.some(e => e.hint)) {
-            content = entriesToContent(notionEntries);
-            formatLabel = "CSV";
-          } else {
-            // Generic CSV fallback
-            const lines = content.split("\n");
-            const headers = parseCSVLine(lines[0]).map(h => h.replace(/"/g, "").trim().toLowerCase());
-            const textCol = ["text","quote","quotes","content","entry","name"].reduce((found, key) => {
-              const idx = headers.indexOf(key);
-              return found >= 0 ? found : idx;
-            }, -1);
-            const colIdx = textCol >= 0 ? textCol : 0;
-            const dataLines = lines.slice(1);
-            content = dataLines.map(l => {
-              const fields = parseCSVLine(l);
-              return fields[colIdx]?.trim() || "";
-            }).filter(Boolean).join("\n");
-          }
+          // Any other CSV: the column named like text, or the first one. With no
+          // such name there may be no header row, so the first row is kept.
+          const textCol = ["text", "quote", "quotes", "content", "entry", "name"]
+            .map(key => headers.indexOf(key)).find(i => i >= 0) ?? -1;
+          content = (textCol >= 0 ? rows.slice(1) : rows)
+            .map(fields => oneLine(fields[Math.max(textCol, 0)] || "")).filter(Boolean).join("\n");
         }
       }
 

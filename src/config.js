@@ -18,6 +18,13 @@ export const LOCAL_DB_TIMEOUT_MS    = 20_000; // waiting for the known-quotes ch
 export const NLP_TIMEOUT_MS         = 6_000;  // formatting falls back to regex without it
 export const SHARE_IMAGE_ASSET_TIMEOUT_MS = 5_000; // fonts and author names, both optional
 export const API_BATCH_SIZE         = 10;
+export const API_BATCH_CHARS        = 8_000;  // text per batch; /api/identify refuses prompts over 10,000
+export const IDENTIFY_TEXT_CHARS    = 4_000;  // of a very long entry, how much the AI reads to recognize it
+export const IDENTIFY_HINT_CHARS    = 300;
+export const RATE_LIMIT_MAX_WAITS   = 3;      // times one batch waits out the per-minute limit before giving up
+export const RATE_LIMIT_MAX_WAIT_S  = 60;
+export const LOOKUP_BATCH_SIZE      = 20;     // most entries /api/lookup takes in one request
+export const LOOKUP_CONCURRENCY     = 3;
 export const API_BATCH_CONCURRENCY  = 3;      // /api/identify batches in flight at once
 
 // UI animations — three standard tiers for consistency

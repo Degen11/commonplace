@@ -186,15 +186,15 @@ src/
     normalize.js               normalize() — the single text normalizer, imported by textFormatting.js, localQuotes.js and api/_shared.js
     identifyBatches.js         identifyInBatches — the one /api/identify batch loop (up to `API_BATCH_CONCURRENCY` = 3 batches in flight, results delivered in order, retry once, report failures), used by useProcessing and batch re-identify
     textFormatting.js          smartSplit, normalize (re-export), similarity + makeSimilarityKey/similarityFromKeys (keyed dupe detection), basicFormat, proper nouns
-    parsers.js                 File parsing — Kindle highlights, Readwise, CSV, JSON, Markdown
-    quotes.js                  makeQuote factory, findDuplicateGroups, splitSource (display-only author/work split), isUnknownSource, needsReview, sourceCounts (distinct sources by name; used by the results header and stats)
+    parsers.js                 File parsing — Kindle highlights, Readwise, CSV, JSON, Markdown. `parseCSVRows` handles line breaks inside quoted fields (don't split a CSV on newlines); `parseBackup` recognizes our own JSON export
+    quotes.js                  makeQuote factory, findDuplicateGroups, snapshotQuotes/restoreQuotes/snapshotMemberships/revertIdentity (every Undo), splitSource (display-only author/work split), isUnknownSource, needsReview, sourceCounts (distinct sources by name; used by the results header and stats)
     export.js                  Export generators — CSV, JSON, Markdown, plain text, Anki flashcards
     shareImage.js              Generate quote share images via Canvas (2x resolution). `attributionLines` puts the author above the work for books and songs, on the image only
     api.js                     apiRequest (use for all /api calls: headers, timeout, error message), fetchWithTimeout, shared API headers
     apiErrors.js               Human-readable API error descriptions
     storage.js                 loadFromStorage / saveToStorage — safe localStorage JSON read/write with validation
     helpers.js                 Shared utilities: pluralize, MOD_KEY (⌘ or Ctrl for shortcut hints), formatRelativeTime, groupBy, countBy, Set helpers (addToSet, removeFromSet, etc.)
-    sync.js                    mergeByTimestamp — cloud/local merge helper
+    sync.js                    mergeByTimestamp, mergeTombstones, withoutDeleted, collectionStamp, touch — cloud/local/other-tab merge rules
     richTextKeys.js            Key constants for rich text handling
     uuid.js                    UUID v4 generation
     smartRestore.js            Smart session restore logic
@@ -202,13 +202,13 @@ src/
     urlImport.js               fetchUrlPreview, normalizeUrl: the one way to pull text from a web page
     shareLinks.js              Public share URL helpers — getPublicShareId (/c/<id> or legacy #p=<id>), publicShareUrl; canNativeShare/nativeShare (Web Share API on touch devices); copyWithToast (every clipboard copy, success or error toast)
 
-  **/__tests__/                Tests colocated with their modules (67 files, 730 tests; api/__tests__ and src/__tests__/boot.test.js included)
+  **/__tests__/                Tests colocated with their modules (70 files, 785 tests; api/__tests__ and src/__tests__/boot.test.js included)
     components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, CollectionsSidebar, DeviceLinkModal, DupeModal, EditForm, EmptyState, ExportDropdown, HeaderBar, HeaderControls, InputPhase,
                                MobileSheet, NotificationBars, ProcessingPhase, QuoteActions, ResultsPhase, ReviewModal, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
     contexts/                  QuotesContext
-    hooks/                     identifyBatch, lookupConfidence, processingDupes, processingErrors, processingRecovery, useDndQuotes, useEditState, useLongPress, useProcessing,
-                               useQuoteActions, useSync, useViewPreferences
-    stores/                    quotesStore, quotesStoreCollections
+    hooks/                     identifyBatch, lookupConfidence, processingDupes, processingErrors, processingRecovery, undoAndRaces, useDndQuotes, useEditState, useKeyboardShortcuts,
+                               useLongPress, useProcessing, useQuoteActions, useSync, useViewPreferences
+    stores/                    quotesStore, quotesStoreCollections, quotesStoreReliability
     data/                      localQuotes
     utils/                     api, apiErrors, export, helpers, identifyBatches, parsers, quotes, shareImage, shareLinks, smartRestore, storage, sync, textFormatting, uuid
 ```
@@ -230,7 +230,8 @@ User input → smartSplit() → deduplicate against existing
   → localLookup() against 3,700+ local DB (lazy-loaded)
     → matched: added immediately
     → unmatched: POST /api/lookup (Wikiquote, Open Library, server cache)
-      → still unmatched: POST /api/identify in batches of 10 (API_BATCH_SIZE)
+      (20 entries per request, one LOOKUP_TIMEOUT_MS for all of them)
+      → still unmatched: POST /api/identify in batches of up to 10 (API_BATCH_SIZE) and 8,000 characters (API_BATCH_CHARS)
         → /api/identify caches its own results in Supabase as "medium" leads only (never overwrites a high-confidence row)
   → duplicate detection (similarity > 0.55 threshold) → DupeModal
   → quotes added to store → localStorage persist (300ms debounce) → Supabase sync (2s debounce)
@@ -261,8 +262,12 @@ User input → smartSplit() → deduplicate against existing
 - **Supabase** (PostgreSQL) is the cloud backup — sync is explicit, not real-time. Schema is in `supabase/migrations/` (timestamped, replayable files; CI applies them twice to a fresh Postgres via `scripts/check-migrations.sh`). See `supabase/README.md` for the rules and how to apply them to production. Never edit an applied migration; add a new file
 - **Sync model**: device-based UUID (no user accounts). Each browser gets a UUID stored in `commonplace_device_id`. `useSync` manages pull (on mount) and push (2s debounce after changes) via TanStack Query mutations with exponential backoff retry. Routine pushes are deltas: only quotes whose object reference changed since the last successful push are sent (the server merges by ID); manual sync and coming back online send everything
 - **Deletion tombstones**: deleted quote IDs are tracked for 7 days (`TOMBSTONE_TTL_MS`) to prevent re-sync of deleted items
+- **Undo restamps**: whatever an Undo puts back gets a new `updatedAt` (use the helpers in `utils/quotes.js`, or `touch()`). With its old time, the cloud and other tabs keep the deletion or edit being undone. A tombstone only beats an item that hasn't changed since (`withoutDeleted`)
+- **Collections sync like quotes**: every change stamps `updatedAt`, deleting one leaves a tombstone, and copies merge by ID, newest first. `collectionSchema` strips unlisted fields, so a new field on a collection has to be added there or the backup loses it. Older backups hold collections with only an ID and a name; `cleanCollections` fills in `quoteIds`
+- **Server merge**: `api/sync.js` reads the row, merges, and writes only if `updated_at` hasn't moved, else merges again. A failed read is a 500, never treated as "no backup yet"
+- **JSON export is a backup**: importing one goes through `restoreBackup()` in the store (IDs, favorites, categories, collections), not the AI
 - **Cross-tab sync**: the Zustand store listens to `window.storage` events to pick up changes from other tabs. `useTheme` also listens to sync dark/light mode across tabs
-- **Persistence**: Zustand store subscribes to its own state changes and debounces writes to localStorage (300ms)
+- **Persistence**: Zustand store subscribes to its own state changes and debounces writes to localStorage (300ms), and writes at once when the page is hidden or closed
 
 ## Key components
 
@@ -282,7 +287,7 @@ User input → smartSplit() → deduplicate against existing
 npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
-npm run test      # vitest run (67 test files, 730 tests across components, hooks, stores, utils, api)
+npm run test      # vitest run (70 test files, 785 tests across components, hooks, stores, utils, api)
 npm run check:seo # Crawl dist/ the way a search engine or AI agent would (run after build)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
@@ -361,7 +366,7 @@ Z.INTRO           3000  Landing page entrance cover
 - `ResultsPhase.jsx` has been broken up: DnD logic extracted to `useDndQuotes`, modals to `ResultsModals`, notification bars to `NotificationBars`. Still the largest component but more manageable
 - No TODO/FIXME comments exist in the codebase currently
 - **React Compiler vs TanStack Virtual**: the virtualizer is a stable mutable instance, so compiler-memoized `getVirtualItems()` results went stale when it re-rendered without a compiler-visible dep change (symptom: cards→table view switch left the table empty until a window resize). All virtualizer reads live in `hooks/useWindowVirtualRows.js`, which alone carries `"use no memo"`, so `TableView` and `MobileCardList` stay compiled. Don't read the virtualizer directly in a component. ESLint currently reports **zero errors and zero warnings** (`npm run lint`, covering `src/` and `api/`). The React Compiler rules come from `eslint-plugin-react-hooks`, a regular devDependency, so `npm install` is all the check needs
-- **API batch retry** — every batched `/api/identify` call goes through `identifyInBatches()` (`utils/identifyBatches.js`), which retries each failed batch exactly once (a 4xx refusal such as the daily AI cap isn't retried) and keeps going to the next batch on a second failure (no early exit): a single-batch failure should never prevent other batches from completing. In `useProcessing` the failed batch's items are added to `failedEntries` with a count-specific error message; bulk re-identify reports how many failed instead of a success toast
+- **API batch retry** — every batched `/api/identify` call goes through `identifyInBatches()` (`utils/identifyBatches.js`), which retries each failed batch exactly once (a 4xx refusal such as the daily AI cap isn't retried, but a 429 with `Retry-After`, the per-minute limit, is waited out) and keeps going to the next batch on a second failure (no early exit): a single-batch failure should never prevent other batches from completing. In `useProcessing` the failed batch's items are added to `failedEntries` with a count-specific error message; bulk re-identify reports how many failed instead of a success toast
 - **Pre-warm `/api/identify`** — `InputPhase.jsx` fires a minimal POST to `/api/identify` on first non-empty keystroke via `requestIdleCallback` (falls back to `setTimeout(cb, 200)`). This warms the serverless cold-start before the user clicks "Organize". The request is expected to fail validation (empty `items` array) — that's fine, the goal is only to initialize the function runtime. The `prewarmedRef` ref ensures this fires at most once per mount
 - Share links come in two formats: hash links (`#s=<base64>`) decode client-side, public links (`/c/<id>`, formerly `#p=<id>`, which still works) fetch from server. Both are handled in `QuotesContext.jsx` mount effect. `/c/<id>` is rewritten to `api/share-page.js`, which serves the built index.html with that collection's title, description and `og:image=/api/og?id=<id>` (plus `noindex`), so each shared link unfurls as its own card
 - Rate limiting falls back to per-instance in-memory tracking when Supabase is unavailable. In serverless environments each invocation can get a fresh map, making this weaker than persistent rate limiting. The in-memory fallback is better than no enforcement but not bulletproof

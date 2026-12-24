@@ -97,13 +97,10 @@ export default function ExportDropdown({
       return;
     }
 
-    if (url.length > SHARE_URL_WARN_LENGTH) {
-      showToast(`Link copied but may not work in older browsers (${pluralize(quotes.length, "quote")}, ${url.length} chars). Consider exporting instead.`, null, null, "error");
-    }
-
     close();
     const copyLink = () => navigator.clipboard.writeText(url).then(() => {
       if (url.length <= SHARE_URL_WARN_LENGTH) showToast("Share link copied to clipboard!", null, null, "success");
+      else showToast(`Link copied, but at ${url.length} characters some apps will cut it off. A public page link is shorter.`);
     }).catch(() => {
       showToast("Couldn't copy the link to your clipboard.", "Retry", handleShare, "error");
     });
@@ -123,8 +120,10 @@ export default function ExportDropdown({
     apiRequest("/api/share", { body: { quotes: minimal } })
       .then(data => {
         const url = publicShareUrl(data.id);
+        const leftOut = quotes.length - data.count;
+        const included = pluralize(data.count, "quote") + (leftOut > 0 ? `, ${leftOut} too long to include` : "");
         const copyLink = () => navigator.clipboard.writeText(url)
-          .then(() => showToast(`Public page link copied! Expires in 30 days (${pluralize(data.count, "quote")}).`, null, null, "success", { id: toastId }))
+          .then(() => showToast(`Public page link copied! Expires in 30 days (${included}).`, null, null, "success", { id: toastId }))
           // Too long after the click for the browser to allow it. A fresh click works.
           .catch(() => showToast(`Your public page is ready: ${url}`, "Copy link", () => copyWithToast(url, showToast, "Public page link copied"), "success", { id: toastId, duration: TOAST_LINK_MS }));
         close();
@@ -132,7 +131,7 @@ export default function ExportDropdown({
         // A cancelled sheet still falls back to copying, so the link isn't lost
         nativeShare({ title: SHARE_TITLE, url })
           .then(result => result === "shared"
-            ? showToast(`Public page link shared! Expires in 30 days (${pluralize(data.count, "quote")}).`, null, null, "success", { id: toastId })
+            ? showToast(`Public page link shared! Expires in 30 days (${included}).`, null, null, "success", { id: toastId })
             : copyLink())
           .catch(copyLink);
       })

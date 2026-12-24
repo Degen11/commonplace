@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
-import { identifyInBatches } from "../identifyBatches";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { identifyInBatches, makeBatches, toIdentifyItem } from "../identifyBatches";
 
 const items = (n) => Array.from({ length: n }, (_, i) => ({ text: `entry ${i}` }));
 const ok = (chunk) => Promise.resolve(chunk.map((_, i) => ({ i, source: "S" })));
@@ -138,5 +138,58 @@ describe("identifyInBatches", () => {
     });
     await identifyInBatches(items(4), identifyBatch, { batchSize: 1, concurrency: 1 });
     expect(peak).toBe(1);
+  });
+});
+
+describe("makeBatches", () => {
+  const long = (n) => ({ text: "x".repeat(n) });
+
+  it("splits by size as well as count, keeping the order", () => {
+    const list = [long(3000), long(3000), long(3000), long(10)];
+    const batches = makeBatches(list, 10);
+    expect(batches.map(b => b.length)).toEqual([2, 2]);
+    expect(batches.flat()).toEqual(list);
+  });
+
+  it("never makes a batch the server would refuse", () => {
+    const list = Array.from({ length: 30 }, (_, i) => ({ ...long(i * 400), hint: "h".repeat(900), lookupCandidate: { source: "s".repeat(900), category: "Book" } }));
+    for (const batch of makeBatches(list)) {
+      expect(JSON.stringify(batch.map(toIdentifyItem)).length).toBeLessThan(10_000);
+    }
+  });
+});
+
+describe("identifyInBatches — per-minute limit", () => {
+  const limited = () => Object.assign(new Error("Too many requests"), { status: 429, retryAfter: 60 });
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("waits it out once for every batch in flight, then finishes them all", async () => {
+    let open = false;
+    const identifyBatch = vi.fn((chunk) => (open ? ok(chunk) : Promise.reject(limited())));
+    const onWait = vi.fn(), onResults = vi.fn();
+    const run = identifyInBatches(items(4), identifyBatch, { batchSize: 1, concurrency: 2, onWait, onResults });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(onWait).toHaveBeenCalledTimes(1);
+    expect(identifyBatch).toHaveBeenCalledTimes(2);
+    open = true;
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(await run).toEqual({ failed: [], aborted: false });
+    expect(onResults).toHaveBeenCalledTimes(4);
+  });
+
+  it("gives up after a few waits", async () => {
+    const identifyBatch = vi.fn(() => Promise.reject(limited()));
+    const run = identifyInBatches(items(1), identifyBatch, {});
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect((await run).failed).toHaveLength(1);
+  });
+
+  it("can be cancelled while waiting", async () => {
+    const controller = new AbortController();
+    const run = identifyInBatches(items(1), vi.fn(() => Promise.reject(limited())), { signal: controller.signal });
+    await vi.advanceTimersByTimeAsync(1000);
+    controller.abort();
+    expect(await run).toEqual({ failed: [], aborted: true });
   });
 });

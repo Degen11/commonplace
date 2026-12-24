@@ -32,6 +32,7 @@ export default function StatsOverlay({
       ref={el => { if (el && !el.dataset.trapped) { el.dataset.trapped = "1"; el.focus(); } }}
       tabIndex={-1}
       onKeyDown={e => {
+        if (e.key === "Escape") { handleClose(); return; }
         if (e.key !== "Tab") return;
         const focusable = e.currentTarget.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
         if (!focusable.length) return;

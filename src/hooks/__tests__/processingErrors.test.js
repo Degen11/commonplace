@@ -172,7 +172,7 @@ describe("API timeout / network failure — batch retry", () => {
     expect(result.current.apiError).toMatch(/10 entries affected/);
     // Batch 2's two quotes reached the store with the AI's identification
     expect(setQuotes).toHaveBeenCalledTimes(1);
-    const saved = setQuotes.mock.calls[0][0];
+    const saved = setQuotes.mock.calls[0][0]([]);
     const identified = saved.filter(q => q.source === "Test Author");
     expect(identified.map(q => q.text)).toEqual(["Quote 11", "Quote 12"]);
     expect(identified.every(q => q.category === "Book" && q.confidence === "high")).toBe(true);

@@ -22,7 +22,7 @@ export default function useKeyboardShortcuts({
   reviewOpen,
   selAll,
   visible, filtered, hasMore, loadMore,
-  onFav, handleDelete, bulkDel,
+  onFav, handleDelete, onBulkDelete,
   setEditingId, setSearch,
   lastSelectedIndex,
 }) {
@@ -32,12 +32,12 @@ export default function useKeyboardShortcuts({
     phase, search, editingId, inlineEdit,
     selected, confirmClear, confirmBulkDel,
     showExport, showSort, showShortcuts, showStats, showAddMore, showQuickInput,
-    reviewOpen, selAll, visible, filtered, hasMore, loadMore, onFav, handleDelete, bulkDel,
+    reviewOpen, selAll, visible, filtered, hasMore, loadMore, onFav, handleDelete, onBulkDelete,
   });
 
   useEffect(() => {
     const handler = (e) => {
-      if (e.target.matches("input, textarea, select")) return;
+      if (e.target.matches?.("input, textarea, select")) return;
       const s = stateRef.current;
 
       // The review dialog has its own keys, including Escape
@@ -45,6 +45,11 @@ export default function useKeyboardShortcuts({
 
       // Block all shortcuts except Escape when not in results phase
       if (s.phase !== "results" && e.key !== "Escape") return;
+
+      // Any other dialog on top (sharing, sync, duplicates, the walkthrough)
+      // closes itself on Escape, and what's behind it shouldn't react to keys
+      const knownDialog = s.showShortcuts || s.confirmClear || s.confirmBulkDel;
+      if (!knownDialog && document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
 
       // Block navigation/action shortcuts when modals or inline edits are active
       const modalOpen = s.showShortcuts || s.showStats || s.showAddMore || s.confirmClear || s.confirmBulkDel || s.showExport || s.showSort;
@@ -71,14 +76,19 @@ export default function useKeyboardShortcuts({
         }
       }
 
-      if (e.key === "?") {
-        setShowShortcuts(prev => !prev);
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
+        if (modalOpen || isEditing) return;
+        e.preventDefault();
+        s.selAll();
         return;
       }
 
-      if ((e.metaKey || e.ctrlKey) && e.key === "a") {
-        e.preventDefault();
-        s.selAll();
+      // Everything below is a plain key. Ctrl+D is "bookmark this page" and
+      // Ctrl+F is "find", not ours to act on.
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key === "?") {
+        setShowShortcuts(prev => !prev);
         return;
       }
 
@@ -133,7 +143,7 @@ export default function useKeyboardShortcuts({
       }
 
       if (e.key === "f") {
-        if (s.selected.size === 0) return;
+        if (s.selected.size === 0 || e.repeat) return;
         for (const id of s.selected) s.onFav(id);
         return;
       }
@@ -141,10 +151,11 @@ export default function useKeyboardShortcuts({
       if (e.key === "d" || e.key === "Delete" || e.key === "Backspace") {
         if (s.selected.size === 0) return;
         e.preventDefault();
+        if (e.repeat) return;
         if (s.selected.size === 1) {
           s.handleDelete([...s.selected][0]);
         } else {
-          s.bulkDel();
+          s.onBulkDelete();
         }
         return;
       }

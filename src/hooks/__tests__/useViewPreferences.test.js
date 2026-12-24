@@ -230,3 +230,18 @@ describe("useViewPreferences — sort by source", () => {
     expect(result.current.filtered.map(x => x.id)).toEqual(["c", "b", "d", "a"]);
   });
 });
+
+describe("useViewPreferences — search after an edit", () => {
+  it("finds the new text even when it's the same length as the old", () => {
+    vi.useFakeTimers();
+    const before = [{ id: "a", text: "The black cat", source: "Me", category: "Book" }];
+    const { result, rerender } = renderHook(({ quotes }) => useViewPreferences(quotes), { initialProps: { quotes: before } });
+    act(() => { result.current.setCatFilter("All"); result.current.setFavFilter(false); result.current.setSearch("white"); });
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(result.current.filtered).toHaveLength(0);
+    rerender({ quotes: [{ ...before[0], text: "The white cat" }] });
+    expect(result.current.filtered).toHaveLength(1);
+    act(() => { result.current.setSearch(""); });
+    vi.useRealTimers();
+  });
+});

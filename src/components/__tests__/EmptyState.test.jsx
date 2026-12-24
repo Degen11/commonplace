@@ -22,3 +22,14 @@ describe("EmptyState — empty collection", () => {
     expect(onAddQuotes).toHaveBeenCalledWith(["e", "a"]);
   });
 });
+
+describe("EmptyState — empty library", () => {
+  it("points at adding quotes, not at filters that aren't on", () => {
+    const onAddFirst = vi.fn();
+    render(<EmptyState totalCount={0} libraryQuotes={[]} onAddFirst={onAddFirst} catFilter="All" customCats={[]} />);
+    expect(screen.getByText("Your library is empty")).toBeTruthy();
+    expect(screen.queryByText(/filter/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add quotes" }));
+    expect(onAddFirst).toHaveBeenCalledOnce();
+  });
+});

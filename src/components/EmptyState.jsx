@@ -126,7 +126,7 @@ export default function EmptyState({
   activeCollectionName,
   onBrowseAll,
   isMobile,
-  libraryQuotes = [], onAddQuotes,
+  libraryQuotes = [], onAddQuotes, onAddFirst,
 }) {
   const hasFilters = catFilter !== "All" || search || favFilter;
   const isCollectionEmpty = activeCollectionName && !hasFilters && totalCount === 0;
@@ -135,6 +135,20 @@ export default function EmptyState({
     return (
       <div style={{ ...styles.empty, padding: "32px 0" }}>
         <CollectionStarter name={activeCollectionName} quotes={libraryQuotes} onAdd={onAddQuotes} onBrowseAll={onBrowseAll} isMobile={isMobile} />
+      </div>
+    );
+  }
+
+  // Nothing saved at all: there's no filter to clear, so point at adding quotes
+  if (libraryQuotes.length === 0 && totalCount === 0 && onAddFirst) {
+    return (
+      <div style={{ ...styles.empty, display: "flex", flexDirection: "column", alignItems: "center" }}>
+        <EmptyCollectionIllustration />
+        <p style={emptyStyles.title}>Your library is empty</p>
+        <p style={{ ...emptyStyles.starterHint, maxWidth: 340 }}>
+          Paste some quotes, messy is fine, and we’ll find who said them.
+        </p>
+        <button className="hov-accent-solid" onClick={onAddFirst} style={emptyStyles.starterAdd}>Add quotes</button>
       </div>
     );
   }

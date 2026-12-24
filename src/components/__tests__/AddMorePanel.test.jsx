@@ -131,7 +131,7 @@ describe("AddMorePanel — URL fetch", () => {
 
     expect(apiRequest).toHaveBeenCalledWith("/api/fetch-url", { body: { url: "https://example.com/q", extractMode: "all" } });
     expect(fetchBtn.disabled).toBe(true);
-    expect(fetchBtn.textContent).toBe("");
+    expect(fetchBtn.textContent).toContain("Fetching…");
     expect(fetchBtn.querySelector("svg.spin")).not.toBeNull();
 
     await act(async () => { resolve({ lines: [] }); });
@@ -145,7 +145,7 @@ describe("AddMorePanel — URL fetch", () => {
 
     await act(async () => { fireEvent.click(fetchBtn); });
 
-    expect(screen.getByText("No text content found")).toBeDefined();
+    expect(screen.getByText(/couldn't find any text/)).toBeDefined();
   });
 
   it("shows the server's error message", async () => {

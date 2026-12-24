@@ -15,6 +15,7 @@ export const sidebarStyles = {
   field:{display:"flex",alignItems:"center",border:"1px solid var(--cp-accent)",borderRadius:6,background:"var(--cp-bg-card)",overflow:"hidden"},
   fieldInput:{flex:1,minWidth:0,padding:"5px 8px",fontSize:13,fontFamily:"inherit",border:"none",outline:"none",background:"transparent",color:"var(--cp-text)"},
   fieldBtn:{...smallBtn,flexShrink:0,display:"flex",justifyContent:"center",alignItems:"center",background:CP_ACCENT,color:CP_ACCENT_ON,padding:"4px 8px",margin:2},
+  hintBtn:{border:"none",background:"none",padding:0,font:"inherit",color:"var(--cp-accent)",textDecoration:"underline",textUnderlineOffset:2,cursor:"pointer"},
   fieldHint:{fontSize:12,lineHeight:1.4,color:"var(--cp-text-muted)",padding:"4px 8px 6px"},
   // Delete confirmation, in place of the row
   deleteBox:{padding:8,margin:"2px 0",border:"1px solid var(--cp-border)",borderRadius:6,background:"var(--cp-bg-card)",fontSize:13,lineHeight:1.4},

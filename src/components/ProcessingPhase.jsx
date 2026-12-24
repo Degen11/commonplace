@@ -9,7 +9,7 @@ import Logo from "./Logo";
 import Wordmark from "./Wordmark";
 import { pluralize } from "../utils/helpers";
 import AnimatedNumber from "./AnimatedNumber";
-import { ANIM_FAST_MS } from "../config";
+import { ANIM_FAST_MS, PROCESSING_SLOW_MS } from "../config";
 
 const RING_SIZE = 88;
 const FEED_VISIBLE = 6;
@@ -146,6 +146,13 @@ export default function ProcessingPhase({
     setApiSample({ t: now, done: doneCount });
   }
 
+  // When progress last moved, so a wait that's dragging on can say so
+  const step = `${progress?.phase}:${doneCount}`;
+  const [lastMove, setLastMove] = useState({ step, t: startTime });
+  if (lastMove.step !== step) setLastMove({ step, t: now });
+  const isSlow = !isComplete && now - lastMove.t > PROCESSING_SLOW_MS;
+  const failedCount = stats?.failed || 0;
+
   const elapsedSec = Math.floor((now - startTime) / 1000);
   const etaSec = !isComplete && progress?.phase === "api"
     ? estimateRemaining({ now, sample: apiSample, done: doneCount, total })
@@ -164,11 +171,15 @@ export default function ProcessingPhase({
         {isComplete ? (
           <>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-              <CircleCheckBig size={56} color={CLR_EMERALD} strokeWidth={1.5} style={{ marginBottom: 16, animation: "completePop .4s ease both" }} />
-              <h2 style={{ ...processingStyles.procTitle, color: CLR_EMERALD, fontSize: 28, animation: "fadeUp .25s .15s ease both" }}>All done!</h2>
+              {failedCount > 0
+                ? <TriangleAlert size={56} color={CLR_AMBER} strokeWidth={1.5} style={{ marginBottom: 16, animation: "completePop .4s ease both" }} />
+                : <CircleCheckBig size={56} color={CLR_EMERALD} strokeWidth={1.5} style={{ marginBottom: 16, animation: "completePop .4s ease both" }} />}
+              <h2 style={{ ...processingStyles.procTitle, color: failedCount > 0 ? "var(--cp-text)" : CLR_EMERALD, fontSize: 28, animation: "fadeUp .25s .15s ease both" }}>
+                {failedCount > 0 ? "Saved, with some gaps" : "All done!"}
+              </h2>
               <p style={{ ...processingStyles.procSub, animation: "fadeUp .25s .25s ease both" }}>
-                {stats?.failed > 0
-                  ? `${total - stats.failed} of ${pluralize(total, "entry", "entries")} organized`
+                {failedCount > 0
+                  ? `We couldn\u2019t identify ${failedCount === total ? (total === 1 ? "it" : "any of them") : `${failedCount} of ${total}`} just now. You can retry from your library.`
                   : `${pluralize(total, "entry", "entries")} organized and ready to explore`}
               </p>
             </div>
@@ -198,7 +209,7 @@ export default function ProcessingPhase({
                 {stats.failed > 0 && (
                   <div style={{ ...statChipStyle, color: CLR_AMBER, borderColor: "rgba(217,119,6,0.3)" }}>
                     <TriangleAlert size={13} strokeWidth={1.5} color={CLR_AMBER} />
-                    {stats.failed} couldn&rsquo;t be identified. Retry from results
+                    {stats.failed} not identified
                   </div>
                 )}
               </div>
@@ -212,7 +223,9 @@ export default function ProcessingPhase({
               </motion.div>
             )}
             <h2 style={processingStyles.procTitle}>Organizing your collection…</h2>
-            <p style={processingStyles.procSub} role="status">{phaseSubtitle(progress, doneCount, total)}</p>
+            <p style={processingStyles.procSub} role="status">
+              {isSlow ? "Still working. This is taking longer than usual\u2026" : phaseSubtitle(progress, doneCount, total)}
+            </p>
           </>
         )}
         {progress && (

@@ -196,6 +196,7 @@ export const pasteStyles = {
   textarea: { display: "block", width: "100%", border: "none", resize: "none", padding: "16px 18px", fontFamily: "inherit", fontSize: 18, lineHeight: 1.45, color: LP.ink, background: LP.paper },
   textareaDrop: { background: "#FFF3C4", boxShadow: `inset 0 0 0 2px ${LP.ink}` },
   restoring: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 9, fontSize: 16, fontWeight: 500, pointerEvents: "none" },
+  restoreFailed: { margin: "0 18px 10px", fontSize: 15, lineHeight: 1.4, color: LP.inkSoft },
   fixes: { margin: "0 18px 12px", padding: "12px 14px", background: "#EEF3F8", borderRadius: 4, fontSize: 15, lineHeight: 1.35 },
   fixesTitle: { marginBottom: 6, fontWeight: 700 },
   fix: { marginBottom: 5, overflowWrap: "anywhere" },

@@ -7,11 +7,12 @@
 //   - Storage limit toast (needs ToastContext)
 
 import { useEffect, useRef } from "react";
+import { toast } from "sonner";
 import { useToastContext } from "./ToastContext";
 import { useQuotesStore } from "../stores/quotesStore";
 import useSync from "../hooks/useSync";
 import { generateId } from "../utils/uuid";
-import { fetchWithTimeout } from "../utils/api";
+import { fetchWithTimeout, isOffline } from "../utils/api";
 import {
   MAX_QUOTE_TEXT_LENGTH, MAX_SOURCE_LENGTH, MAX_CATEGORY_LENGTH, MAX_SHARE_ITEMS,
   API_TIMEOUT_MS,
@@ -19,6 +20,7 @@ import {
   SHARE_HASH_PREFIX,
 } from "../config";
 import { loadString, removeFromStorage } from "../utils/storage";
+import { exportJSON } from "../utils/export";
 import { getPublicShareId } from "../utils/shareLinks";
 import { pluralize } from "../utils/helpers";
 
@@ -63,9 +65,9 @@ export function QuotesProvider({ children }) {
   const customCats = useQuotesStore(s => s.customCats);
   const collections = useQuotesStore(s => s.collections);
   const isSharedView = useQuotesStore(s => s.isSharedView);
-  const setQuotes = useQuotesStore(s => s.setQuotes);
-  const setIsSharedView = useQuotesStore(s => s.setIsSharedView);
-  const setInitialLoading = useQuotesStore(s => s.setInitialLoading);
+  const showShared = useQuotesStore(s => s.showShared);
+  const setSharedLink = useQuotesStore(s => s.setSharedLink);
+  const storageFull = useQuotesStore(s => s.storageFull);
   const handleCloudData = useQuotesStore(s => s.handleCloudData);
 
   // ── Storage limit warning (needs toast) ──
@@ -75,14 +77,28 @@ export function QuotesProvider({ children }) {
     const state = useQuotesStore.getState();
     if (state._storageLimitHit) {
       storageLimitWarned.current = true;
-      showToast("Large collection \u2014 your data is backed up to the cloud.");
+      showToast("Your library is close to this browser's storage limit. Exporting a backup now and then is a good idea.");
     }
   }, [quotes, showToast]);
+
+  // Storage refused the last save, so a refresh would lose it. Stays up until
+  // it's dealt with or a later save goes through.
+  useEffect(() => {
+    if (!storageFull) return undefined;
+    const id = showToast(
+      "This browser is out of storage, so your latest changes aren't saved here. Export a backup to keep them.",
+      "Export",
+      () => { const s = useQuotesStore.getState(); exportJSON(s.quotes, s.collections); },
+      "error",
+      { duration: Infinity },
+    );
+    return () => { toast.dismiss(id); };
+  }, [storageFull, showToast]);
 
   // ── Cloud sync via useSync (TanStack Query) — state written to Zustand store ──
   const { pull, schedulePush, markReady } = useSync({
     onCloudData: handleCloudData,
-    onSyncError: (message) => showToast(message),
+    onSyncError: (message) => showToast(message, "Try again", () => useQuotesStore.getState().manualPush(), "error"),
   });
 
   // ── Push to Supabase whenever quotes/categories change ──
@@ -101,34 +117,39 @@ export function QuotesProvider({ children }) {
     if (hash.startsWith(SHARE_HASH_PREFIX)) {
       const decoded = safeDecodeShareData(hash.slice(SHARE_HASH_PREFIX.length));
       if (decoded?.length > 0) {
-        setQuotes(decoded);
-        setIsSharedView(true);
-        setInitialLoading(false);
+        showShared(decoded);
+        setSharedLink({ status: "idle" });
+        // Nothing is pushed while viewing, but "Make it yours" needs backups on
+        markReady();
         document.title = `Shared Collection (${decoded.length} quotes) — Commonplace`;
         const metaDesc = document.querySelector('meta[name="description"]');
         if (metaDesc) metaDesc.setAttribute("content", `A shared collection of ${decoded.length} quotes — Commonplace`);
         return;
       }
-      showToast("This shared link couldn\u2019t be loaded \u2014 it may be corrupted.", null, null, "error");
-      try { window.history.replaceState(null, "", "/"); } catch { /* ignore */ }
+      setSharedLink({ status: "failed", reason: "corrupted" });
+      return;
     }
 
     // 1b. Public collection link (/c/<id>, or legacy #p=<id>)
     const shareId = getPublicShareId();
     if (shareId) {
-      (async () => {
+      const load = async () => {
+        setSharedLink({ status: "loading" });
         try {
           const r = await fetchWithTimeout(
             `/api/share?id=${encodeURIComponent(shareId)}`,
             {},
             API_TIMEOUT_MS,
+            undefined,
+            // Read here, so a body that stalls is covered by the timeout too
+            async (res) => ({ status: res.status, ok: res.ok, data: res.ok ? await res.json() : null }),
           );
           if (r.status === 410) throw new Error("expired");
           if (r.status === 404) throw new Error("not_found");
           if (!r.ok) throw new Error("fetch_failed");
 
-          const data = await r.json();
-          if (!Array.isArray(data.quotes) || data.quotes.length === 0) {
+          const { data } = r;
+          if (!Array.isArray(data?.quotes) || data.quotes.length === 0) {
             throw new Error("empty");
           }
 
@@ -137,9 +158,9 @@ export function QuotesProvider({ children }) {
           ).filter(Boolean);
           if (reconstructed.length === 0) throw new Error("empty");
 
-          setQuotes(reconstructed);
-          setIsSharedView(true);
-          setInitialLoading(false);
+          showShared(reconstructed);
+          setSharedLink({ status: "idle" });
+          markReady();
           if (data.title) {
             document.title = `${data.title} — Commonplace`;
             const metaDesc = document.querySelector('meta[name="description"]');
@@ -147,20 +168,17 @@ export function QuotesProvider({ children }) {
             showToast(`Viewing "${data.title}" (${pluralize(reconstructed.length, "quote")})`);
           }
         } catch (err) {
-          if (err.name === "AbortError") return;
-          const msg = err.message === "expired"
-            ? "This shared link has expired."
-            : err.message === "not_found"
-            ? "Shared collection not found."
-            : err.message === "empty"
-            ? "This shared collection is empty."
-            : "Couldn\u2019t load this shared collection.";
-          showToast(msg, null, null, "error");
-          try { window.history.replaceState(null, "", "/"); } catch { /* ignore */ }
-          markReady();
-          pull();
+          const known = ["expired", "not_found", "empty"].includes(err.message);
+          setSharedLink({ status: "failed", reason: known ? err.message : isOffline() ? "offline" : "unreachable" });
         }
-      })();
+      };
+      useQuotesStore.setState({ retrySharedLink: load });
+      load();
+      return;
+    }
+    // A share address with no usable ID in it
+    if (useQuotesStore.getState().sharedLink.status === "loading") {
+      setSharedLink({ status: "failed", reason: "not_found" });
       return;
     }
 
@@ -184,7 +202,7 @@ export function QuotesProvider({ children }) {
 
     // 3. No local data — pull from Supabase
     pull();
-  }, [showToast, pull, markReady, setQuotes, setIsSharedView, setInitialLoading]);
+  }, [showToast, pull, markReady, showShared, setSharedLink]);
 
   return children;
 }

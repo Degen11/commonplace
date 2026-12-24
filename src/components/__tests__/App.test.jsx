@@ -93,6 +93,7 @@ const storeState = {
   customCats: [],
   setCustomCats: vi.fn(),
   initialLoading: false,
+  sharedLink: { status: "idle" },
   trackDeletion: vi.fn(),
   untrackDeletion: vi.fn(),
   collections: [],
@@ -239,6 +240,17 @@ describe("App — phase management", () => {
     renderApp();
     await act(async () => {});
     expect(screen.queryByTestId("results-phase")).toBeNull();
+  });
+
+  it("shows the shared link's own screen instead of the landing page", async () => {
+    storeState.sharedLink = { status: "failed", reason: "expired" };
+    renderApp();
+    await act(async () => {});
+    expect(screen.queryByTestId("input-phase")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toMatch(/expired/);
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/");
+    storeState.sharedLink = { status: "idle" };
   });
 
   it("does not show processing phase on initial render", async () => {

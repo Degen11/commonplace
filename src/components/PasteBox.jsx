@@ -7,6 +7,7 @@ import { EXAMPLE_QUOTES } from "../data/constants";
 import { smartSplit, basicFormat } from "../utils/textFormatting";
 import { handleRichTextShortcut } from "../utils/richTextKeys";
 import { pluralize } from "../utils/helpers";
+import { useQuotesStore } from "../stores/quotesStore";
 
 const BIG_PASTE_ENTRIES = 50;
 const FIXES_SCANNED = 5;
@@ -54,6 +55,8 @@ export default function PasteBox({
   const entries = rawInput.trim() ? smartSplit(rawInput.trim()) : [];
   const count = entries.length;
   const restoring = initialLoading && count === 0;
+  const restoreFailed = useQuotesStore(s => s.restoreFailed);
+  const retryRestore = useQuotesStore(s => s.retryRestore);
 
   const submit = () => (count > 0 ? onProcess() : onEmptySubmit());
 
@@ -122,6 +125,11 @@ export default function PasteBox({
               </div>
             )}
           </div>
+          {restoreFailed && count === 0 && (
+            <p role="status" style={S.restoreFailed}>
+              We couldn&rsquo;t check for quotes you saved before. <button type="button" style={textButton} onClick={retryRestore}>Try again</button>
+            </p>
+          )}
           {formattingEnabled && count > 0 && <SmallFixes entries={entries} />}
           {count > BIG_PASTE_ENTRIES && <p style={S.bigPaste}>That&rsquo;s a lot of quotes. This one may take a minute.</p>}
         </>

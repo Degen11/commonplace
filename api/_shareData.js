@@ -22,7 +22,8 @@ export async function loadShare(supabase, id) {
   if (!data) return { status: 'not_found' };
 
   if (data.expires_at && new Date(data.expires_at) < new Date()) {
-    supabase.from('shared_collections').delete().eq('id', id).catch(() => {});
+    // Query builders only have then(), no catch(); calling catch() throws
+    supabase.from('shared_collections').delete().eq('id', id).then(() => {}, () => {});
     return { status: 'expired' };
   }
   return { status: 'ok', data };

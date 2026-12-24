@@ -39,6 +39,7 @@ export default function Commonplace() {
   const customCats = useQuotesStore(s => s.customCats);
   const setCustomCats = useQuotesStore(s => s.setCustomCats);
   const initialLoading = useQuotesStore(s => s.initialLoading);
+  const isSharedView = useQuotesStore(s => s.isSharedView);
   const trackDeletion = useQuotesStore(s => s.trackDeletion);
   const untrackDeletion = useQuotesStore(s => s.untrackDeletion);
   const collections = useQuotesStore(s => s.collections);
@@ -191,8 +192,9 @@ export default function Commonplace() {
       <Suspense fallback={null}>
         {/* Shown on first arrival at results, not on the landing page — it explains
             confidence levels and collections, which only mean something once
-            there's something on screen to point at. */}
-        {phase === "results" && <OnboardingModal />}
+            there's something on screen to point at. Not over someone else's shared
+            collection either. */}
+        {phase === "results" && !isSharedView && <OnboardingModal />}
         <DupeModal
           pendingDupes={pendingDupes}
           dupeDecisions={dupeDecisions}

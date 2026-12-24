@@ -134,7 +134,7 @@ export default withApiHandler(async (req, res, { supabase }) => {
     return res.status(500).json({ error: 'Image generation failed' });
   }
 }, {
-  methods: ['GET'],
+  methods: ['GET', 'HEAD'],
   // Fetched by link-preview crawlers, which send no Origin or CSRF header.
   requireAuth: false,
   rateLimit: RATE_LIMITS.OG,

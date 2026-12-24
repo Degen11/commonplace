@@ -96,9 +96,11 @@ const CardItem = memo(function CardItem({
     <div style={{ position: "relative", flexShrink: 0 }}>
       <span className={clsx("inline-cat", { "save-pulse": isSavedPulse && savedPulseField === "category" })} style={{ ...styles.tag, background: col.bg, display: "inline-flex", alignItems: "center", gap: 6 }} onClick={e => { e.stopPropagation(); if (!isEd) setInlineEdit({ id: q.id, field: "category" }); }} title="Click to change category"><CatDot color={col.text} />{q.category}</span>
       {!isMobile && <ChevronDown className="edit-hint" size={10} strokeWidth={2} style={{ color: "var(--cp-text-faint)", position: "absolute", left: "calc(100% + 4px)", top: "50%", marginTop: -5 }} />}
-      {isInlineEditing && inlineEditField === "category" && (
-        <InlineCategorySelect current={q.category} allCats={allCats} customCats={customCats} onSave={val => saveInlineField(q.id, "category", val)} onCancel={() => setInlineEdit(null)} />
-      )}
+      {isInlineEditing && inlineEditField === "category" && (() => {
+        const picker = <InlineCategorySelect current={q.category} allCats={allCats} customCats={customCats} onSave={val => saveInlineField(q.id, "category", val)} onCancel={() => setInlineEdit(null)} inSheet={isMobile} />;
+        // On a phone a menu hung off the card runs off the bottom of the screen
+        return isMobile ? <MobileSheet isOpen onClose={() => setInlineEdit(null)}>{picker}</MobileSheet> : picker;
+      })()}
     </div>
   );
 
@@ -165,17 +167,19 @@ const CardItem = memo(function CardItem({
         ...(isOverTarget ? { transition: "box-shadow .15s ease" } : {}),
       }}
     >
+      {/* Phones edit in a sheet. The card stays as it is behind it, so the list doesn't jump. */}
+      {isEd && isMobile && (
+        <MobileSheet isOpen onClose={() => setEditingId(null)}>
+          <EditForm q={q} allCats={allCats} onSave={(...args) => { saveEdit(...args); setEditingId(null); }} onCancel={() => setEditingId(null)} inCard={false} isMobile={true} />
+        </MobileSheet>
+      )}
       {isEd && !isMobile
         ? <EditForm q={q} allCats={allCats} onSave={saveEdit} onCancel={() => setEditingId(null)} inCard isMobile={false} />
-        : isEd && isMobile
-        ? <MobileSheet isOpen onClose={() => setEditingId(null)}>
-            <EditForm q={q} allCats={allCats} onSave={(...args) => { saveEdit(...args); setEditingId(null); }} onCancel={() => setEditingId(null)} inCard={false} isMobile={true} />
-          </MobileSheet>
         : (
           <>
             {/* The quote leads; source sits under it, then category and actions */}
             <p style={{ ...cardStyles.txt, ...(isMobile ? cardStyles.txtMobile : {}), cursor: "text" }} onClick={() => { if (!isEd) startEditing(q.id); }}>
-              {(() => { const full = displayText(q); const truncatable = full.length > QUOTE_TRUNCATE_CHARS; const shown = truncatable && !expanded ? full.slice(0, QUOTE_TRUNCATE_CHARS).replace(/\s+\S*$/, "") + "\u2026" : full; return (<><HighlightText text={shown} term={searchTerm} />{truncatable && (<button onClick={e => { e.stopPropagation(); setExpanded(v => !v); }} style={{ background: "none", border: "none", color: "var(--cp-text-muted)", cursor: "pointer", fontSize: 12, fontFamily: "inherit", padding: "0 4px", marginLeft: 4, opacity: 0.7 }}>{expanded ? "less" : "more"}</button>)}</>); })()}
+              {(() => { const full = displayText(q); const truncatable = full.length > QUOTE_TRUNCATE_CHARS; const shown = truncatable && !expanded ? full.slice(0, QUOTE_TRUNCATE_CHARS).replace(/\s+\S*$/, "") + "\u2026" : full; return (<><HighlightText text={shown} term={searchTerm} />{truncatable && (<button className="tap-area" onClick={e => { e.stopPropagation(); setExpanded(v => !v); }} style={{ background: "none", border: "none", color: "var(--cp-text-muted)", cursor: "pointer", fontSize: 12, fontFamily: "inherit", padding: "0 4px", marginLeft: 4, opacity: 0.7 }}>{expanded ? "less" : "more"}</button>)}</>); })()}
             </p>
             {!isMobile && (
               <div className={sourcePulse} style={cardStyles.srcRow}>

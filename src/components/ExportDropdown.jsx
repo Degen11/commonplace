@@ -159,7 +159,7 @@ export default function ExportDropdown({
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={4} style={{ zIndex: Z.DROPDOWN }}>
-          <Menu.Popup style={menuPopupStyle}>
+          <Menu.Popup className="export-menu" style={menuPopupStyle}>
             {activeCollection ? (
               <Menu.RadioGroup aria-label="What to export" value={scopedToCollection ? "collection" : "all"} onValueChange={v => setWholeLibrary(v === "all")} style={scopeGroup}>
                 <Menu.RadioItem className="export-scope" value="collection" closeOnClick={false} disabled={collectionQuotes.length === 0} style={{ ...scopeOpt, ...(scopedToCollection ? scopeOptOn : {}), ...(collectionQuotes.length === 0 ? { opacity: 0.5, cursor: "default" } : {}) }}>

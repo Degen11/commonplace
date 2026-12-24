@@ -155,8 +155,6 @@ export function ClearAllMenuItem({ setConfirmClear }) {
 // Layout section to HeaderBar only, which left the mini header with no way to
 // switch views on mobile).
 //
-// - mobileExport: on mobile the mini header has no room for the export icon,
-//   so it passes its export menu here to render as an Export section.
 // - themeInline: the bar already shows a theme toggle button, so the menu
 //   skips its desktop theme item.
 // - onLayoutChange: called before a view switch (MiniHeader preserves scroll).
@@ -168,7 +166,6 @@ export function HeaderOverflowItems({
   showConfidence, setShowConfidence,
   onShowShortcuts,
   setConfirmClear,
-  mobileExport,
 }) {
   return (
     <>
@@ -185,13 +182,6 @@ export function HeaderOverflowItems({
       <OverflowSection>View</OverflowSection>
       <StatsMenuItem showStats={showStats} onClick={onToggleStats} />
       <ConfidenceMenuItem showConfidence={showConfidence} setShowConfidence={setShowConfidence} />
-      {isMobile && mobileExport && (
-        <>
-          <OverflowDivider />
-          <OverflowSection>Export</OverflowSection>
-          {mobileExport}
-        </>
-      )}
       {(!isMobile && !themeInline) || onShowShortcuts ? (
         <>
           <OverflowDivider />

@@ -23,6 +23,7 @@ export default function AddMorePanel({
   allCats,
   onFileImport,
   existingCount = 0,
+  isMobile = false,
 }) {
   const [tab, setTab] = useState("identify");
   const [quickText, setQuickText] = useState("");
@@ -109,7 +110,7 @@ export default function AddMorePanel({
   });
 
   return (
-    <>
+    <div className={isMobile ? "sheet-form" : undefined}>
       {showPreviewModal && urlPreview && (
         <UrlPreviewModal
           preview={urlPreview}
@@ -120,13 +121,13 @@ export default function AddMorePanel({
         />
       )}
       <div style={{ display: "flex", gap: 2, marginBottom: 10, background: "var(--cp-bg-tab)", borderRadius: 6, padding: 2 }}>
-        <button style={tabStyle(tab === "identify")} onClick={() => setTab("identify")}>
+        <button className="add-tab" style={tabStyle(tab === "identify")} onClick={() => setTab("identify")}>
           <Bot size={13} strokeWidth={1.5} /> Paste & identify
         </button>
-        <button style={tabStyle(tab === "import")} onClick={() => setTab("import")}>
+        <button className="add-tab" style={tabStyle(tab === "import")} onClick={() => setTab("import")}>
           <FileText size={13} strokeWidth={1.5} /> Import
         </button>
-        <button style={tabStyle(tab === "quick")} onClick={() => setTab("quick")}>
+        <button className="add-tab" style={tabStyle(tab === "quick")} onClick={() => setTab("quick")}>
           <Pencil size={13} strokeWidth={1.5} /> Quick add
         </button>
       </div>
@@ -140,7 +141,7 @@ export default function AddMorePanel({
             <span style={{ fontSize: 12, color: "var(--cp-text-muted)", fontVariantNumeric: "tabular-nums" }}>
               {addMoreInput.trim() ? pluralize(smartSplit(addMoreInput.trim()).length, "entry", "entries") : `Adding to your ${pluralize(existingCount, "quote")}`}
             </span>
-            <span aria-hidden="true" style={{ width: 1, height: 14, background: "var(--cp-border)" }} />
+            {!isMobile && <span aria-hidden="true" style={{ width: 1, height: 14, background: "var(--cp-border)" }} />}
             <FormatToggle on={addMoreFormatting} onChange={setAddMoreFormatting} />
             <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
               <button className="edit-cancel" style={{ ...styles.editCancel, height: 32, padding: "0 10px", borderRadius: 4, fontSize: 13 }} onClick={onCancel}>Cancel</button>
@@ -170,7 +171,7 @@ export default function AddMorePanel({
                 ? <FolderOpen size={24} style={{ color: "var(--cp-info)" }} strokeWidth={1.5} />
                 : <FileText size={24} color="var(--cp-text-muted)" strokeWidth={1.5} />}
             </div>
-            <div style={{ ...styles.dropTitle, fontSize: 13 }}>{isDragOver ? "Drop it!" : "Drop a file or click to browse"}</div>
+            <div style={{ ...styles.dropTitle, fontSize: 13 }}>{isDragOver ? "Drop it!" : isMobile ? "Choose a file" : "Drop a file or click to browse"}</div>
             <div style={{ ...styles.dropSub, fontSize: 12 }}>Kindle, Readwise or Notion exports, or any .txt, .csv, .json, .md file</div>
             {importedFileName && addMoreInput.trim() && (
               <div style={{ ...styles.dropFileName, marginTop: 8 }}>
@@ -213,7 +214,7 @@ export default function AddMorePanel({
               <button
                 key={m.value}
                 onClick={() => setExtractMode(m.value)}
-                className="ui-tip ui-tip-below"
+                className="ui-tip ui-tip-below sheet-chip"
                 data-tip={m.desc}
                 style={{
                   padding: "4px 10px",
@@ -314,10 +315,10 @@ export default function AddMorePanel({
             </select>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: 12, color: "var(--cp-text-muted)" }}>
+            <span className="kb-hint" style={{ fontSize: 12, color: "var(--cp-text-muted)" }}>
               {MOD_KEY} + Enter to add
             </span>
-            <div style={{ display: "flex", gap: 8 }}>
+            <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
               <button className="edit-cancel" style={{ ...styles.editCancel, height: 32, padding: "0 10px", borderRadius: 4, fontSize: 13 }} onClick={onCancel}>Cancel</button>
               <button
                 className="hov-accent-solid"
@@ -331,6 +332,6 @@ export default function AddMorePanel({
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

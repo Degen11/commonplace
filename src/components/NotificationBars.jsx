@@ -106,7 +106,7 @@ export function AttentionNotice({
           <div style={notifStyles.attentionBar}>
             <span style={notifStyles.attentionDot} />
             <span>{unknownCount} {pluralWord(unknownCount, "quote needs", "quotes need")} review.</span>
-            <button className="ui-tip" data-tip="Step through quotes that need attention" style={notifStyles.attentionLink} onClick={handleStartReview}>Start review</button>
+            <button className="ui-tip tap-area" data-tip="Step through quotes that need attention" style={notifStyles.attentionLink} onClick={handleStartReview}>Start review</button>
             <button className="ui-tip attention-dismiss" data-tip="Dismiss" aria-label="Dismiss review reminder" style={notifStyles.attentionDismiss} onClick={() => setDismissedAtCount(unknownCount)}><X size={14} strokeWidth={2} /></button>
           </div>
         </motion.div>

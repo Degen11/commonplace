@@ -79,7 +79,7 @@ export default function HeaderBar({
             view={view} compact={compact} setView={setView} setCompact={setCompact}
             showStats={showStats} onToggleStats={() => setShowStats(s => !s)}
             showConfidence={showConfidence} setShowConfidence={setShowConfidence}
-            onShowShortcuts={onShowShortcuts}
+            onShowShortcuts={isMobile ? undefined : onShowShortcuts}
             setConfirmClear={setConfirmClear}
           />
         </HeaderOverflowMenu>
@@ -89,7 +89,7 @@ export default function HeaderBar({
         {isMobile && onOpenCollections
           ? (
             <h2 style={headerStyles.collectionTitle}>
-              <button style={{ ...headerStyles.collectionSwitch, font: "inherit", letterSpacing: "inherit" }} onClick={onOpenCollections} aria-label={`${collectionTitle}, switch collection`}>
+              <button className="tap-area" style={{ ...headerStyles.collectionSwitch, font: "inherit", letterSpacing: "inherit" }} onClick={onOpenCollections} aria-label={`${collectionTitle}, switch collection`}>
                 {collectionTitle} <ChevronDown size={20} strokeWidth={2} aria-hidden="true" style={{ color: "var(--cp-text-muted)", flexShrink: 0 }} />
               </button>
             </h2>

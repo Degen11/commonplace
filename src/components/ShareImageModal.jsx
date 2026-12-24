@@ -58,7 +58,7 @@ export default function ShareImageModal({ quote, onClose, showToast }) {
       onClose={onClose}
       popupStyle={{
         background: "var(--cp-bg-card)", borderRadius: 6, padding: 0,
-        maxWidth: "min(90vw, 480px)", width: "100%", overflow: "hidden",
+        maxWidth: "min(90vw, 480px)", width: "100%",
       }}
     >
       <div style={{
@@ -69,6 +69,7 @@ export default function ShareImageModal({ quote, onClose, showToast }) {
           Share as image
         </Dialog.Title>
         <Dialog.Close
+          className="tap-area"
           aria-label="Close"
           style={{ background: "none", border: "none", cursor: "pointer", color: "var(--cp-text-muted)", padding: 4, borderRadius: 4 }}
         >

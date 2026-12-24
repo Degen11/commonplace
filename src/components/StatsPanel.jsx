@@ -52,7 +52,7 @@ export default function StatsPanel({ quotes, computedStats, cc, customCats, onCl
   const { topSrcs } = computedStats;
 
   return (
-    <div style={styles.statsPanel}>
+    <div className="stats-panel" style={styles.statsPanel}>
       <PanelHeader onClose={onClose} />
 
       {/* KPI row — compact */}
@@ -133,7 +133,7 @@ const EmptyState = ({ count, onClose }) => {
   }, [onClose]);
 
   return (
-    <div style={styles.statsPanel}>
+    <div className="stats-panel" style={styles.statsPanel}>
       <PanelHeader onClose={onClose} />
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "32px 24px", color: "var(--cp-text-muted)" }}>
         <ChartColumn size={40} color="var(--cp-text-faint)" style={{ marginBottom: 12, strokeWidth: 1.5 }} />

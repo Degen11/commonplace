@@ -123,3 +123,25 @@ describe("CardItem touch gestures on mobile", () => {
     expect(toggleSel).not.toHaveBeenCalled();
   });
 });
+
+describe("CardItem editing on mobile", () => {
+  beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps the quote in the card while the editor is open in a sheet, so the list doesn't jump", () => {
+    const card = renderCard({ isMobile: true, isEd: true });
+    expect(card.textContent).toContain("A quote worth keeping");
+    expect(card.querySelector("textarea")).toBeNull();
+    expect(document.querySelector(".react-modal-sheet-container textarea")).toBeTruthy();
+  });
+
+  it("picks a category from a sheet instead of a menu hanging off the card", () => {
+    const saveInlineField = vi.fn();
+    const card = renderCard({ isMobile: true, isInlineEditing: true, inlineEditField: "category", saveInlineField });
+    const sheet = document.querySelector(".react-modal-sheet-container");
+    const option = [...sheet.querySelectorAll("button")].find(b => b.textContent.trim() === "Film");
+    expect(card.contains(option)).toBe(false);
+    fireEvent.click(option);
+    expect(saveInlineField).toHaveBeenCalledWith("a", "category", "Film");
+  });
+});

@@ -115,7 +115,7 @@ src/
     HeaderControls.jsx         Shared header building blocks (theme/view toggles, overflow-menu items) composed by HeaderBar and MiniHeader
     TooltipLayer.jsx           Renders every .ui-tip/data-tip tooltip in one fixed-position portal (mounted in App)
     ThemeToggleButton.jsx      Icon-button theme toggle — its own file, so nothing importing it has to load Base UI
-    MiniHeader.jsx             Sticky header on scroll
+    MiniHeader.jsx             Sticky header on scroll. On phones: the collection title (still the switcher), search, export and ···; the sync pill only shows on an error
     BulkBar.jsx                Bulk actions — one row of ghost buttons: Category/Collection menus and a Source popover (apply via applyBulk overrides), Favorite/Copy/Re-identify, Delete. Favorite sets every selected quote (or unfavorites when all are), never flips a mix. Phones get ✕ + count, then Category, Collection, Favorite, Delete on one row
     EditForm.jsx               Full quote editor: takes the whole table row while editing (`inline`), or sits in the card
     FormatToggle.jsx           "Clean up formatting" switch, shared by the landing page and AddMorePanel (no Base UI, so the landing page stays light)
@@ -126,10 +126,10 @@ src/
     collectionIcons.js         Collection icon set + `getIcon`, shared by the sidebar and the ··· menu
     ConfidenceTag.jsx          Quiet dot + word beside a source for medium ("unverified") / low ("needs review") matches (high shows nothing)
     HighlightText.jsx          Search term highlighting in table/card views
-    AddMorePanel.jsx           Panel for adding more quotes from results
+    AddMorePanel.jsx           Panel for adding more quotes from results; opens in a MobileSheet on phones, inline or under the sticky header elsewhere
     AnimatedNumber.jsx         Animated number transitions
     ConfirmModal.jsx           Reusable confirmation dialog
-    ModalShell.jsx             Shared modal wrapper — Base UI Dialog root/portal/backdrop boilerplate
+    ModalShell.jsx             Shared modal wrapper — Base UI Dialog root/portal/backdrop boilerplate. On phones every dialog docks to the bottom edge (`.modal-wrap`/`.modal-popup` in `baseCSS`)
     EntryReviewModal.jsx       Pre-processing review of split entries before identification — only shown when there's something to review (15+ entries or a 400+ char line), or always if the user hasn't opted out (see `LS_SKIP_REVIEW`)
     CollectionDupeModal.jsx    Collection-level duplicate resolution; suggests the version that is a favorite, in collections, or has the fuller source
     ReviewModal.jsx            Steps through quotes that need a source or category, one at a time (opened from AttentionNotice and Stats). Its list of IDs is fixed on open
@@ -149,7 +149,7 @@ src/
     ShareImageModal.jsx        Share image dialog — style picker with a preview that is the actual rendered PNG (each style rendered once), then share/download
     ShortcutsModal.jsx         Keyboard shortcuts reference
     StatsPanel.jsx             Collection statistics panel
-    StatsOverlay.jsx           Stats overlay display
+    StatsOverlay.jsx           Stats panel in a ModalShell
     ScrollTopButton.jsx        Floating "back to top" button (fades in past ~600px scroll, bottom-left)
     SyncPill.jsx               Cloud sync status indicator — opens DeviceLinkModal on click
     DeviceLinkModal.jsx        Cloud-sync panel — backup status with Sync now, view/copy this device's code and link another device to the same synced data (opened from SyncPill)
@@ -167,7 +167,7 @@ src/
     useDndQuotes.js            Drag-and-drop state, sensors, and handlers for quote reordering/collection drops
     useInfiniteScroll.js       Pagination — 100 items per page via intersection observer
     useTheme.js                Dark/light/auto theme (CSS custom properties; follows system in auto mode, animates the toggle via the View Transitions API)
-    useScrollLock.js           Lock body scroll when modals are open
+    useKeyboardInset.js        Publishes how much of the screen the on-screen keyboard covers as `--kb` (used by ModalShell so docked dialogs sit above it)
     useSwipe.js                Touch swipe gestures
     useLongPress.js            Mobile long-press for selection
     useToasts.js               Toast notification management (variants: info/success/error/loading; accepts an `extra` opts arg, e.g. `{ id }` to update a toast in place)
@@ -202,11 +202,11 @@ src/
     urlImport.js               fetchUrlPreview, normalizeUrl: the one way to pull text from a web page
     shareLinks.js              Public share URL helpers — getPublicShareId (/c/<id> or legacy #p=<id>), publicShareUrl; canNativeShare/nativeShare (Web Share API on touch devices); copyWithToast (every clipboard copy, success or error toast)
 
-  **/__tests__/                Tests colocated with their modules (67 files, 730 tests; api/__tests__ and src/__tests__/boot.test.js included)
+  **/__tests__/                Tests colocated with their modules (68 files, 734 tests; api/__tests__ and src/__tests__/boot.test.js included)
     components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, CollectionsSidebar, DeviceLinkModal, DupeModal, EditForm, EmptyState, ExportDropdown, HeaderBar, HeaderControls, InputPhase,
                                MobileSheet, NotificationBars, ProcessingPhase, QuoteActions, ResultsPhase, ReviewModal, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
     contexts/                  QuotesContext
-    hooks/                     identifyBatch, lookupConfidence, processingDupes, processingErrors, processingRecovery, useDndQuotes, useEditState, useLongPress, useProcessing,
+    hooks/                     identifyBatch, lookupConfidence, processingDupes, processingErrors, processingRecovery, useDndQuotes, useEditState, useKeyboardInset, useLongPress, useProcessing,
                                useQuoteActions, useSync, useViewPreferences
     stores/                    quotesStore, quotesStoreCollections
     data/                      localQuotes
@@ -282,7 +282,7 @@ User input → smartSplit() → deduplicate against existing
 npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
-npm run test      # vitest run (67 test files, 730 tests across components, hooks, stores, utils, api)
+npm run test      # vitest run (68 test files, 734 tests across components, hooks, stores, utils, api)
 npm run check:seo # Crawl dist/ the way a search engine or AI agent would (run after build)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
@@ -319,7 +319,7 @@ vercel dev        # Test serverless functions locally
 - **React Compiler handles memoization** — don't add manual `useMemo`, `useCallback`, or `React.memo` unless the compiler's ESLint rules specifically require it (e.g., unstable function references in `useEffect` deps). The compiler automatically optimizes re-renders. One intentional `useMemo` remains: the Fuse.js index in `useViewPreferences.js` uses a fingerprint-keyed `useMemo` to skip expensive rebuilds on metadata-only changes — this is annotated with an `eslint-disable` comment. The other deliberate exceptions, each with a comment at the call site explaining why: `React.memo` on `TableRow` (`TableView.jsx`) and `CardItem` (`CardItem.jsx`): the list is virtualized and re-renders on every scroll step, and the compiler can't memoize items inside a `.map()`, so without `memo` every visible row re-renders while scrolling; and `useCallback` on `pull`, `schedulePush`, `markReady` and `manualPush` in `useSync.js`, which are `useEffect` dependencies in `QuotesContext.jsx`. Drag-and-drop holds no per-frame state above the rows: each card reads its own drop-target state from `useSortable()` (`isOver`), so a drag doesn't re-render `ResultsPhase`. Keep it that way rather than lifting "which item is the pointer over" into state. Don't strip these as stragglers
 - **Constants centralized** — all magic numbers live in `src/config.js`. Category definitions and Z-index scale in `src/data/constants.js`. UI thresholds (swipe, long-press, breakpoints), localStorage keys, and share hash prefixes all in `config.js`
 - **Animation timing tiers** — three standardized durations in `config.js`: `ANIM_FAST_MS` (150ms, micro-interactions), `ANIM_STANDARD_MS` (250ms, default transitions), `ANIM_SLOW_MS` (400ms, deliberate feedback like save pulse). CSS animations in `baseCSS` mirror these tiers. Don't introduce new arbitrary durations
-- **Spring physics** — motion/react spring configs are used for key interactions: phase transitions (`App.jsx`, stiffness: 380, damping: 30), modals (`ModalShell.jsx` uses spring-like cubic-bezier keyframes), bulk bar entrance, and stats overlay. Standard spring config: `{ type: "spring", stiffness: 400, damping: 28, mass: 0.8 }`. CSS keyframes use `cubic-bezier(0.16, 1, 0.3, 1)` for spring-like overshoot
+- **Spring physics** — motion/react spring configs are used for key interactions: phase transitions (`App.jsx`, stiffness: 380, damping: 30), modals (`ModalShell.jsx` uses spring-like cubic-bezier keyframes) and bulk bar entrance. Standard spring config: `{ type: "spring", stiffness: 400, damping: 28, mass: 0.8 }`. CSS keyframes use `cubic-bezier(0.16, 1, 0.3, 1)` for spring-like overshoot
 - **Shared element transitions** — `LayoutGroup` wraps `AnimatePresence` in `App.jsx`. Elements with matching `layoutId` props morph across phase transitions: `"app-logo"` on the logo (InputPhase nav → ProcessingPhase nav → HeaderBar title), `"phase-action"` on the process button → progress ring. Use `layoutId` sparingly — only for elements that create meaningful visual continuity between phases
 - **Staggered list entrances** — CSS class `stagger-in` triggers cascading entrance animation on table rows (`.qrow`) and cards (`.qcard`) with 35ms offsets. Applied on mount in `TableView` and `MobileCardList`. The `list-shuffle` class triggers on sort/filter/collection changes via fingerprint detection. Both use the `cubic-bezier(0.16, 1, 0.3, 1)` easing
 - **Drag-and-drop visuals** — dragged items get scale(1.04), rotate(-2deg), elevated drop-shadow, and accent border. Source rows dim to 0.35 opacity with grayscale(0.3) and scale(0.98). Drop targets use `dropGlow` animation with box-shadow pulse. Collection drop targets scale 1.03 on hover
@@ -333,6 +333,8 @@ vercel dev        # Test serverless functions locally
 - **localStorage access** — use `loadFromStorage()` for reads and `saveToStorage()` for writes (both in `utils/storage.js`) instead of raw `localStorage.getItem`/`setItem` with try/catch
 - **Pluralization** — use `pluralize(count, "quote")` from `utils/helpers.js` instead of inline ternaries like `` `${n} ${n === 1 ? "quote" : "quotes"}` ``. When the count is rendered separately (styled number), use `pluralWord(count, "quote needs", "quotes need")` for just the word
 - **Hover vs. touch** — don't change hover styles with `onMouseEnter`/`onMouseLeave` (a tap leaves them stuck on touchscreens); use the `.hov-*` helper classes in `baseCSS` or a new `@media(hover:hover)` rule. Every `:hover` rule in `baseCSS` sits inside `@media(hover:hover)` so taps don't leave rows/cards stuck highlighted or lifted. Wrap new hover rules the same way. Hover-revealed UI (overflow button, edit hints) is shown via `@media(hover:none)`, and 44px touch targets live in `@media(pointer:coarse)` (small visual controls get an invisible `::before` hit area instead of growing)
+- **Phone forms and dialogs** — on phones, editors and pickers open in a `MobileSheet` (never a menu hung off a card, which runs offscreen), and form content inside one is wrapped in `.sheet-form` for 44px controls. A small control that can't grow gets `.tap-area` for an invisible 44px hit area. Don't put `overflow: hidden` on a ModalShell popup, or short screens can't scroll to its buttons. `.kb-hint` hides keyboard hints on touch
+- **Long words** — quote and source text wraps anywhere (`.qcard`, `.qrow`), so a pasted URL can't widen the page
 - **Safe areas** — `viewport-fit=cover` is set, so anything fixed to a screen edge (FAB, scroll-to-top, bulk bar, toasts, `MobileSheet`) adds `env(safe-area-inset-*)` to its offset. Use `dvh`, not `vh`, for full-height layouts
 - **Mobile keyboards** — source/author inputs spread `sourceInputProps` from `InlineEditors.jsx` (capitalize words, no autocorrect); give inputs an `enterKeyHint` matching what Enter does
 - **Native share** — link and image sharing call `canNativeShare()`/`nativeShare()` from `utils/shareLinks.js` first on touch devices, falling back to clipboard/download when the sheet is unavailable or refuses (Safari rejects `navigator.share` once the tap is too old)

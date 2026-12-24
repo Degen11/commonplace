@@ -163,7 +163,7 @@ function MobileCardList({ visible }) {
 export default function ResultsPhase({
   // From useProcessing (stays in App.jsx)
   apiError, failedEntries, stats,
-  retryFailed, dismissApiError, dismissStats,
+  retryFailed, isRetrying, dismissApiError, dismissStats,
   processEntries, autoGroup,
   // From useQuoteActions (stays in App.jsx)
   deletingId, copiedId, reidentifyingIds,
@@ -184,7 +184,6 @@ export default function ResultsPhase({
   const columnOrder = useQuotesStore(s => s.columnOrder);
   const setColumnOrder = useQuotesStore(s => s.setColumnOrder);
   const isSharedView = useQuotesStore(s => s.isSharedView);
-  const setIsSharedView = useQuotesStore(s => s.setIsSharedView);
   const syncStatus = useQuotesStore(s => s.syncStatus);
   const lastSynced = useQuotesStore(s => s.lastSynced);
   const trackDeletion = useQuotesStore(s => s.trackDeletion);
@@ -200,7 +199,7 @@ export default function ResultsPhase({
   const removeFromCollection = useQuotesStore(s => s.removeFromCollection);
   const updateCollectionIcon = useQuotesStore(s => s.updateCollectionIcon);
   const cleanCollectionRefs = useQuotesStore(s => s.cleanCollectionRefs);
-  const initialLoading = useQuotesStore(s => s.initialLoading);
+  const adoptShared = useQuotesStore(s => s.adoptShared);
   const manualPush = useQuotesStore(s => s.manualPush);
   const allCats = [...DEFAULT_CATEGORIES, ...customCats];
 
@@ -366,6 +365,16 @@ export default function ResultsPhase({
 
   const onFav = id => setQuotes(p => p.map(x => x.id === id ? { ...x, favorite: !x.favorite, updatedAt: Date.now() } : x));
 
+  // Keep a shared collection: its quotes join this browser's own library
+  const handleAdopt = () => {
+    const added = adoptShared();
+    try { window.history.replaceState(null, "", "/"); } catch { /* the address bar just keeps the shared link */ }
+    showToast(
+      added > 0 ? `Added ${pluralize(added, "quote")} to your library` : "You already have all of these quotes",
+      null, null, added > 0 ? "success" : "info",
+    );
+  };
+
   const handleAddMore = () => {
     if (!addMoreInput.trim()) return;
     processEntries(addMoreInput, true, addMoreFormatting);
@@ -413,6 +422,9 @@ export default function ResultsPhase({
   };
 
   const handleClear = () => {
+    // These aren't the visitor's quotes. Clearing only leaves the shared page:
+    // their own library is in the same storage and must not go with it.
+    if (isSharedView) { window.location.assign("/"); return; }
     // Snapshot for undo. Clear-all previously had no undo AND tombstoned every
     // quote (deleting the cloud copy too), so a misclick was unrecoverable.
     const quotesSnapshot = quotes;
@@ -420,7 +432,6 @@ export default function ResultsPhase({
     const clearedIds = quotes.map(q => q.id);
     if (clearedIds.length > 0) trackDeletion(clearedIds);
     try { window.history.replaceState(null, "", "/"); } catch {}
-    setIsSharedView(false);
     removeFromStorage(LS_QUOTES, LS_CATS, LS_FILTERS, LS_DRAFT);
     setQuotes([]);
     setSelected(new Set());
@@ -513,13 +524,15 @@ export default function ResultsPhase({
   const remCat = c => { setCustomCats(p => p.filter(x => x !== c)); setQuotes(p => p.map(q => q.category === c ? { ...q, category: FALLBACK_CATEGORY, updatedAt: Date.now() } : q)); if (catFilter === c) setCatFilter("All"); };
 
   // AI auto-group: create a collection from a theme
-  const handleAutoGroup = async (theme) => {
-    if (quotes.length === 0) throw new Error("No quotes to group");
-    const matchedIds = await autoGroup(theme, quotes);
-    if (matchedIds.length === 0) throw new Error("No quotes matched that theme");
+  const handleAutoGroup = async (theme, signal) => {
+    if (quotes.length === 0) throw new Error("Add some quotes first, then group them.");
     const name = capitalize(theme);
+    // Checked before asking the AI, not after a wait
+    if (collections.some(c => c.name.toLowerCase() === name.toLowerCase())) throw new Error(`You already have a collection called “${name}”.`);
+    const matchedIds = await autoGroup(theme, quotes, signal);
+    if (matchedIds.length === 0) throw new Error("None of your quotes fit that theme. Try a broader one.");
     const col = createCollection(name);
-    if (!col || col.error) throw new Error(`Collection "${name}" already exists`);
+    if (!col || col.error) throw new Error(`Couldn’t make a collection called “${name}”.`);
     addToCollection(col.id, matchedIds);
     setActiveCollectionId(col.id);
     showToast(`Created "${col.name}" with ${pluralize(matchedIds.length, "quote")}`, null, null, "success");
@@ -798,8 +811,8 @@ export default function ResultsPhase({
           </SectionErrorBoundary>
 
           <NotificationBars
-            isSharedView={isSharedView} setIsSharedView={setIsSharedView} quotesLength={quotes.length}
-            apiError={apiError} failedEntries={failedEntries} retryFailed={retryFailed} dismissApiError={dismissApiError}
+            isSharedView={isSharedView} onAdopt={handleAdopt} quotesLength={quotes.length}
+            apiError={apiError} failedEntries={failedEntries} retryFailed={retryFailed} isRetrying={isRetrying} dismissApiError={dismissApiError}
             stats={stats} dismissStats={dismissStats}
           />
 
@@ -975,7 +988,7 @@ export default function ResultsPhase({
                 collapsed={false}
                 setCollapsed={() => {}}
                 // Smart group shows its spinner and errors in the sheet, so only close on success
-                onAutoGroup={async (theme) => { await handleAutoGroup(theme); setShowMobileCollections(false); }}
+                onAutoGroup={async (theme, signal) => { await handleAutoGroup(theme, signal); setShowMobileCollections(false); }}
                 onFindDupes={() => { setShowMobileCollections(false); handleFindDupes(); }}
                 toolbarHeight={0}
                 isMobileSheet
@@ -1005,34 +1018,6 @@ export default function ResultsPhase({
             </motion.div>
           )}
           </AnimatePresence>
-
-          {/* Skeleton rows during initial cloud pull */}
-          {initialLoading && quotes.length === 0 && (
-            <div style={{ paddingTop: 8 }}>
-              {Array.from({ length: 6 }, (_, i) => isMobile && view === "cards" ? (
-                <div key={i} style={{ ...styles.skeletonCard, opacity: 1 - i * 0.1 }}>
-                  <div className="skeleton-bar" style={{ height: 14, width: "95%" }} />
-                  <div className="skeleton-bar" style={{ height: 14, width: `${50 + (i % 3) * 12}%` }} />
-                  <div className="skeleton-bar" style={{ height: 11, width: "38%", marginTop: 8 }} />
-                </div>
-              ) : (
-                <div key={i} className="skeleton-row" style={{ opacity: 1 - i * 0.1 }}>
-                  <div style={{ width: 20 }} />
-                  <div style={{ width: 16, height: 16 }} className="skeleton-bar" />
-                  <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6, padding: "0 16px" }}>
-                    <div className="skeleton-bar" style={{ height: 12, width: `${70 + (i % 3) * 10}%`, borderRadius: 4 }} />
-                    <div className="skeleton-bar" style={{ height: 10, width: `${40 + (i % 2) * 20}%`, borderRadius: 4 }} />
-                  </div>
-                  <div style={{ width: 120, display: "flex", alignItems: "center", paddingLeft: 10, borderLeft: "1px solid var(--cp-border-light)" }}>
-                    <div className="skeleton-bar" style={{ height: 10, width: "80%", borderRadius: 4 }} />
-                  </div>
-                  <div style={{ width: 80, display: "flex", alignItems: "center", paddingLeft: 10, borderLeft: "1px solid var(--cp-border-light)" }}>
-                    <div className="skeleton-bar" style={{ height: 20, width: "70%", borderRadius: 4 }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
 
           {/* TABLE / CARD VIEW — cross-fade on switch */}
           <AnimatePresence mode="wait" initial={false}>
@@ -1148,6 +1133,7 @@ export default function ResultsPhase({
               libraryQuotes={quotes}
               onAddQuotes={ids => handleAddToCollection(activeCollectionId, ids)}
               onBrowseAll={activeCollectionId ? () => setActiveCollectionId(null) : null}
+              onAddFirst={() => { setShowAddMore(true); setTimeout(() => addMoreRef.current?.focus(), 100); }}
               isMobile={isMobile}
             />
             </motion.div>

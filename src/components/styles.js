@@ -833,7 +833,6 @@ export const styles = {
   // Mobile: thumb-reach "Add quotes" button, bottom right
   addFab:{position:"fixed",right:"calc(16px + env(safe-area-inset-right))",bottom:"calc(20px + env(safe-area-inset-bottom))",height:52,padding:"0 22px 0 18px",border:"none",borderRadius:999,background:CP_ACCENT,color:CP_ACCENT_ON,fontSize:15,fontWeight:500,fontFamily:"inherit",display:"inline-flex",alignItems:"center",gap:8,boxShadow:"0 6px 20px rgba(30,42,56,0.28)",cursor:"pointer",zIndex:Z.OVERLAY},
   addFabRound:{width:52,height:52,padding:0,justifyContent:"center",borderRadius:"50%"},
-  skeletonCard:{display:"flex",flexDirection:"column",gap:8,padding:16,marginBottom:12,border:"1px solid var(--cp-border)",borderRadius:6,background:"var(--cp-bg-card)"},
   exportBtn:btnSm,
   addMoreBtn:{...btnSm,display:"inline-flex",alignItems:"center",gap:5,border:`1px solid ${CP_ACCENT}`,background:CP_ACCENT,color:CP_ACCENT_ON},
   statsBtn:btnSm,

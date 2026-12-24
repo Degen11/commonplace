@@ -5,11 +5,16 @@ import { smartSplit } from "../utils/textFormatting";
 import { parseKindleClippings, parseReadwiseCSV, parseCSVLine, parseJSONQuotes, parseMarkdownQuotes, parseNotionCSV } from "../utils/parsers";
 import { generateShareImage } from "../utils/shareImage";
 import { downloadBlob } from "../utils/export";
-import { DELETE_ANIM_MS, COPY_PULSE_MS, MAX_IMPORT_FILE_BYTES } from "../config";
+import { DELETE_ANIM_MS, COPY_PULSE_MS, LOCAL_DB_TIMEOUT_MS, MAX_IMPORT_FILE_BYTES } from "../config";
+import { withDeadline } from "../utils/lazyLoad";
 import { identifyInBatches } from "../utils/identifyBatches";
 import { copyWithToast } from "../utils/shareLinks";
 import { describeApiError } from "../utils/apiErrors";
 import { addToSet, removeFromSet, addAllToSet, removeAllFromSet, pluralize } from "../utils/helpers";
+
+// Without the built-in database, the AI can still answer
+const loadLocalLookup = () => withDeadline(import("../data/localQuotes"), LOCAL_DB_TIMEOUT_MS)
+  .then(m => m.localLookup, () => () => null);
 
 export default function useQuoteActions({ quotes, setQuotes, allCats, showToast, identifyBatch, trackDeletion, untrackDeletion, cleanCollectionRefs, collections, addToCollection }) {
   const [deletingId, setDeletingId]             = useState(null);
@@ -107,7 +112,7 @@ export default function useQuoteActions({ quotes, setQuotes, allCats, showToast,
     };
 
     try {
-      const { localLookup } = await import("../data/localQuotes");
+      const localLookup = await loadLocalLookup();
       if (controller.signal.aborted) return;
 
       const local = localLookup(q.text, null, { exactOnly: true });
@@ -185,7 +190,7 @@ export default function useQuoteActions({ quotes, setQuotes, allCats, showToast,
 
     let lastError = null;
     try {
-      const { localLookup } = await import("../data/localQuotes");
+      const localLookup = await loadLocalLookup();
       if (controller.signal.aborted) { clearIds(); return; }
 
       // First pass: try local matches
@@ -318,9 +323,13 @@ export default function useQuoteActions({ quotes, setQuotes, allCats, showToast,
         }
       }
 
+      const count = smartSplit(content).length;
+      if (count === 0) {
+        showToast(`There\u2019s no text in ${file.name}.`, null, null, "error");
+        return;
+      }
       setRawInput(content);
       setImportedFileName(file.name);
-      const count = smartSplit(content).length;
       let msg = formatLabel
         ? `Loaded ${pluralize(count, "quote")} from ${file.name} (${formatLabel})`
         : `Loaded ${pluralize(count, "quote")} from ${file.name}`;

@@ -21,6 +21,12 @@ describe("NotificationBars", () => {
     expect(screen.getByText(/skipped/).textContent).toBe("1 duplicate skipped");
   });
 
+  it("shows a retry in progress and doesn't take a second click", () => {
+    const fns = setup({ apiError: "Server error", failedEntries: ["a"], isRetrying: true });
+    fireEvent.click(screen.getByRole("button", { name: "Retrying…" }));
+    expect(fns.retryFailed).not.toHaveBeenCalled();
+  });
+
   it("retries failed entries and dismisses the error", () => {
     const fns = setup({ apiError: "Server error", failedEntries: ["a"] });
     fireEvent.click(screen.getByText("Retry 1 entry"));

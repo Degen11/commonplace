@@ -62,7 +62,21 @@ describe("CollectionsSidebar", () => {
     fireEvent.change(screen.getByLabelText("Theme"), { target: { value: "courage" } });
     expect(screen.getByText(/called “Courage”/)).toBeTruthy();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Group" })); });
-    expect(onAutoGroup).toHaveBeenCalledWith("courage");
+    expect(onAutoGroup).toHaveBeenCalledWith("courage", expect.objectContaining({ aborted: false }));
+  });
+
+  it("smart group can be cancelled while it's looking", async () => {
+    const onAutoGroup = vi.fn((_theme, signal) => new Promise((_, reject) => {
+      signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+    }));
+    setup({ onAutoGroup });
+    fireEvent.click(screen.getByText("Smart group"));
+    fireEvent.change(screen.getByLabelText("Theme"), { target: { value: "courage" } });
+    fireEvent.click(screen.getByRole("button", { name: "Group" }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Cancel" })); });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText("Theme").value).toBe("courage");
+    expect(screen.getByLabelText("Theme").disabled).toBe(false);
   });
 
   describe("in the mobile sheet, where nothing can hover", () => {

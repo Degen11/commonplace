@@ -12,6 +12,7 @@ import { subscribeWithSelector } from "zustand/middleware";
 import { REORDERABLE_COLS, sanitizeName } from "../data/constants";
 import { generateId } from "../utils/uuid";
 import { mergeByTimestamp } from "../utils/sync";
+import { normalize } from "../utils/normalize";
 import {
   TOMBSTONE_TTL_MS, STORAGE_WARN_BYTES,
   MAX_QUOTE_TEXT_LENGTH, MAX_SOURCE_LENGTH, MAX_CATEGORY_LENGTH,
@@ -30,6 +31,11 @@ function isShareHash() {
   return hash.startsWith(SHARE_HASH_PREFIX) || hash.startsWith(PUBLIC_HASH_PREFIX) || isPublicSharePath();
 }
 
+function loadSavedQuotes() {
+  return loadFromStorage(LS_QUOTES, a => Array.isArray(a) && a.length > 0)
+    .filter(q => q && typeof q.id === 'string' && typeof q.text === 'string');
+}
+
 function loadDeletedIds() {
   const now = Date.now();
   return loadFromStorage(LS_DELETED_IDS, Array.isArray)
@@ -46,7 +52,7 @@ let persistTimer = null;
 function schedulePersist(state) {
   if (persistTimer) clearTimeout(persistTimer);
   persistTimer = setTimeout(() => {
-    if (state.isSharedView) return;
+    if (state.isSharedView || useQuotesStore.getState().isSharedView) return;
     if (state.quotes.length === 0) {
       // Clear stored quotes so they don't resurrect on next load
       removeFromStorage(LS_QUOTES, LS_CATS);
@@ -62,9 +68,8 @@ function schedulePersist(state) {
       useQuotesStore.setState({ _storageLimitHit: true });
     }
 
-    // saveString swallows quota errors — Supabase is the backup
-    saveString(LS_QUOTES, quotesJson);
-    saveString(LS_CATS, catsJson);
+    const saved = saveString(LS_QUOTES, quotesJson) && saveString(LS_CATS, catsJson);
+    if (useQuotesStore.getState().storageFull === saved) useQuotesStore.setState({ storageFull: !saved });
   }, PERSIST_DEBOUNCE_MS);
 }
 
@@ -73,8 +78,7 @@ function schedulePersist(state) {
 export const useQuotesStore = create(
   subscribeWithSelector((set, get) => ({
     // ── Core data ──
-    quotes: isShareHash() ? [] : loadFromStorage(LS_QUOTES, a => Array.isArray(a) && a.length > 0)
-      .filter(q => q && typeof q.id === 'string' && typeof q.text === 'string'),
+    quotes: isShareHash() ? [] : loadSavedQuotes(),
     customCats: isShareHash() ? [] : loadFromStorage(LS_CATS),
     columnOrder: loadFromStorage(
       LS_COL_ORDER,
@@ -86,6 +90,9 @@ export const useQuotesStore = create(
 
     // ── Shared view state ──
     isSharedView: false,
+    // Opening a shared link: "loading" until its quotes arrive, "failed" (with a
+    // reason) if they don't, "idle" when there's no link or it has opened
+    sharedLink: { status: isShareHash() ? "loading" : "idle" },
 
     // ── Sync state (managed by TanStack Query, exposed here for UI) ──
     syncStatus: "idle",
@@ -98,9 +105,14 @@ export const useQuotesStore = create(
     // imports it.)
     initialLoading: !!loadString(LS_DEVICE_ID),
 
+    // The first cloud pull failed, so quotes saved elsewhere may be missing here
+    restoreFailed: false,
+
     // ── Deletion tombstones ──
     _deletedIds: loadDeletedIds(),
     _storageLimitHit: false,
+    // The last write to this browser's storage was refused (out of space)
+    storageFull: false,
 
     // ── Quote setters ──
     // Accepts either a new array or a functional updater (prev => next),
@@ -134,12 +146,34 @@ export const useQuotesStore = create(
       });
     },
 
-    setIsSharedView: (v) => set({ isSharedView: v }),
+    // One update, not two: quotes that arrive before the flag is set get saved
+    // over the visitor's own library
+    showShared: (quotes) => set({ isSharedView: true, quotes }),
+    setSharedLink: (sharedLink) => set({ sharedLink }),
+    retrySharedLink: () => {},
+
+    // "Make it yours": add the shared quotes to this browser's own library,
+    // which a shared view leaves untouched in storage. Ones already saved are
+    // skipped. Returns how many were added.
+    adoptShared: () => {
+      const own = loadSavedQuotes();
+      const ownTexts = new Set(own.map(q => normalize(q.text)));
+      const added = get().quotes.filter(q => !ownTexts.has(normalize(q.text)));
+      const ownCats = loadFromStorage(LS_CATS);
+      set(state => ({
+        isSharedView: false,
+        quotes: [...own, ...added],
+        customCats: [...new Set([...ownCats, ...state.customCats])],
+      }));
+      return added.length;
+    },
 
     // ── Sync state setters (called by TanStack Query hooks) ──
     setSyncStatus: (status) => set({ syncStatus: status }),
     setLastSynced: (date) => set({ lastSynced: date }),
     setInitialLoading: (v) => set({ initialLoading: v }),
+    setRestoreFailed: (v) => set({ restoreFailed: v }),
+    retryRestore: () => {},
 
     // ── Sync action (set by useSync, consumed by UI) ──
     manualPush: () => {},

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { Cloud, Copy, Check, Link2, RefreshCw, KeyRound } from "lucide-react";
+import { Cloud, Copy, Check, Link2, Loader, RefreshCw, KeyRound } from "lucide-react";
 import ModalShell from "./ModalShell";
 import { styles, CP_ACCENT } from "./styles";
 import { loadString, saveString } from "../utils/storage";
 import { LS_DEVICE_ID, LS_SYNC_ENGAGED, COPY_PULSE_MS } from "../config";
+import { apiRequest } from "../utils/api";
 import { copyWithToast } from "../utils/shareLinks";
 import { formatRelativeTime, pluralize } from "../utils/helpers";
 import { deviceLinkStyles } from "./deviceLinkModalStyles";
@@ -15,6 +16,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // sent since the app opened, so it doesn't claim a backup it can't vouch for.
 function describeSync(syncStatus, lastSynced, quoteCount) {
   if (syncStatus === "error") return { color: "var(--cp-conf-low)", text: "Last backup didn’t go through" };
+  if (syncStatus === "offline") return { color: "var(--cp-border-dim)", text: "You’re offline. Changes back up when you reconnect" };
   if (quoteCount === 0) return { color: "var(--cp-border-dim)", text: "No quotes to back up yet" };
   if (syncStatus === "syncing") return { color: "var(--cp-conf-medium)", text: "Backing up…" };
   if (syncStatus === "synced") return { color: "var(--cp-conf-high)", text: `${pluralize(quoteCount, "quote")} backed up`, when: formatRelativeTime(lastSynced) };
@@ -26,7 +28,8 @@ function describeSync(syncStatus, lastSynced, quoteCount) {
  * (previously invisible, making "cloud sync" effectively single-device) so users
  * can view/copy it and link a second device to the same synced data.
  *
- * Linking writes the pasted code to LS_DEVICE_ID and reloads; on reload useSync
+ * Linking first checks that the pasted code has quotes behind it, so a typo can't
+ * quietly point this browser at nothing. It then writes the code to LS_DEVICE_ID and reloads; on reload useSync
  * pulls that code's cloud data and merges it (by timestamp) with the local quotes,
  * so nothing is lost — the two devices converge on one record.
  */
@@ -35,6 +38,9 @@ export default function DeviceLinkModal({ onClose, syncStatus, lastSynced, quote
   const deviceId = loadString(LS_DEVICE_ID);
   const [copied, setCopied] = useState(false);
   const [code, setCode] = useState("");
+  const [linking, setLinking] = useState(false);
+  const [linkError, setLinkError] = useState(null);
+  const syncDisabled = quoteCount === 0 || syncStatus === "syncing" || syncStatus === "offline";
 
   // Opening this panel is the user actively engaging with sync — from here on
   // a failed background backup is worth surfacing as an error in the header.
@@ -49,20 +55,36 @@ export default function DeviceLinkModal({ onClose, syncStatus, lastSynced, quote
     });
   };
 
-  const link = () => {
+  const link = async () => {
+    if (linking) return;
     const cleaned = code.trim().toLowerCase();
     if (!UUID_RE.test(cleaned)) {
-      showToast?.("That doesn't look like a valid device code.", null, null, "error");
+      setLinkError("That isn’t a full device code. Copy it again from Cloud sync on your other device.");
       return;
     }
     if (cleaned === deviceId) {
-      showToast?.("That's already this device's code.", null, null, "info");
+      setLinkError("That’s this device’s own code. Paste the one from your other device.");
+      return;
+    }
+    setLinking(true);
+    setLinkError(null);
+    try {
+      const data = await apiRequest("/api/sync", { headers: { "X-Device-Id": cleaned } });
+      if (!data?.quotes?.length) {
+        setLinkError("There are no quotes backed up under that code. On your other device, open Cloud sync, press Sync now, then try again.");
+        setLinking(false);
+        return;
+      }
+    } catch (err) {
+      setLinkError(err.generic ? "Couldn’t check that code just now. Try again in a moment." : err.message);
+      setLinking(false);
       return;
     }
     // Persist the new code and reload — useSync reads LS_DEVICE_ID at module load,
     // so a reload is the clean way to re-point sync at the linked device.
     if (!saveString(LS_DEVICE_ID, cleaned)) {
-      showToast?.("Couldn't save the code — storage may be blocked.", null, null, "error");
+      setLinkError("Couldn’t save the code. This browser may be blocking storage.");
+      setLinking(false);
       return;
     }
     window.location.reload();
@@ -96,11 +118,11 @@ export default function DeviceLinkModal({ onClose, syncStatus, lastSynced, quote
               <button
                 type="button"
                 className="hdr-btn"
-                disabled={quoteCount === 0 || syncStatus === "syncing"}
+                disabled={syncDisabled}
                 onClick={onSyncNow}
-                style={{ ...deviceLinkStyles.syncNow, ...(quoteCount === 0 || syncStatus === "syncing" ? { opacity: 0.4, cursor: "default" } : {}) }}
+                style={{ ...deviceLinkStyles.syncNow, ...(syncDisabled ? { opacity: 0.4, cursor: "default" } : {}) }}
               >
-                <RefreshCw size={12} strokeWidth={2} aria-hidden="true" /> Sync now
+                <RefreshCw size={12} strokeWidth={2} aria-hidden="true" className={syncStatus === "syncing" ? "spin" : undefined} /> {syncStatus === "syncing" ? "Syncing…" : "Sync now"}
               </button>
             )}
           </div>
@@ -134,26 +156,29 @@ export default function DeviceLinkModal({ onClose, syncStatus, lastSynced, quote
             <div style={boxRow}>
               <input
                 value={code}
-                onChange={e => setCode(e.target.value)}
+                onChange={e => { setCode(e.target.value); setLinkError(null); }}
+                disabled={linking}
+                aria-invalid={!!linkError}
+                aria-describedby="device-link-note"
                 onKeyDown={e => { if (e.key === "Enter") link(); }}
                 placeholder="Paste a device code…"
                 aria-label="Device code to link"
                 spellCheck={false}
                 autoCapitalize="off"
                 autoCorrect="off"
-                style={{ ...styles.editIn, ...control, fontSize: 12, border: "1px solid var(--cp-border)", background: "var(--cp-bg-input)", color: "var(--cp-text)", flex: 1, minWidth: 0, padding: "0 10px", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}
+                style={{ ...styles.editIn, ...control, fontSize: 12, border: `1px solid ${linkError ? "var(--cp-danger)" : "var(--cp-border)"}`, background: "var(--cp-bg-input)", color: "var(--cp-text)", flex: 1, minWidth: 0, padding: "0 10px", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}
               />
               <button
                 type="button"
-                disabled={!code.trim()}
-                style={{ ...styles.confirmYes, ...control, width: 88, padding: 0, justifyContent: "center", background: CP_ACCENT, opacity: code.trim() ? 1 : 0.4, display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}
+                disabled={!code.trim() || linking}
+                style={{ ...styles.confirmYes, ...control, width: 88, padding: 0, justifyContent: "center", background: CP_ACCENT, opacity: code.trim() && !linking ? 1 : 0.4, display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}
                 onClick={link}
               >
-                <Link2 size={14} strokeWidth={2} /> Link
+                {linking ? <><Loader size={14} strokeWidth={2} className="spin" aria-hidden="true" /> Linking</> : <><Link2 size={14} strokeWidth={2} /> Link</>}
               </button>
             </div>
-            <p style={{ fontSize: 12, color: "var(--cp-text-muted)", marginTop: 8, lineHeight: 1.5 }}>
-              Paste the code from your other device. Both sets of quotes merge and nothing is deleted. The page reloads to sync.
+            <p id="device-link-note" {...(linkError ? { role: "alert" } : {})} style={{ fontSize: 12, color: linkError ? "var(--cp-danger)" : "var(--cp-text-muted)", marginTop: 8, lineHeight: 1.5 }}>
+              {linkError || "Paste the code from your other device. Both sets of quotes merge and nothing is deleted. The page reloads to sync."}
             </p>
           </div>
         </>

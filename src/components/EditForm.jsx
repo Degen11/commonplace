@@ -61,7 +61,7 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
   // Lazy-load the local DB — already cached in the module registry after
   // the first processing run, so this resolves instantly in practice.
   useEffect(() => {
-    import("../data/localQuotes").then(m => setLocalDb(m.default));
+    import("../data/localQuotes").then(m => setLocalDb(m.default)).catch(() => { /* editing works without suggestions */ });
   }, []);
 
   const suggestion = dismissed ? null : findSuggestion(text, localDb);

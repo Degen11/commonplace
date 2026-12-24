@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { act, render, screen, fireEvent, cleanup } from "@testing-library/react";
 import DeviceLinkModal from "../DeviceLinkModal";
 import { LS_DEVICE_ID } from "../../config";
+import { apiRequest } from "../../utils/api";
+
+vi.mock("../../utils/api", () => ({ apiRequest: vi.fn() }));
 
 const THIS_DEVICE = "11111111-1111-1111-1111-111111111111";
 const OTHER_DEVICE = "22222222-2222-2222-2222-222222222222";
@@ -23,11 +26,15 @@ function setup(props = {}) {
   return { showToast };
 }
 
-const lastVariant = (showToast) => showToast.mock.calls.at(-1)?.[3];
+async function link(code) {
+  fireEvent.change(screen.getByRole("textbox", { name: "Device code to link" }), { target: { value: code } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Link" })); });
+}
 
 let realLocation;
 beforeEach(() => {
   mocks.deviceId = THIS_DEVICE;
+  apiRequest.mockReset().mockResolvedValue({ quotes: [{ id: "a" }] });
   mocks.saveString.mockReset().mockReturnValue(true);
   // jsdom's location.reload() throws "Not implemented" — replace with a stub so the
   // relink path can run.
@@ -48,37 +55,48 @@ describe("DeviceLinkModal", () => {
     expect(screen.getByText(THIS_DEVICE)).toBeTruthy();
   });
 
-  it("rejects an invalid code — error toast, no relink", () => {
-    const { showToast } = setup();
-    fireEvent.change(screen.getByRole("textbox", { name: "Device code to link" }), { target: { value: "not-a-uuid" } });
-    fireEvent.click(screen.getByRole("button", { name: "Link" }));
-    expect(lastVariant(showToast)).toBe("error");
+  it("rejects an invalid code without asking the server", async () => {
+    setup();
+    await link("not-a-uuid");
+    expect(screen.getByRole("alert").textContent).toMatch(/full device code/);
+    expect(apiRequest).not.toHaveBeenCalled();
     // Opening the panel marks sync as "engaged" (a separate flag) — the guard
     // under test is that the device id itself is never overwritten.
     expect(mocks.saveString).not.toHaveBeenCalledWith(LS_DEVICE_ID, expect.anything());
   });
 
-  it("guards against linking to your own code — info toast, no relink", () => {
-    const { showToast } = setup();
-    fireEvent.change(screen.getByRole("textbox", { name: "Device code to link" }), { target: { value: THIS_DEVICE.toUpperCase() } });
-    fireEvent.click(screen.getByRole("button", { name: "Link" }));
-    expect(lastVariant(showToast)).toBe("info");
+  it("guards against linking to your own code", async () => {
+    setup();
+    await link(THIS_DEVICE.toUpperCase());
+    expect(screen.getByRole("alert").textContent).toMatch(/own code/);
     expect(mocks.saveString).not.toHaveBeenCalledWith(LS_DEVICE_ID, expect.anything());
   });
 
-  it("persists a valid new code before reloading", () => {
+  it("checks the code has quotes behind it, then saves it and reloads", async () => {
     setup();
-    fireEvent.change(screen.getByRole("textbox", { name: "Device code to link" }), { target: { value: OTHER_DEVICE } });
-    fireEvent.click(screen.getByRole("button", { name: "Link" }));
+    await link(OTHER_DEVICE);
+    expect(apiRequest).toHaveBeenCalledWith("/api/sync", { headers: { "X-Device-Id": OTHER_DEVICE } });
     expect(mocks.saveString).toHaveBeenCalledWith(LS_DEVICE_ID, OTHER_DEVICE);
+    expect(window.location.reload).toHaveBeenCalledOnce();
   });
 
-  it("surfaces a storage-write failure instead of relinking", () => {
+  it("doesn't link to a code with nothing backed up, or one it couldn't check", async () => {
+    setup();
+    apiRequest.mockResolvedValueOnce({ quotes: [] });
+    await link(OTHER_DEVICE);
+    expect(screen.getByRole("alert").textContent).toMatch(/no quotes backed up/);
+    apiRequest.mockRejectedValueOnce(new Error("You're offline. Reconnect and try again."));
+    await link(OTHER_DEVICE);
+    expect(screen.getByRole("alert").textContent).toMatch(/offline/);
+    expect(mocks.saveString).not.toHaveBeenCalledWith(LS_DEVICE_ID, expect.anything());
+  });
+
+  it("surfaces a storage-write failure instead of relinking", async () => {
     mocks.saveString.mockReturnValue(false);
-    const { showToast } = setup();
-    fireEvent.change(screen.getByRole("textbox", { name: "Device code to link" }), { target: { value: OTHER_DEVICE } });
-    fireEvent.click(screen.getByRole("button", { name: "Link" }));
-    expect(lastVariant(showToast)).toBe("error");
+    setup();
+    await link(OTHER_DEVICE);
+    expect(screen.getByRole("alert").textContent).toMatch(/Couldn’t save/);
+    expect(window.location.reload).not.toHaveBeenCalled();
   });
 
   it("renders the storage-blocked warning when there is no device code", () => {
@@ -99,7 +117,7 @@ describe("DeviceLinkModal — backup status", () => {
   });
 
   it("doesn't claim a backup that failed or hasn't happened", () => {
-    for (const syncStatus of ["error", "idle"]) {
+    for (const syncStatus of ["error", "idle", "offline"]) {
       setup({ syncStatus });
       expect(screen.getByRole("status").textContent).not.toMatch(/backed up/);
       cleanup();

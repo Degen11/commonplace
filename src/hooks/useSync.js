@@ -12,10 +12,10 @@ import { generateId } from "../utils/uuid";
 import { useQuotesStore } from "../stores/quotesStore";
 import {
   SYNC_DEBOUNCE_MS, SYNC_MAX_RETRIES, SYNC_INITIAL_DELAY_MS,
-  SYNC_ERROR_THROTTLE_MS, LS_DEVICE_ID, LS_SYNC_ENGAGED,
+  SYNC_ERROR_THROTTLE_MS, SYNC_INDICATOR_DELAY_MS, SYNC_PULL_TIMEOUT_MS, LS_DEVICE_ID, LS_SYNC_ENGAGED,
 } from "../config";
 import { loadString, saveString } from "../utils/storage";
-import { apiRequest } from "../utils/api";
+import { apiRequest, isOffline } from "../utils/api";
 
 function getOrCreateDeviceId() {
   const existing = loadString(LS_DEVICE_ID);
@@ -25,7 +25,13 @@ function getOrCreateDeviceId() {
   return saveString(LS_DEVICE_ID, id) ? id : null;
 }
 
+// Only a browser that has been here before can have quotes to restore
+const isReturningDevice = !!loadString(LS_DEVICE_ID);
 const deviceId = getOrCreateDeviceId();
+
+// The server turned the request down, so sending it again can't help. A rate
+// limit clears by itself, so that one is worth waiting out.
+const isRefusal = (err) => err?.status >= 400 && err.status < 500 && err.status !== 429;
 
 // ── API functions (pure, no hooks) ──
 
@@ -34,9 +40,11 @@ async function fetchSyncData() {
   // Header, not query string: the device ID is the credential for this data,
   // and URLs end up in request logs.
   try {
-    return await apiRequest("/api/sync", { headers: { "X-Device-Id": deviceId } });
+    return await apiRequest("/api/sync", { headers: { "X-Device-Id": deviceId }, timeoutMs: SYNC_PULL_TIMEOUT_MS });
   } catch (err) {
-    if (err.status) return null;
+    // A refusal means there's nothing here for this device. Anything else (a
+    // server error, a timeout) says nothing about whether quotes are waiting.
+    if (isRefusal(err)) return null;
     throw err;
   }
 }
@@ -52,10 +60,15 @@ export default function useSync({ onCloudData, onSyncError }) {
   const setSyncStatus = useQuotesStore(s => s.setSyncStatus);
   const setLastSynced = useQuotesStore(s => s.setLastSynced);
   const setInitialLoading = useQuotesStore(s => s.setInitialLoading);
+  const setRestoreFailed = useQuotesStore(s => s.setRestoreFailed);
   const initialLoadDone = useRef(false);
+  const pullFailed = useRef(false);
   const pushTimer = useRef(null);
   const lastErrorNotified = useRef(0);
   const consecutiveFailures = useRef(0);
+  // Only the newest push sets the status; an older one finishing late doesn't
+  const pushSeq = useRef(0);
+  const slowPushTimer = useRef(null);
 
   // Latest store data — schedulePush updates it, the push timer reads it.
   const latestData = useRef(null);
@@ -74,11 +87,15 @@ export default function useSync({ onCloudData, onSyncError }) {
 
   const pull = useCallback(async () => {
     if (!deviceId) return;
+    setRestoreFailed(false);
     try {
       const result = await queryClient.fetchQuery({
         queryKey: ["sync", "pull"],
         queryFn: fetchSyncData,
         staleTime: 0, // Force fresh fetch
+        // The default waits for a connection, which leaves "Restoring…" up
+        // for as long as the browser is offline
+        networkMode: "always",
       });
       if (result?.quotes?.length > 0) {
         onCloudData(result.quotes, result.customCategories || [], result.collections || []);
@@ -88,30 +105,53 @@ export default function useSync({ onCloudData, onSyncError }) {
         saveString(LS_SYNC_ENGAGED, "1");
       }
       initialLoadDone.current = true;
+      if (pullFailed.current) { pullFailed.current = false; setSyncStatus("idle"); }
     } catch {
-      setSyncStatus("error");
+      pullFailed.current = true;
+      setSyncStatus(isOffline() ? "offline" : "error");
+      if (isReturningDevice) setRestoreFailed(true);
     } finally {
       setInitialLoading(false);
     }
-  }, [onCloudData, queryClient, setSyncStatus, setInitialLoading]);
+  }, [onCloudData, queryClient, setSyncStatus, setInitialLoading, setRestoreFailed]);
+
+  const retryRestore = useCallback(() => {
+    setInitialLoading(true);
+    pull();
+  }, [pull, setInitialLoading]);
 
   // ── Push: TanStack Query mutation with exponential backoff ──
   const pushMutation = useMutation({
     mutationFn: ({ payload }) => pushSyncData(payload),
-    retry: SYNC_MAX_RETRIES,
+    retry: (failures, err) => failures < SYNC_MAX_RETRIES && !isRefusal(err),
+    networkMode: "always",
     retryDelay: (attempt) => SYNC_INITIAL_DELAY_MS * Math.pow(2, attempt),
-    onMutate: () => {
-      // Optimistic: show "synced" immediately so the UI feels instant
-      setSyncStatus("synced");
-      setLastSynced(new Date());
+    // "Saved" is only ever shown for a push the server confirmed. A routine one
+    // usually lands before the indicator delay, so the pill doesn't flicker on
+    // every edit; one the user asked for, or a retry after a failure, shows at once.
+    onMutate: ({ showNow }) => {
+      const id = ++pushSeq.current;
+      clearTimeout(slowPushTimer.current);
+      const { syncStatus } = useQuotesStore.getState();
+      if (showNow || syncStatus === "error" || syncStatus === "offline") setSyncStatus("syncing");
+      else slowPushTimer.current = setTimeout(() => setSyncStatus("syncing"), SYNC_INDICATOR_DELAY_MS);
+      return { id };
     },
-    onSuccess: (_data, { sent, meta }) => {
-      // Confirm the optimistic update
+    onSuccess: (_data, { sent, meta }, { id }) => {
+      if (id === pushSeq.current) {
+        clearTimeout(slowPushTimer.current);
+        setSyncStatus("synced");
+      }
+      setLastSynced(new Date());
       consecutiveFailures.current = 0;
       for (const q of sent) pushedQuotes.current.set(q.id, q);
       pushedMeta.current = meta;
     },
-    onError: () => {
+    onError: (_err, _vars, { id }) => {
+      if (id !== pushSeq.current) return;
+      clearTimeout(slowPushTimer.current);
+      // Offline explains itself, and coming back online sends everything
+      if (isOffline()) { setSyncStatus("offline"); return; }
       setSyncStatus("error");
       consecutiveFailures.current++;
 
@@ -130,8 +170,8 @@ export default function useSync({ onCloudData, onSyncError }) {
         if (onSyncError) {
           onSyncError(
             consecutiveFailures.current > 1
-              ? "Cloud backup unavailable \u2014 your data is saved locally."
-              : "Couldn't back up to cloud \u2014 will retry on next change."
+              ? "Cloud backup isn't working right now. Your quotes are still saved in this browser."
+              : "Couldn't back up to the cloud. Your quotes are still saved in this browser."
           );
         }
       }
@@ -168,48 +208,71 @@ export default function useSync({ onCloudData, onSyncError }) {
     return { payload, sent, meta };
   }, []);
 
+  // Every push goes through here. If the first pull failed, it's tried again
+  // before anything is sent, or this device's changes would never be backed up.
+  const send = useCallback(async ({ full = false, showNow = false } = {}) => {
+    if (!deviceId) return;
+    if (isOffline()) { setSyncStatus("offline"); return; }
+    if (!initialLoadDone.current) {
+      if (!pullFailed.current) return;
+      if (showNow) setSyncStatus("syncing");
+      await pull();
+      if (!initialLoadDone.current) return;
+    }
+    const push = buildPush(full);
+    if (push) pushMutate({ ...push, showNow });
+    // Nothing left to send, so don't leave an old "Offline" or "Saving…" up
+    else setSyncStatus(useQuotesStore.getState().lastSynced ? "synced" : "idle");
+  }, [buildPush, pull, pushMutate, setSyncStatus]);
+
   // ── Debounced push — same API as before ──
   const schedulePush = useCallback((quotes, customCats, deletedIds, collections) => {
     latestData.current = { quotes, customCats, deletedIds, collections };
 
     // Debounce: clear pending push, schedule new one
     if (pushTimer.current) clearTimeout(pushTimer.current);
-    pushTimer.current = setTimeout(() => {
-      if (!initialLoadDone.current) return;
-      if (!deviceId) return;
-      const push = buildPush(false);
-      if (push) pushMutate(push);
-    }, SYNC_DEBOUNCE_MS);
-  }, [pushMutate, buildPush]);
+    pushTimer.current = setTimeout(() => { send(); }, SYNC_DEBOUNCE_MS);
+  }, [send]);
 
   // Manual sync — push everything immediately with fresh retries
   const manualPush = useCallback(() => {
     if (pushTimer.current) clearTimeout(pushTimer.current);
     consecutiveFailures.current = 0;
-    const push = buildPush(true);
-    if (push) pushMutate(push);
-  }, [pushMutate, buildPush]);
+    send({ full: true, showNow: true });
+  }, [send]);
 
   // Register manualPush in Zustand store so components can access it directly
   const setManualPush = useQuotesStore(s => s.setManualPush);
   useEffect(() => { setManualPush(manualPush); }, [manualPush, setManualPush]);
+  useEffect(() => { useQuotesStore.setState({ retryRestore }); }, [retryRestore]);
 
-  // Sync when coming back online
+  // Follow the connection: say so when it drops, and send everything that
+  // piled up when it's back. Returning to the tab after a failed backup is
+  // worth another try too, rather than waiting for the next edit.
   useEffect(() => {
-    // Full push: anything that failed while offline goes up in one go
-    const handleOnline = () => {
-      if (!initialLoadDone.current) return;
-      const push = buildPush(true);
-      if (push) pushMutate(push);
+    const handleOnline = () => { send({ full: true }); };
+    const handleOffline = () => {
+      clearTimeout(slowPushTimer.current);
+      setSyncStatus("offline");
+    };
+    const handleVisible = () => {
+      if (document.visibilityState === "visible" && useQuotesStore.getState().syncStatus === "error") send({ full: true });
     };
     window.addEventListener("online", handleOnline);
-    return () => window.removeEventListener("online", handleOnline);
-  }, [pushMutate, buildPush]);
+    window.addEventListener("offline", handleOffline);
+    document.addEventListener("visibilitychange", handleVisible);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      document.removeEventListener("visibilitychange", handleVisible);
+    };
+  }, [send, setSyncStatus]);
 
   // Cleanup timers on unmount
   useEffect(() => {
     return () => {
-      if (pushTimer.current) clearTimeout(pushTimer.current);
+      clearTimeout(pushTimer.current);
+      clearTimeout(slowPushTimer.current);
     };
   }, []);
 

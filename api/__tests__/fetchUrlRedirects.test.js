@@ -76,7 +76,7 @@ describe("fetch-url redirect handling", () => {
     net.responses = [redirect("file:///etc/passwd")];
     const res = await run("https://example.com/");
     expect(res.statusCode).toBe(400);
-    expect(res.body.error).toBe("Redirect to unsupported protocol");
+    expect(res.body.error).toBe("That link leads somewhere we can't read.");
     expect(net.requested).toHaveLength(1);
   });
 
@@ -84,7 +84,7 @@ describe("fetch-url redirect handling", () => {
     net.responses = Array.from({ length: 10 }, (_, i) => redirect(`/hop${i + 1}`));
     const res = await run("https://example.com/hop0");
     expect(res.statusCode).toBe(400);
-    expect(res.body.error).toBe("Too many redirects");
+    expect(res.body.error).toMatch(/keeps redirecting/);
     // The first request plus MAX_REDIRECTS (5) followed hops
     expect(net.requested).toEqual([0, 1, 2, 3, 4, 5].map(i => `https://example.com/hop${i}`));
   });

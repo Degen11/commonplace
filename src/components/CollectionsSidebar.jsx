@@ -294,6 +294,7 @@ export default function CollectionsSidebar({
   const [smartGroupLoading, setSmartGroupLoading] = useState(false);
   const [smartGroupError, setSmartGroupError] = useState(null);
   const smartInputRef = useRef(null);
+  const smartAbortRef = useRef(null);
   const createWrapRef = useRef(null);
   const smartWrapRef = useRef(null);
 
@@ -331,17 +332,22 @@ export default function CollectionsSidebar({
     }
   }
 
+  // Leaving mid-search (closing the mobile sheet, say) shouldn't make a collection later
+  useEffect(() => () => smartAbortRef.current?.abort(), []);
+
   const handleSmartGroup = async () => {
     const theme = smartTheme.trim();
     if (!theme || !onAutoGroup) return;
+    const controller = new AbortController();
+    smartAbortRef.current = controller;
     setSmartGroupLoading(true);
     setSmartGroupError(null);
     try {
-      await onAutoGroup(theme);
+      await onAutoGroup(theme, controller.signal);
       setSmartTheme("");
       setIsSmartGrouping(false);
     } catch (err) {
-      setSmartGroupError(err.message || "Failed to auto-group");
+      if (!controller.signal.aborted) setSmartGroupError(err.message || "Couldn’t group your quotes. Try again.");
     } finally {
       setSmartGroupLoading(false);
     }
@@ -615,14 +621,14 @@ export default function CollectionsSidebar({
                   </button>
                 </div>
                 {!smartGroupError && (
-                  <span style={sidebarStyles.fieldHint}>
+                  <span role="status" style={sidebarStyles.fieldHint}>
                     {smartGroupLoading
-                      ? "Looking through your quotes…"
+                      ? <>Looking through your quotes… <button type="button" onClick={() => smartAbortRef.current?.abort()} style={sidebarStyles.hintBtn}>Cancel</button></>
                       : `AI finds quotes that fit and puts them in a new collection${smartTheme.trim() ? ` called “${capitalize(smartTheme.trim())}”` : ""}.`}
                   </span>
                 )}
                 {smartGroupError && (
-                  <span style={{ fontSize: 11, color: "var(--cp-danger)", paddingLeft: 2 }}>{smartGroupError}</span>
+                  <span role="alert" style={{ fontSize: 11, lineHeight: 1.4, color: "var(--cp-danger)", paddingLeft: 2 }}>{smartGroupError}</span>
                 )}
               </div>
             ) : (

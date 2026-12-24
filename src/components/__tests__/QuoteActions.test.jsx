@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act, cleanup } from "@testing-library/react";
 import { OverflowMenu } from "../QuoteActions";
 
-afterEach(cleanup);
+// Copy resets its label on a timer that outlives the test. Fake timers keep it
+// from firing after jsdom is gone ("window is not defined").
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const q = { id: "q1", text: "T", source: "S", category: "Book", favorite: false };
 const renderMenu = (onCopy, props = {}) => render(
@@ -16,6 +22,8 @@ describe("OverflowMenu", () => {
     renderMenu(() => Promise.resolve(true));
     await act(async () => { fireEvent.click(screen.getByText("Copy")); });
     expect(screen.getByText("Copied")).toBeDefined();
+    act(() => { vi.runAllTimers(); });
+    expect(screen.getByText("Copy")).toBeDefined();
   });
 
   it("doesn't say Copied when the copy failed", async () => {

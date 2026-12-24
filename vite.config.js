@@ -6,6 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { FAQ_ITEMS } from './src/data/faq.js'
+import { buildLlmsTxt } from './src/data/llmsTxt.js'
 
 // Renders index.html's FAQPage JSON-LD from the same FAQ_ITEMS array that
 // InputPhase.jsx uses for the visible FAQ section, so the two can't drift.
@@ -73,11 +74,23 @@ function generateSitemap() {
   }
 }
 
+// Emits dist/llms.txt, a plain Markdown description of the site for AI agents.
+function generateLlmsTxt() {
+  return {
+    name: 'generate-llms-txt',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'llms.txt', source: buildLlmsTxt(SITE_URL) })
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
     react(),
     injectFaqJsonLd(),
     generateSitemap(),
+    generateLlmsTxt(),
     babel({
       presets: [reactCompilerPreset()],
     }),

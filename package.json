@@ -12,6 +12,7 @@
     "build": "vite build && node scripts/prerender.mjs",
     "preview": "vite preview",
     "test": "vitest run",
+    "check:seo": "node scripts/check-seo.mjs",
     "lint": "eslint src/ api/",
     "icons": "node scripts/generate-icons.mjs",
     "og-image": "node scripts/generate-og-image.mjs",

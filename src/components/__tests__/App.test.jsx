@@ -47,7 +47,7 @@ vi.mock("../ResultsPhase", () => ({
   },
 }));
 vi.mock("../OnboardingModal", () => ({
-  default: function MockOnboardingModal() { return null; },
+  default: function MockOnboardingModal() { return React.createElement("div", { "data-testid": "onboarding" }); },
 }));
 vi.mock("../DupeModal", () => ({
   default: function MockDupeModal({ pendingDupes }) {
@@ -222,6 +222,17 @@ describe("App — phase management", () => {
     renderApp();
     await act(async () => {});
     expect(screen.getByTestId("results-phase")).toBeDefined();
+  });
+
+  it.each([[false, true], [true, false]])("with isSharedView %s, walkthrough shown: %s", async (isSharedView, shown) => {
+    storeState.quotes = [
+      { id: "1", text: "test quote", source: "Author", category: "Book", confidence: "high" },
+    ];
+    storeState.isSharedView = isSharedView;
+    renderApp();
+    await act(async () => {});
+    storeState.isSharedView = false;
+    expect(screen.queryByTestId("onboarding") !== null).toBe(shown);
   });
 
   it("does not show results phase when store is empty", async () => {

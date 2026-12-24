@@ -77,7 +77,7 @@ export default function InputPhase({ rawInput, setInputTab, ...pasteProps }) {
       {/* No entrance styles here beyond the .cp-intro ones: this is part of the
           prerendered first paint, and React swaps it for an identical copy. */}
       <section ref={topRef} style={HP.hero}>
-        <nav style={HP.nav}>
+        <nav aria-label="On this page" style={HP.nav}>
           <motion.div layoutId="app-logo" style={HP.navBrand} transition={{ type: "spring", stiffness: 350, damping: 30, mass: 0.8 }}>
             <Logo size={32} color={LP.ink} />
             <Wordmark height={20} color={LP.ink} />

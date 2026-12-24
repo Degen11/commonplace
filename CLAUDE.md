@@ -278,6 +278,7 @@ npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
 npm run test      # vitest run (66 test files, 708 tests across components, hooks, stores, utils, api)
+npm run check:seo # Crawl dist/ the way a search engine or AI agent would (run after build)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
 npm run wordmark  # Regenerate the traced "Commonplace" wordmark SVG path

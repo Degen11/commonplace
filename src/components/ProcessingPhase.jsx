@@ -98,6 +98,8 @@ function phaseSubtitle(progress, doneCount, total) {
         ? `${doneCount} matched. Checking online sources for ${remaining} more\u2026`
         : `Looking up sources for ${pluralize(total, "entry", "entries")}\u2026`;
     case "api":
+      // Past the per-minute limit. Said out loud, or it looks stuck.
+      if (progress.waiting) return "That\u2019s a lot at once. Pausing for up to a minute, then carrying on\u2026";
       return doneCount > 0
         ? `Asking AI about the last ${remaining}\u2026`
         : `AI identifying ${pluralize(total, "entry", "entries")}\u2026`;

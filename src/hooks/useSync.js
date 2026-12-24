@@ -63,6 +63,7 @@ export default function useSync({ onCloudData, onSyncError }) {
   const setRestoreFailed = useQuotesStore(s => s.setRestoreFailed);
   const initialLoadDone = useRef(false);
   const pullFailed = useRef(false);
+  const pulling = useRef(null); // the pull in progress, if there is one
   const pushTimer = useRef(null);
   const lastErrorNotified = useRef(0);
   const consecutiveFailures = useRef(0);
@@ -85,8 +86,7 @@ export default function useSync({ onCloudData, onSyncError }) {
     setInitialLoading(false);
   }, [setInitialLoading]);
 
-  const pull = useCallback(async () => {
-    if (!deviceId) return;
+  const runPull = useCallback(async () => {
     setRestoreFailed(false);
     try {
       const result = await queryClient.fetchQuery({
@@ -115,6 +115,13 @@ export default function useSync({ onCloudData, onSyncError }) {
     }
   }, [onCloudData, queryClient, setSyncStatus, setInitialLoading, setRestoreFailed]);
 
+  // One at a time: anyone asking while a pull is running gets that same one
+  const pull = useCallback(async () => {
+    if (!deviceId) return;
+    pulling.current ??= runPull().finally(() => { pulling.current = null; });
+    await pulling.current;
+  }, [runPull]);
+
   const retryRestore = useCallback(() => {
     setInitialLoading(true);
     pull();
@@ -123,6 +130,8 @@ export default function useSync({ onCloudData, onSyncError }) {
   // ── Push: TanStack Query mutation with exponential backoff ──
   const pushMutation = useMutation({
     mutationFn: ({ payload }) => pushSyncData(payload),
+    // One after another, so an older version can't land on top of a newer one
+    scope: { id: "sync-push" },
     retry: (failures, err) => failures < SYNC_MAX_RETRIES && !isRefusal(err),
     networkMode: "always",
     retryDelay: (attempt) => SYNC_INITIAL_DELAY_MS * Math.pow(2, attempt),
@@ -208,17 +217,18 @@ export default function useSync({ onCloudData, onSyncError }) {
     return { payload, sent, meta };
   }, []);
 
-  // Every push goes through here. If the first pull failed, it's tried again
-  // before anything is sent, or this device's changes would never be backed up.
+  // Every push goes through here. It waits for a pull that's still running, and
+  // tries a failed one again first: what's sent should include what the cloud
+  // already had. With quotes loaded from this browser (markReady) it goes ahead
+  // even if that fails, since the server merges.
   const send = useCallback(async ({ full = false, showNow = false } = {}) => {
     if (!deviceId) return;
     if (isOffline()) { setSyncStatus("offline"); return; }
-    if (!initialLoadDone.current) {
-      if (!pullFailed.current) return;
+    if (pulling.current || pullFailed.current) {
       if (showNow) setSyncStatus("syncing");
       await pull();
-      if (!initialLoadDone.current) return;
     }
+    if (!initialLoadDone.current) return;
     const push = buildPush(full);
     if (push) pushMutate({ ...push, showNow });
     // Nothing left to send, so don't leave an old "Offline" or "Saving…" up

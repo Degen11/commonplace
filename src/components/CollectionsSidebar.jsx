@@ -76,9 +76,11 @@ function CollectionMenu({ name, onExport, onRename, onDelete, zIndex }) {
   );
 }
 
+const nameError = (result) => (result.error === "duplicate" ? `"${result.name}" already exists` : "Invalid collection name");
+
 // ── Single collection row ──
 function CollectionRow({
-  c, isActive, isEditing, editName, setEditName, handleRename, setEditingId,
+  c, isActive, isEditing, editName, setEditName, handleRename, renameError, stopRenaming, setEditingId,
   confirmDeleteId, setConfirmDeleteId, deleteCollection, setActiveCollectionId,
   iconPickerId, setIconPickerId, updateCollectionIcon, quoteCounts,
   onExportCollection, isMobileSheet,
@@ -101,15 +103,16 @@ function CollectionRow({
             value={editName}
             onChange={e => setEditName(e.target.value)}
             enterKeyHint="done"
-            onKeyDown={e => { if (e.key === "Enter") handleRename(c.id); if (e.key === "Escape") setEditingId(null); }}
+            onKeyDown={e => { if (e.key === "Enter") handleRename(c.id); if (e.key === "Escape") stopRenaming(); }}
             style={{ ...sidebarStyles.fieldInput, paddingRight: 0 }}
             autoFocus
           />
-          <button onClick={() => setEditingId(null)} aria-label="Cancel rename" style={{ display: "flex", background: "none", border: "none", cursor: "pointer", color: "var(--cp-text-muted)", padding: 5 }}>
+          <button onClick={stopRenaming} aria-label="Cancel rename" style={{ display: "flex", background: "none", border: "none", cursor: "pointer", color: "var(--cp-text-muted)", padding: 5 }}>
             <X size={14} strokeWidth={2} />
           </button>
           <button onClick={() => handleRename(c.id)} className="sidebar-field-btn" style={sidebarStyles.fieldBtn}>Save</button>
         </div>
+        {renameError && <span role="alert" style={{ fontSize: 11, color: "var(--cp-danger)", paddingLeft: 2 }}>{renameError}</span>}
       </div>
     );
   }
@@ -286,6 +289,7 @@ export default function CollectionsSidebar({
   const [createError, setCreateError] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [editName, setEditName] = useState("");
+  const [renameError, setRenameError] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [iconPickerId, setIconPickerId] = useState(null);
   const inputRef = useRef(null);
@@ -356,9 +360,7 @@ export default function CollectionsSidebar({
   const handleCreate = () => {
     const result = createCollection(newName);
     if (result?.error) {
-      setCreateError(result.error === "duplicate"
-        ? `"${result.name}" already exists`
-        : "Invalid collection name");
+      setCreateError(nameError(result));
       return;
     }
     if (result) {
@@ -368,10 +370,15 @@ export default function CollectionsSidebar({
     }
   };
 
+  const stopRenaming = () => { setEditingId(null); setEditName(""); setRenameError(null); };
+
   const handleRename = (id) => {
-    renameCollection(id, editName);
-    setEditingId(null);
-    setEditName("");
+    const result = renameCollection(id, editName);
+    if (result?.error) {
+      setRenameError(nameError(result));
+      return;
+    }
+    stopRenaming();
   };
 
   if (collapsed && !isMobileSheet) {
@@ -569,6 +576,8 @@ export default function CollectionsSidebar({
               editName={editName}
               setEditName={setEditName}
               handleRename={handleRename}
+              renameError={renameError}
+              stopRenaming={stopRenaming}
               setEditingId={setEditingId}
               confirmDeleteId={confirmDeleteId}
               setConfirmDeleteId={setConfirmDeleteId}

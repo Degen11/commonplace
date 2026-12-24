@@ -9,7 +9,7 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { useToastContext } from "./ToastContext";
-import { useQuotesStore } from "../stores/quotesStore";
+import { useQuotesStore, isShareHash } from "../stores/quotesStore";
 import useSync from "../hooks/useSync";
 import { generateId } from "../utils/uuid";
 import { fetchWithTimeout, isOffline } from "../utils/api";
@@ -108,6 +108,17 @@ export function QuotesProvider({ children }) {
     if (quotes.length === 0 && deletedIds.length === 0) return;
     schedulePush(quotes, customCats, deletedIds, collections);
   }, [quotes, customCats, collections, isSharedView, schedulePush]);
+
+  // A shared link opened in a tab that already has the app (or going back from
+  // one) only changes the part after "#", which doesn't load the page again
+  useEffect(() => {
+    const onHashChange = () => {
+      const { isSharedView: viewing, sharedLink } = useQuotesStore.getState();
+      if (isShareHash() || viewing || sharedLink.status !== "idle") window.location.reload();
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
 
   // ── Mount: shared link OR mark ready / pull from cloud ──
   useEffect(() => {

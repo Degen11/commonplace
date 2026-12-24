@@ -60,6 +60,7 @@ export default function Commonplace() {
   const removeFromCollection = useQuotesStore(s => s.removeFromCollection);
   const updateCollectionIcon = useQuotesStore(s => s.updateCollectionIcon);
   const cleanCollectionRefs = useQuotesStore(s => s.cleanCollectionRefs);
+  const restoreBackup = useQuotesStore(s => s.restoreBackup);
   const allCats = [...DEFAULT_CATEGORIES, ...customCats];
 
   const [phase, setPhase]         = useState(() => quotes.length > 0 ? "results" : "input");
@@ -96,8 +97,11 @@ export default function Commonplace() {
 
   // When quotes are loaded from sync/shared link, transition to results
   const [prevQuotesEmpty, setPrevQuotesEmpty] = useState(quotes.length === 0);
+  const [carriedDraft, setCarriedDraft] = useState("");
   if (prevQuotesEmpty && quotes.length > 0 && phase === "input") {
     setPrevQuotesEmpty(false);
+    // Anything already typed on the landing page moves along to "Add quotes"
+    setCarriedDraft(rawInput);
     setPhase("results");
   }
   if (!prevQuotesEmpty && quotes.length === 0) {
@@ -196,20 +200,14 @@ export default function Commonplace() {
     if (fixed > 0) showToast(`Identified ${pluralize(fixed, "quote")}`, null, null, "success");
   };
 
-  const importCollections = (imported) => {
-    const existingNames = new Set(collections.map(c => c.name.toLowerCase()));
-    let added = 0;
-    for (const c of imported) {
-      if (existingNames.has(c.name.toLowerCase())) continue;
-      const col = createCollection(c.name);
-      if (col && !col.error) {
-        if (c.icon) updateCollectionIcon(col.id, c.icon);
-        if (c.quoteIds?.length > 0) addToCollection(col.id, c.quoteIds);
-        existingNames.add(c.name.toLowerCase());
-        added++;
-      }
-    }
-    if (added > 0) showToast(`Imported ${pluralize(added, "collection")}`, null, null, "success");
+  const handleRestoreBackup = (backup) => {
+    const { added, collections: restored } = restoreBackup(backup);
+    const parts = [
+      added > 0 && pluralize(added, "quote"),
+      restored > 0 && pluralize(restored, "collection"),
+    ].filter(Boolean);
+    if (parts.length === 0) showToast("You already have everything in this backup.");
+    else showToast(`Restored ${parts.join(" and ")} from your backup`, null, null, "success");
   };
 
   // Called by ResultsPhase when user confirms clearing all quotes
@@ -297,7 +295,7 @@ export default function Commonplace() {
             isProcessing={isProcessing}
             initialLoading={initialLoading}
             onProcess={handleProcess}
-            onFileImport={(file) => handleFileImport(file, setRawInput, setImportedFileName, importCollections)}
+            onFileImport={(file) => handleFileImport(file, setRawInput, setImportedFileName, handleRestoreBackup)}
             fileInputRef={fileInputRef}
           />
         </SectionErrorBoundary>
@@ -331,6 +329,7 @@ export default function Commonplace() {
             failedEntries={failedEntries}
             stats={stats}
             retryFailed={handleRetryFailed}
+            initialDraft={isSharedView ? "" : carriedDraft}
             isRetrying={isRetrying}
             dismissApiError={dismissApiError}
             dismissStats={dismissStats}
@@ -347,7 +346,7 @@ export default function Commonplace() {
             dark={dark}
             toggleTheme={toggleTheme}
             themeMode={themeMode}
-            importCollections={importCollections}
+            onRestoreBackup={handleRestoreBackup}
             onClearReset={clearParentState}
           />
           </Suspense>

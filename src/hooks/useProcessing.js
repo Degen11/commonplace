@@ -12,9 +12,9 @@ import { removeFromStorage } from "../utils/storage";
 import { apiRequest } from "../utils/api";
 import { importWithRetry, withDeadline } from "../utils/lazyLoad";
 import { describeApiError } from "../utils/apiErrors";
-import { identifyInBatches } from "../utils/identifyBatches";
+import { identifyInBatches, makeBatches, toIdentifyItem, isCutForAI } from "../utils/identifyBatches";
 import {
-  AUTO_GROUP_TIMEOUT_MS, AUTO_GROUP_BATCH_SIZE, API_BATCH_SIZE,
+  AUTO_GROUP_TIMEOUT_MS, AUTO_GROUP_BATCH_SIZE, LOOKUP_BATCH_SIZE, LOOKUP_CONCURRENCY,
   LOOKUP_TIMEOUT_MS, LOCAL_DB_TIMEOUT_MS, NLP_TIMEOUT_MS,
   PROCESSING_DONE_MS, DUPE_SIMILARITY_THRESHOLD, LS_DRAFT,
 } from "../config";
@@ -132,22 +132,16 @@ export default function useProcessing({ quotes, setQuotes, allCats, goPhase, sho
   const identifyBatch = async (items, withFormatting = false, externalSignal) => {
     if (items.length === 0) return [];
     // The server builds the prompt from these (and caches the results itself)
-    const payload = items.map(it => ({
-      text: it.text,
-      hint: it.hint || null,
-      candidate: it.lookupCandidate
-        ? { source: String(it.lookupCandidate.source || ""), category: String(it.lookupCandidate.category || "") }
-        : null,
-    }));
-
     // apiRequest throws the server's own error message (e.g. the daily AI
     // cap) with .status attached, so describeApiError can show it.
     const d = await apiRequest("/api/identify", {
-      body: { formatting: withFormatting, items: payload },
+      body: { formatting: withFormatting, items: items.map(toIdentifyItem) },
       signal: externalSignal,
     });
     if (!Array.isArray(d?.results)) throw new Error("Invalid API response structure");
-    return d.results;
+    // For an entry the AI only saw the start of, its cleaned-up text would
+    // replace the whole thing with that start
+    return d.results.map(r => (r?.cleanText && items[r.i] && isCutForAI(items[r.i]) ? { ...r, cleanText: undefined } : r));
   };
 
   // ── Processing pipeline — sub-functions ──
@@ -195,20 +189,28 @@ export default function useProcessing({ quotes, setQuotes, allCats, goPhase, sho
 
     try {
       dispatch({ type: "PROGRESS", progress: { total: unique.length, done: localCount, current: "Checking online databases…", phase: "lookup" } });
-      const lookupBody = needsApi.map(p => ({ text: p.text, hint: p.hint || null }));
-      const { results } = await apiRequest("/api/lookup", {
-        body: { quotes: lookupBody }, timeoutMs: LOOKUP_TIMEOUT_MS, signal,
-      });
-      (Array.isArray(results) ? results : []).forEach(r => {
-        if (!r.found) return;
-        const item = needsApi[r.i];
-        if (!item) return;
-        if (r.confidence === "high") lookupResults.set(item.idx, r);
-        else lookupCandidates.set(item.idx, r);
-      });
+      // One deadline for the whole step, however many requests it takes. A
+      // request that fails or runs out of time leaves its entries to the AI.
+      const deadline = Date.now() + LOOKUP_TIMEOUT_MS;
+      let next = 0;
+      const worker = async () => {
+        while (next < needsApi.length && !signal.aborted && Date.now() < deadline) {
+          const chunk = needsApi.slice(next, next += LOOKUP_BATCH_SIZE);
+          const { results } = await apiRequest("/api/lookup", {
+            body: { quotes: chunk.map(p => ({ text: p.text, hint: p.hint || null })) },
+            timeoutMs: deadline - Date.now(), signal,
+          }).catch(() => ({}));
+          (Array.isArray(results) ? results : []).forEach(r => {
+            const item = r?.found && chunk[r.i];
+            if (item) (r.confidence === "high" ? lookupResults : lookupCandidates).set(item.idx, r);
+          });
+        }
+      };
+      await Promise.all(Array.from({ length: LOOKUP_CONCURRENCY }, worker));
+      if (signal.aborted) throw new DOMException("Aborted", "AbortError");
     } catch (err) {
       if (signal.aborted) throw err;
-      // Lookup failure (or a slow one) is non-critical — fall through to AI
+      // Lookup is optional — fall through to AI
     }
 
     const stillNeedsApi = needsApi
@@ -218,10 +220,9 @@ export default function useProcessing({ quotes, setQuotes, allCats, goPhase, sho
         return candidate ? { ...p, lookupCandidate: candidate } : p;
       });
     if (lookupResults.size > 0) {
-      dispatch({ type: "FEED_APPEND", items: [...lookupResults.values()].map(r => {
-        const item = needsApi[r.i];
-        return { text: item?.text || "", source: r.source, category: r.category };
-      }) });
+      dispatch({ type: "FEED_APPEND", items: [...lookupResults].map(([idx, r]) => (
+        { text: unique[idx].text, source: r.source, category: r.category }
+      )) });
       dispatch({ type: "PROGRESS", progress: { total: unique.length, done: localCount + lookupResults.size, current: `${lookupResults.size} found online, ${stillNeedsApi.length} need AI…`, phase: "lookup" } });
     }
 
@@ -236,13 +237,13 @@ export default function useProcessing({ quotes, setQuotes, allCats, goPhase, sho
 
     // Several batches run at once (see API_BATCH_CONCURRENCY), so progress
     // counts batches as they finish rather than as they start
-    const totalBatches = Math.ceil(stillNeedsApi.length / API_BATCH_SIZE);
+    const totalBatches = makeBatches(stillNeedsApi).length;
     let finishedBatches = 0, finishedItems = 0;
-    const reportProgress = () => {
+    const reportProgress = (waiting = false) => {
       dispatch({ type: "PROGRESS", progress: {
         total: unique.length, done: preAiDone + finishedItems,
         current: totalBatches > 1 ? `AI identifying… ${finishedBatches}/${totalBatches} batches done` : "AI identifying…",
-        phase: "api",
+        phase: "api", waiting,
       } });
     };
     const finishBatch = (chunk) => { finishedBatches++; finishedItems += chunk.length; reportProgress(); };
@@ -251,6 +252,7 @@ export default function useProcessing({ quotes, setQuotes, allCats, goPhase, sho
     await identifyInBatches(stillNeedsApi, identifyBatch, {
       withFormatting: useFormatting,
       signal,
+      onWait: () => reportProgress(true),
       onResults: (chunk, results) => {
         results.forEach(r => { const item = chunk[r.i]; if (item) apiResults.set(item.idx, r); });
         dispatch({ type: "FEED_APPEND", items: results.map(r => {
@@ -289,7 +291,7 @@ export default function useProcessing({ quotes, setQuotes, allCats, goPhase, sho
   const hasText = q => q.text && q.text.trim();
 
   // ── Processing pipeline — orchestrator ──
-  const runProcessing = async (unique, appendMode, useFormatting = false) => {
+  const runProcessing = async (unique, useFormatting = false) => {
     if (abortRef.current) abortRef.current.abort();
     const abortController = new AbortController();
     abortRef.current = abortController;
@@ -297,7 +299,7 @@ export default function useProcessing({ quotes, setQuotes, allCats, goPhase, sho
 
     // Everything found so far, so stopping halfway (or something breaking) keeps it
     const run = {
-      unique, appendMode, useFormatting,
+      unique, useFormatting,
       found: { local: new Map(), lookup: new Map(), candidates: new Map(), api: new Map() },
     };
     runRef.current = run;
@@ -341,7 +343,9 @@ export default function useProcessing({ quotes, setQuotes, allCats, goPhase, sho
       if (isIdentified(run, i) || !hasText(q)) return [];
       return [{ ...p, lookupCandidate: found.candidates.get(i), id: q.id, source: q.source, category: q.category, useFormatting }];
     });
-    appendMode ? setQuotes(prev => [...prev, ...validQuotes]) : setQuotes(validQuotes);
+    // Always added on, never swapped in: a backup or another tab may have filled
+    // the library while this ran
+    setQuotes(prev => [...prev, ...validQuotes]);
     if (failed.length > 0) {
       dispatch({ type: "FAILED_ENTRIES", entries: failed });
       dispatch({ type: "API_ERROR", error: failureMessage(apiError, failed.length) });
@@ -410,7 +414,7 @@ export default function useProcessing({ quotes, setQuotes, allCats, goPhase, sho
 
     dispatch({ type: "START", dupes: 0, total: unique.length });
     goPhase("processing");
-    await runProcessing(unique, appendMode, useFormatting);
+    await runProcessing(unique, useFormatting);
   };
 
   const handleDupesContinue = async () => {
@@ -447,7 +451,7 @@ export default function useProcessing({ quotes, setQuotes, allCats, goPhase, sho
 
     dispatch({ type: "START", dupes, total: finalUnique.length });
     goPhase("processing");
-    await runProcessing(finalUnique, appendMode, useFormatting);
+    await runProcessing(finalUnique, useFormatting);
   };
 
   // Identify the entries that failed, in place: they're already in the library.
@@ -520,7 +524,7 @@ export default function useProcessing({ quotes, setQuotes, allCats, goPhase, sho
     const all = (run?.unique ?? []).map((_, i) => ({ quote: toQuote(run, i), done: isIdentified(run, i) })).filter(x => hasText(x.quote));
     const saved = all.filter(x => x.done).map(x => x.quote);
     const rest = all.filter(x => !x.done).map(x => x.quote);
-    if (saved.length > 0) run.appendMode ? setQuotes(prev => [...prev, ...saved]) : setQuotes(saved);
+    if (saved.length > 0) setQuotes(prev => [...prev, ...saved]);
     dispatch({ type: "CANCEL" });
     const toResults = saved.length > 0 || quotesRef.current.length > 0;
     goPhase(toResults ? "results" : "input");

@@ -56,7 +56,8 @@ export const isOffline = () => typeof navigator !== "undefined" && navigator.onL
  * aborting via `signal` still throws the usual AbortError. A request that never
  * reached the server throws "NetworkError" with a message fit to show as is, so
  * nobody sees the browser's own "Failed to fetch". When the server gave no
- * reason, the error is marked `generic`.
+ * reason, the error is marked `generic`. When it's worth trying again after a
+ * short wait (a per-minute limit), `retryAfter` says how many seconds.
  *
  * @param {string} path
  * @param {{ body?: any, headers?: object, timeoutMs?: number, signal?: AbortSignal }} [opts]
@@ -90,6 +91,8 @@ export async function apiRequest(path, { body, headers, timeoutMs = API_TIMEOUT_
     const err = new Error(data?.error || SERVER_MESSAGE);
     err.status = res.status;
     err.generic = !data?.error;
+    const retryAfter = Number(res.headers?.get?.("Retry-After"));
+    if (retryAfter > 0) err.retryAfter = retryAfter;
     throw err;
   }
   return data;

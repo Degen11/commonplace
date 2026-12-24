@@ -207,7 +207,7 @@ function makeProps(overrides = {}) {
     dark: false,
     toggleTheme: vi.fn(),
     themeMode: "auto",
-    importCollections: vi.fn(),
+    onRestoreBackup: vi.fn(),
     onClearReset: vi.fn(),
     ...overrides,
   };

@@ -48,7 +48,7 @@ export default function useDndQuotes({ selected, collections, addToCollection, r
       const ids = selected.has(active.id) && selected.size > 1
         ? [...selected]
         : [active.id];
-      const { added, skipped } = addToCollection(collectionId, ids);
+      const { added, skipped, addedIds } = addToCollection(collectionId, ids);
       const col = collections.find(c => c.id === collectionId);
       if (col) {
         const name = col.name;
@@ -57,7 +57,7 @@ export default function useDndQuotes({ selected, collections, addToCollection, r
           : skipped > 0
             ? `${pluralize(skipped, "quote")} already in "${name}", ${added} added`
             : `Added ${pluralize(added, "quote")} to "${name}"`;
-        showToast(msg, added > 0 ? "Undo" : undefined, added > 0 ? () => removeFromCollection(collectionId, ids) : undefined, "success");
+        showToast(msg, added > 0 ? "Undo" : undefined, added > 0 ? () => removeFromCollection(collectionId, addedIds) : undefined, "success");
       }
       return;
     }

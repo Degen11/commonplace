@@ -110,3 +110,14 @@ describe("CollectionsSidebar", () => {
     });
   });
 });
+
+describe("CollectionsSidebar — renaming to a name that's taken", () => {
+  it("says so and stays open", () => {
+    setup({ renameCollection: vi.fn(() => ({ error: "duplicate", name: "Speeches" })) });
+    fireEvent.click(screen.getByLabelText("Rename collection"));
+    fireEvent.change(screen.getByLabelText("Collection name"), { target: { value: "Speeches" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("alert").textContent).toBe('"Speeches" already exists');
+    expect(screen.getByLabelText("Collection name").value).toBe("Speeches");
+  });
+});

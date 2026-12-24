@@ -164,6 +164,7 @@ export default withApiHandler(async (req, res, { supabase, ip }) => {
   };
 
   const result = await callAnthropic(safeBody);
+  if (result.retryAfter) res.setHeader('Retry-After', String(result.retryAfter));
   if (!result.ok) return res.status(result.status).json({ error: result.error });
 
   const data = result.data;

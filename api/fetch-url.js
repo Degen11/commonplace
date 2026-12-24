@@ -328,23 +328,25 @@ function extractHeadings(html) {
   return headings.join('\n');
 }
 
+const NAMED_ENTITIES = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+  rsquo: '\u2019', lsquo: '\u2018', rdquo: '\u201D', ldquo: '\u201C',
+  mdash: '\u2014', ndash: '\u2013', hellip: '\u2026',
+};
+
+// In one pass, so "&amp;lt;" comes out as "&lt;" and isn't decoded twice.
+// Most sites write curly quotes as numbers (&#8217;), so those matter as much.
+export function decodeEntities(text) {
+  return text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]+));/gi, (whole, dec, hex, name) => {
+    if (name) return NAMED_ENTITIES[name.toLowerCase()] ?? whole;
+    const code = dec ? Number(dec) : parseInt(hex, 16);
+    if (code === 160) return ' ';
+    return code >= 32 && code <= 0x10FFFF && !(code >= 0xD800 && code <= 0xDFFF) ? String.fromCodePoint(code) : '';
+  });
+}
+
 function stripTags(html) {
-  return html
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&rsquo;/g, '\u2019')
-    .replace(/&lsquo;/g, '\u2018')
-    .replace(/&rdquo;/g, '\u201D')
-    .replace(/&ldquo;/g, '\u201C')
-    .replace(/&mdash;/g, '\u2014')
-    .replace(/&ndash;/g, '\u2013')
-    .replace(/&hellip;/g, '\u2026')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#\d+;/g, '')
+  return decodeEntities(html.replace(/<[^>]+>/g, ' '))
     .replace(/[ \t]+/g, ' ')
     .trim();
 }
@@ -363,21 +365,7 @@ function htmlToText(html) {
   // Strip remaining tags
   t = t.replace(/<[^>]+>/g, ' ');
 
-  // Decode common entities
-  t = t.replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&rsquo;/g, '\u2019')
-    .replace(/&lsquo;/g, '\u2018')
-    .replace(/&rdquo;/g, '\u201D')
-    .replace(/&ldquo;/g, '\u201C')
-    .replace(/&mdash;/g, '\u2014')
-    .replace(/&ndash;/g, '\u2013')
-    .replace(/&hellip;/g, '\u2026')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#\d+;/g, '');
+  t = decodeEntities(t);
 
   // Clean up whitespace
   t = t.replace(/[ \t]+/g, ' ');
@@ -389,5 +377,5 @@ function htmlToText(html) {
 function extractTitle(text, contentType) {
   if (!contentType.includes('text/html')) return null;
   const match = text.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  return match ? match[1].replace(/\s+/g, ' ').trim().slice(0, 200) : null;
+  return match ? decodeEntities(match[1]).replace(/\s+/g, ' ').trim().slice(0, 200) : null;
 }

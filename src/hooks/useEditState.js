@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { SAVED_PULSE_MS } from "../config";
+import { snapshotQuotes, restoreQuotes, snapshotMemberships, revertIdentity } from "../utils/quotes";
 import { toggleInSet, addAllToSet, pluralize } from "../utils/helpers";
 
 // The one rule for a user-edited source, shared by the full editor (saveEdit)
@@ -132,7 +133,7 @@ export default function useEditState({ quotes, setQuotes, filtered, visibleFilte
     const cat = overrides.category ?? bulkEditCat;
     const src = (overrides.source ?? bulkEditSource).trim();
     const affectedIds = new Set(selected);
-    const snapshot = quotes.filter(q => affectedIds.has(q.id)).map(q => ({ ...q }));
+    const before = new Map(quotes.filter(q => affectedIds.has(q.id)).map(q => [q.id, q]));
     setQuotes(p => p.map(q => {
       if (!selected.has(q.id)) return q;
       const u = { ...q, updatedAt: Date.now() };
@@ -144,45 +145,27 @@ export default function useEditState({ quotes, setQuotes, filtered, visibleFilte
     const count = selected.size;
     const changes = [cat && `category \u2192 ${cat}`, src && `source \u2192 ${src}`].filter(Boolean);
     setSelected(new Set()); setBulkEditCat(""); setBulkEditSource("");
-    const snapMap = new Map(snapshot.map(q => [q.id, q]));
     const msg = changes.length > 0
       ? `Updated ${pluralize(count, "quote")}: ${changes.join(", ")}`
       : `${pluralize(count, "quote")} updated`;
     showToast(msg, "Undo", () => {
-      setQuotes(p => p.map(q => snapMap.has(q.id) ? snapMap.get(q.id) : q));
+      setQuotes(p => revertIdentity(p, before));
     });
   };
 
   const bulkDel = () => {
     setConfirmBulkDel(false);
-    const deletedQuotes = quotes.filter(q => selected.has(q.id));
     const deletedIds = new Set(selected);
-    const count = deletedQuotes.length;
-    // Snapshot original indices for undo restore
-    const originalIndices = deletedQuotes.map(dq => ({
-      quote: dq,
-      idx: quotes.findIndex(q => q.id === dq.id),
-    }));
-    // Snapshot collection memberships so undo can restore them
-    const collectionSnapshot = collections
-      ?.filter(c => c.quoteIds.some(id => deletedIds.has(id)))
-      .map(c => ({ id: c.id, quoteIds: c.quoteIds.filter(id => deletedIds.has(id)) }))
-      || [];
+    const snapshot = snapshotQuotes(quotes, deletedIds);
+    if (snapshot.length === 0) return;
+    const count = snapshot.length;
+    const collectionSnapshot = snapshotMemberships(collections, deletedIds);
     setQuotes(p => p.filter(q => !deletedIds.has(q.id)));
     trackDeletion([...deletedIds]);
     if (cleanCollectionRefs) cleanCollectionRefs([...deletedIds]);
     setSelected(new Set());
     showToast(`${pluralize(count, "quote")} deleted`, "Undo", () => {
-      setQuotes(p => {
-        const restored = [...p];
-        // Re-insert in original order (sort by index to avoid shifting issues)
-        originalIndices
-          .sort((a, b) => a.idx - b.idx)
-          .forEach(({ quote, idx }) => {
-            restored.splice(Math.min(idx, restored.length), 0, quote);
-          });
-        return restored;
-      });
+      setQuotes(p => restoreQuotes(p, snapshot));
       untrackDeletion([...deletedIds]);
       // Restore collection memberships
       collectionSnapshot.forEach(({ id, quoteIds }) => addToCollection(id, quoteIds));

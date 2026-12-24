@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+  parseCSVRows,
+  parseBackup,
   parseCSVLine,
   parseKindleClippings,
   parseJSONQuotes,
@@ -195,5 +197,45 @@ describe("parseNotionCSV", () => {
   it("returns empty when no recognizable columns", () => {
     const csv = "Foo,Bar\na,b";
     expect(parseNotionCSV(csv)).toEqual([]);
+  });
+});
+
+describe("files other apps write", () => {
+  it("keeps line breaks inside a quoted CSV field, and quote marks inside an unquoted one", () => {
+    expect(parseCSVRows('a,b\r\n"one\ntwo","say ""hi"""\n\n6" tall,x')).toEqual([["a", "b"], ["one\ntwo", 'say "hi"'], ['6" tall', "x"]]);
+    expect(parseReadwiseCSV('Highlight,Book Title\n"First line\nsecond line",A Book\nNext,B')).toEqual([
+      { text: "First line\nsecond line", hint: "A Book" }, { text: "Next", hint: "B" },
+    ]);
+  });
+
+  it("doesn't let an unclosed quote swallow the rest of the file", () => {
+    expect(parseCSVRows('text\n"oops\nfine')).toHaveLength(3);
+  });
+
+  it("reads a JSON file even when some fields aren't text", () => {
+    const { entries } = parseJSONQuotes(JSON.stringify([{ text: "One", source: { name: "x" }, author: "Me" }, { text: 5 }, { text: "Two", title: 1984 }]));
+    expect(entries.map(e => [e.text, e.hint])).toEqual([["One", "Me"], ["Two", null]]);
+  });
+});
+
+describe("our own exports", () => {
+  it("recognizes a JSON backup, and nothing else", () => {
+    const quote = { id: "a", text: "T", source: "S", category: "Book", confidence: "high", favorite: true };
+    const backup = parseBackup(JSON.stringify({ quotes: [quote], collections: [{ id: "c", name: "C", icon: null, quoteIds: ["a"] }] }));
+    expect(backup).toEqual({ quotes: [quote], collections: [{ id: "c", name: "C", quoteIds: ["a"] }] });
+    for (const other of ["nope", "[]", '["a"]', '{"quotes":[{"text":"T"}]}', '{"quotes":[]}']) expect(parseBackup(other)).toBeNull();
+  });
+
+  it("reads back a Markdown export: sources, sayings, stars and collections", () => {
+    const md = "# Commonplace Export\n\n## Film\n\n> “Run”\n> — *Forrest Gump* ⭐ — *Keepers*\n\n## Phrase\n\n- A stitch in time — Proverb ⭐\n- Waste not — Proverb — *Keepers*\n";
+    expect(parseMarkdownQuotes(md)).toEqual([
+      { text: "“Run”", hint: "Forrest Gump" },
+      { text: "A stitch in time — Proverb", hint: null },
+      { text: "Waste not — Proverb", hint: null },
+    ]);
+  });
+
+  it("only takes blockquotes from anyone else's Markdown", () => {
+    expect(parseMarkdownQuotes("# Notes\n- milk\n> Quote\n")).toEqual([{ text: "Quote", hint: null }]);
   });
 });

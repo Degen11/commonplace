@@ -7,11 +7,25 @@ import { loadFromStorage, saveToStorage, loadString, saveString } from "../utils
 import { countBy } from "../utils/helpers";
 import { sourceCounts, needsReview, isUnknownSource } from "../utils/quotes";
 
-// Build a fingerprint string from quote IDs and text/source lengths.
+// Short hash of a quote's searchable text. Quotes are never changed in place,
+// so each object only needs hashing once.
+const searchHashes = new WeakMap();
+function searchHash(q) {
+  let h = searchHashes.get(q);
+  if (h === undefined) {
+    h = 0;
+    const s = `${q.text}\n${q.source || ""}`;
+    for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0;
+    searchHashes.set(q, h);
+  }
+  return h;
+}
+
+// Build a fingerprint string from quote IDs and a hash of text and source.
 // Used to avoid rebuilding the Fuse.js index on metadata-only changes
 // (favorite, category, confidence) that don't affect search results.
 function buildFuseFingerprint(quotes) {
-  return quotes.map(q => q.id + q.text.length + (q.source || "").length).join("|");
+  return quotes.map(q => `${q.id}:${searchHash(q)}`).join("|");
 }
 
 const FUSE_OPTIONS = {

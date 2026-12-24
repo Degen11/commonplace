@@ -165,3 +165,41 @@ describe("useProcessing — never stuck", () => {
     expect(showToast).toHaveBeenCalledWith("Nothing new to add. 1 duplicate skipped.");
   });
 });
+
+describe("big jobs", () => {
+  it("looks everything up online in groups the server accepts, and matches answers to the right entry", async () => {
+    const sizes = [];
+    globalThis.fetch = vi.fn(async (url, opts) => {
+      const body = JSON.parse(opts.body);
+      if (url === "/api/lookup") {
+        sizes.push(body.quotes.length);
+        if (body.quotes.length > 20) return { ok: false, status: 400, json: async () => ({ error: "too many" }) };
+        return { ok: true, json: async () => ({ results: body.quotes.map((x, i) => ({ i, found: true, source: `src ${x.text}`, category: "Book", confidence: "high" })) }) };
+      }
+      throw new Error("the AI shouldn't be needed");
+    });
+    const words = Array.from({ length: 45 }, (_, i) => `alpha${i} bravo${i} charlie${i}`);
+    const { result } = renderHook(() => {
+      const [quotes, setQuotes] = useState([]);
+      return { quotes, processing: useProcessing({ quotes, setQuotes, allCats: DEFAULT_CATEGORIES, goPhase: vi.fn(), showToast: vi.fn() }) };
+    });
+    await act(async () => { await result.current.processing.processEntries(words.join("\n")); });
+    expect(sizes.sort((a, b) => a - b)).toEqual([5, 20, 20]);
+    expect(result.current.quotes.map(q => q.source)).toEqual(words.map(w => `src ${w}`));
+  });
+
+  it("adds to quotes that arrived from the cloud while it ran", async () => {
+    let arrive;
+    globalThis.fetch = vi.fn(async (url) => {
+      if (url === "/api/lookup") { arrive(); return { ok: true, json: async () => ({ results: [{ i: 0, found: true, source: "S", category: "Book", confidence: "high" }] }) }; }
+      throw new Error("no");
+    });
+    const { result } = renderHook(() => {
+      const [quotes, setQuotes] = useState([]);
+      arrive = () => act(() => setQuotes([{ id: "cloud", text: "From the cloud", source: "C", category: "Book" }]));
+      return { quotes, processing: useProcessing({ quotes, setQuotes, allCats: DEFAULT_CATEGORIES, goPhase: vi.fn(), showToast: vi.fn() }) };
+    });
+    await act(async () => { await result.current.processing.processEntries("Something typed here"); });
+    expect(result.current.quotes.map(q => q.text)).toEqual(["From the cloud", "Something typed here"]);
+  });
+});

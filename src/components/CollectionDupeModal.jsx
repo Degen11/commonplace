@@ -84,7 +84,7 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes, quotes 
     <ModalShell
       onClose={onClose}
       backdropBg="rgba(0,0,0,.45)"
-      popupStyle={{ ...styles.dupeModalBox, maxWidth: "min(90vw, 640px)", maxHeight: "85vh", display: "flex", flexDirection: "column" }}
+      popupStyle={{ ...styles.dupeModalBox, maxWidth: "min(90vw, 640px)", maxHeight: "85dvh", display: "flex", flexDirection: "column" }}
     >
       <div style={{ ...styles.dupeModalHeader, padding: "18px 24px 14px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
@@ -116,11 +116,12 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes, quotes 
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
+                gap: 10,
               }}>
                 <span style={{ fontSize: 11, fontWeight: 600, color: "var(--cp-text-muted)", letterSpacing: "0.04em" }}>
                   {group.entries.length} SIMILAR QUOTES
                 </span>
-                <span style={{ marginLeft: "auto", fontSize: 12, color: "var(--cp-text-muted)" }}>
+                <span style={{ marginLeft: "auto", whiteSpace: "nowrap", fontSize: 12, color: "var(--cp-text-muted)" }}>
                   {Math.round(group.minScore * 100) === Math.round(group.maxScore * 100)
                     ? `${Math.round(group.maxScore * 100)}% match`
                     : `${Math.round(group.minScore * 100)}\u2013${Math.round(group.maxScore * 100)}% match`}
@@ -135,7 +136,7 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes, quotes 
                 const isSuggested = entry.id === suggested;
                 const inCollections = collectionCount(entry.id);
                 return (
-                <div key={entry.id} style={{
+                <div key={entry.id} className="dupe-entry" style={{
                   padding: "12px 16px",
                   borderBottom: entryIdx < group.entries.length - 1 ? "1px solid var(--cp-border)" : "none",
                   display: "flex",
@@ -192,7 +193,7 @@ function CollectionDupeModalInner({ dupeGroups, onClose, onDeleteQuotes, quotes 
         }}>
           {pluralize(pending.length, "group")} left
         </span>
-        <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
+        <div className="dupe-actions" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginLeft: "auto" }}>
           <button
             onClick={removeAllDupes}
             style={{

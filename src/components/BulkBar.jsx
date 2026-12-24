@@ -68,8 +68,8 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
 
       {/* ── Change fields ── */}
       <Menu.Root open={catOpen} onOpenChange={setCatOpen}>
-        <Menu.Trigger className="bulk-btn" style={bulkStyles.bulkBtn}>
-          <Tag size={iconSize} strokeWidth={1.75} /> Category {!isMobile && <ChevronDown size={12} strokeWidth={2} style={{ opacity: .5 }} />}
+        <Menu.Trigger className="bulk-btn" aria-label={isMobile ? "Category" : undefined} style={bulkStyles.bulkBtn}>
+          <Tag size={iconSize} strokeWidth={1.75} /> <span className="bulk-cat-label">Category</span> {!isMobile && <ChevronDown size={12} strokeWidth={2} style={{ opacity: .5 }} />}
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner {...popupPositioner}>

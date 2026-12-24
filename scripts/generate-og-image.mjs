@@ -3,7 +3,7 @@
 //
 // Run with: npm run og-image
 //
-// Text renders in the real brand fonts: Satoshi and Playfair Display Italic,
+// Text renders in the real brand fonts: Satoshi and Caveat,
 // loaded from api/_fonts/ (TTF copies of the self-hosted .woff2 files, which
 // resvg can't read; the copies also carry fixed family names, since the
 // shipped Satoshi .woff2 files report their family as "false"). The same
@@ -33,7 +33,7 @@ if (svg !== source) {
 const png = new Resvg(svg, {
   font: {
     loadSystemFonts: false,
-    fontFiles: ['Satoshi-Regular', 'Satoshi-Medium', 'Satoshi-Bold', 'PlayfairDisplay-Italic']
+    fontFiles: ['Satoshi-Regular', 'Satoshi-Medium', 'Satoshi-Bold', 'Caveat-SemiBold-subset']
       .map(name => resolve(fontDir, `${name}.ttf`)),
     defaultFontFamily: 'Satoshi',
   },

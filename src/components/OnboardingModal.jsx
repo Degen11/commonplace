@@ -13,6 +13,7 @@ const STEPS = [
     Icon: ListChecks,
     title: "Your quotes, organized",
     body: "Each entry was checked against a local database of 3,700+ quotes, looked up online, or identified by AI. Click any source or category cell to fix it by hand.",
+    mobileBody: "Each entry was checked against a local database of 3,700+ quotes, looked up online, or identified by AI. Tap any source or category to fix it by hand.",
   },
   {
     Icon: Gauge,
@@ -56,7 +57,8 @@ export default function OnboardingModal() {
   if (!show) return null;
 
   const current = STEPS[step];
-  const tips = current.tips && (window.innerWidth < MOBILE_BREAKPOINT_PX ? current.mobileTips : current.tips);
+  const isPhone = window.innerWidth < MOBILE_BREAKPOINT_PX;
+  const tips = current.tips && (isPhone ? current.mobileTips : current.tips);
   const isLast = step === STEPS.length - 1;
 
   return (
@@ -89,7 +91,7 @@ export default function OnboardingModal() {
             </Dialog.Title>
           </div>
           <Dialog.Description style={{ fontSize: 14, lineHeight: 1.65, color: "var(--cp-text-secondary)", marginBottom: current.example || current.levels || tips ? 14 : 24 }}>
-            {current.body}
+            {(isPhone && current.mobileBody) || current.body}
           </Dialog.Description>
           {current.levels && (
             <div style={{ border: "1px solid var(--cp-border)", borderRadius: 6, marginBottom: 24 }}>
@@ -134,6 +136,7 @@ export default function OnboardingModal() {
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <button
+                className="modal-btn"
                 onClick={isLast ? () => setStep(s => s - 1) : dismiss}
                 style={{
                   padding: "8px 10px", borderRadius: 4, border: "none",
@@ -144,6 +147,7 @@ export default function OnboardingModal() {
                 {isLast ? "Back" : "Skip"}
               </button>
               <button
+                className="modal-btn"
                 onClick={next}
                 autoFocus
                 style={{

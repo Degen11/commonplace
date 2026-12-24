@@ -16,7 +16,7 @@ function DupeModalInner({ pendingDupes, dupeDecisions, setDupeDecision, onContin
     <ModalShell
       onClose={onContinue}
       backdropBg="rgba(0,0,0,.45)"
-      popupStyle={{ ...styles.dupeModalBox, maxHeight: "85vh", display: "flex", flexDirection: "column" }}
+      popupStyle={{ ...styles.dupeModalBox, maxHeight: "85dvh", display: "flex", flexDirection: "column" }}
     >
       <div style={{ ...styles.dupeModalHeader, padding: "18px 24px 14px" }}>
         <Dialog.Title render={<div />} style={{ ...styles.dupeModalTitle, color: "var(--cp-text)", marginBottom: 4 }}>Possible duplicates</Dialog.Title>

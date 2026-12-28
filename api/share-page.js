@@ -1,5 +1,5 @@
 import { withApiHandler, RATE_LIMITS } from './_shared.js';
-import { loadShare, pickFeaturedQuote, readSharedQuote, SHARE_ID_RE, SITE_URL } from './_shareData.js';
+import { loadShare, pickFeaturedQuote, readSharedQuote, shareCacheControl, GONE_CACHE_CONTROL, SHARE_ID_RE, SITE_URL } from './_shareData.js';
 
 // GET /c/:id (rewritten here by vercel.json) — serves the normal app shell
 // with collection-specific <title>, description, canonical and Open Graph /
@@ -165,36 +165,33 @@ function fallbackPage(meta, id, body) {
 export default withApiHandler(async (req, res, { supabase }) => {
   const id = String(req.query?.id || '');
   if (!SHARE_ID_RE.test(id)) {
+    // /c/ paths like this never get here (vercel.json only rewrites valid IDs)
     res.setHeader('Location', '/');
+    res.setHeader('Cache-Control', GONE_CACHE_CONTROL);
     return res.status(308).end();
   }
 
   let status = 200;
   let meta;
   let body = null;
-  let maxAge = 3600;
-  let cacheable = true;
+  // Stays no-store when the lookup fails, so the edge doesn't keep generic tags
+  let cacheControl = 'no-store';
   try {
     if (!supabase) throw new Error('Storage not configured');
     const result = await loadShare(supabase, id);
     if (result.status === 'ok') {
       meta = buildMeta({ id, quotes: Array.isArray(result.data.quotes) ? result.data.quotes : [] });
       body = buildBody(result.data);
-      // Don't let the edge keep the quotes past the share's expiry
-      if (result.data.expires_at) {
-        maxAge = Math.max(0, Math.min(maxAge, Math.floor((new Date(result.data.expires_at) - Date.now()) / 1000)));
-      }
+      cacheControl = shareCacheControl(result.data.expires_at);
     } else {
       status = result.status === 'expired' ? 410 : 404;
       meta = buildMeta({ id, quotes: null });
       body = buildBody(null);
-      maxAge = 300;
+      cacheControl = GONE_CACHE_CONTROL;
     }
   } catch (err) {
     console.error('Share page lookup error:', err?.message || err);
-    // Still serve the app shell (the client does its own lookup), but don't
-    // let the edge cache the generic tags.
-    cacheable = false;
+    // Still serve the app shell: the client does its own lookup
     meta = buildMeta({ id, quotes: [] });
   }
 
@@ -209,11 +206,13 @@ export default withApiHandler(async (req, res, { supabase }) => {
   } catch (err) {
     console.error('Share page template error:', err?.message || err);
     html = fallbackPage(meta, id, body);
+    // A stopgap, so don't hold on to it for a day
+    if (cacheControl !== 'no-store') cacheControl = 'public, max-age=0, s-maxage=60';
   }
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('X-Robots-Tag', 'noindex');
-  res.setHeader('Cache-Control', cacheable ? `public, max-age=0, s-maxage=${maxAge}` : 'no-store');
+  res.setHeader('Cache-Control', cacheControl);
   return res.status(status).send(html);
 }, {
   // HEAD too: link checkers and some preview bots probe with it first

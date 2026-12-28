@@ -79,9 +79,10 @@ function looksLikeIp(ip) {
 // ── CORS helpers ──
 export function setCorsHeaders(req, res, methods = 'POST, OPTIONS') {
   const origin = req.headers['origin'] || '';
+  // Always, or the CDN could answer one origin with a response cached for another
+  res.setHeader('Vary', 'Origin');
   if (ALLOWED_ORIGINS.includes(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
   }
   res.setHeader('Access-Control-Allow-Methods', methods);
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With, X-Device-Id');

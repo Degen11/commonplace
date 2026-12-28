@@ -8,11 +8,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 // real debounce, guards, mutation retry and error throttling all run.
 vi.mock("../../utils/api", async (importOriginal) => ({ ...await importOriginal(), apiRequest: vi.fn() }));
 
+// A browser that has been here before: useSync reads the ID when it's imported
+vi.hoisted(() => { localStorage.setItem("commonplace_device_id", "11111111-2222-4333-8444-555555555555"); });
+
 import { apiRequest } from "../../utils/api";
 import useSync from "../useSync";
 import { useQuotesStore } from "../../stores/quotesStore";
 import {
-  SYNC_DEBOUNCE_MS, SYNC_INDICATOR_DELAY_MS, SYNC_ERROR_THROTTLE_MS, LS_DEVICE_ID, LS_SYNC_ENGAGED,
+  SYNC_DEBOUNCE_MS, SYNC_INDICATOR_DELAY_MS, SYNC_ERROR_THROTTLE_MS, LS_SYNC_ENGAGED,
 } from "../../config";
 
 // Long enough for every retry of a failing push (2s, 4s, 8s, 16s backoff)
@@ -48,14 +51,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-});
-
-describe("useSync — device ID", () => {
-  it("creates and persists a device ID", () => {
-    const { result } = setup();
-    expect(result.current.deviceId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(localStorage.getItem(LS_DEVICE_ID)).toBe(result.current.deviceId);
-  });
 });
 
 describe("useSync — pull", () => {

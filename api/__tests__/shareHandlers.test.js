@@ -20,6 +20,7 @@ vi.mock("@supabase/supabase-js", () => ({
 
 const { default: sharePage } = await import("../share-page.js");
 const { default: share } = await import("../share.js");
+const { default: og } = await import("../og.js");
 
 const source = readFileSync(fileURLToPath(new URL("../../index.html", import.meta.url)), "utf8");
 const built = source
@@ -35,6 +36,7 @@ async function call(handler, { method = "GET", id = "abc12345" } = {}) {
   await handler({ method, query: { id }, headers: { host: "commonplace.pro" }, socket: {} }, res);
   return res;
 }
+const edgeSeconds = (r) => Number(r.headers["cache-control"].match(/s-maxage=(\d+)/)[1]);
 const inDays = (n) => new Date(Date.now() + n * 86400_000).toISOString();
 
 beforeEach(() => {
@@ -98,9 +100,10 @@ describe("GET /c/:id without JavaScript", () => {
     const { default: fresh } = await import("../share-page.js");
     vi.stubGlobal("fetch", async () => { throw new Error("down"); });
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const { body } = await call(fresh);
+    const { body, headers } = await call(fresh);
     expect(body).toContain("Open this shared collection");
     expect(body).toContain("Older row");
+    expect(headers["cache-control"]).toBe("public, max-age=0, s-maxage=60");
   });
 });
 
@@ -114,5 +117,53 @@ describe("GET /api/share", () => {
   it("returns 410 once expired", async () => {
     row.expires_at = inDays(-1);
     expect((await call(share)).statusCode).toBe(410);
+  });
+});
+
+describe("CDN caching", () => {
+  it("keeps pages and collections for a day", async () => {
+    for (const handler of [sharePage, share]) {
+      const { headers } = await call(handler);
+      expect(headers["cache-control"]).toBe("public, max-age=0, s-maxage=86400, stale-while-revalidate=86400");
+      expect(headers.vary).toBe("Origin");
+    }
+  });
+
+  it("never keeps a share past its expiry, stale time included", async () => {
+    row.expires_at = new Date(Date.now() + 90_000_000).toISOString();
+    for (const [i, handler] of [sharePage, share, og].entries()) {
+      const { headers } = await call(handler, { id: `expiry0${i}` });
+      const [fresh, stale = 0] = ["s-maxage", "stale-while-revalidate"].map(d => Number(headers["cache-control"].match(new RegExp(`${d}=(\\d+)`))?.[1] ?? 0));
+      expect(fresh).toBeGreaterThan(0);
+      expect(fresh + stale).toBeLessThanOrEqual(90_000);
+    }
+  });
+
+  it("caches missing, expired and malformed IDs with a status the CDN stores", async () => {
+    row = null;
+    for (const handler of [sharePage, share, og]) {
+      for (const id of ["gone1234", "x"]) {
+        const r = await call(handler, { id });
+        expect([308, 404]).toContain(r.statusCode);
+        expect(edgeSeconds(r)).toBe(86400);
+      }
+    }
+  });
+
+  it("doesn't cache a failed lookup", async () => {
+    vi.stubEnv("SUPABASE_SECRET_KEY", "");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await call(sharePage)).headers["cache-control"]).toBe("no-store");
+  });
+
+  it("renders a card once, and not at all for HEAD", async () => {
+    const head = await call(og, { method: "HEAD", id: "card1234" });
+    expect(head.statusCode).toBe(200);
+    expect(head.headers["content-type"]).toBe("image/png");
+    expect(head.body).toBeUndefined();
+    const first = await call(og, { id: "card1234" });
+    expect(first.body.length).toBeGreaterThan(1000);
+    expect(edgeSeconds(first)).toBeGreaterThan(28 * 86400);
+    expect((await call(og, { id: "card1234" })).body).toBe(first.body);
   });
 });

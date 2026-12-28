@@ -202,7 +202,7 @@ src/
     urlImport.js               fetchUrlPreview, normalizeUrl: the one way to pull text from a web page
     shareLinks.js              Public share URL helpers — getPublicShareId (/c/<id> or legacy #p=<id>), publicShareUrl; canNativeShare/nativeShare (Web Share API on touch devices); copyWithToast (every clipboard copy, success or error toast)
 
-  **/__tests__/                Tests colocated with their modules (71 files, 789 tests; api/__tests__ and src/__tests__/boot.test.js included)
+  **/__tests__/                Tests colocated with their modules (72 files, 794 tests; api/__tests__ and src/__tests__/boot.test.js included)
     components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, CollectionsSidebar, DeviceLinkModal, DupeModal, EditForm, EmptyState, ExportDropdown, HeaderBar, HeaderControls, InputPhase,
                                MobileSheet, NotificationBars, ProcessingPhase, QuoteActions, ResultsPhase, ReviewModal, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
     contexts/                  QuotesContext
@@ -260,7 +260,7 @@ User input → smartSplit() → deduplicate against existing
 
 - **localStorage** is the primary store — offline-first. Keys are defined in `config.js` (`LS_QUOTES`, `LS_CATS`, etc.)
 - **Supabase** (PostgreSQL) is the cloud backup — sync is explicit, not real-time. Schema is in `supabase/migrations/` (timestamped, replayable files; CI applies them twice to a fresh Postgres via `scripts/check-migrations.sh`). See `supabase/README.md` for the rules and how to apply them to production. Never edit an applied migration; add a new file
-- **Sync model**: device-based UUID (no user accounts). Each browser gets a UUID stored in `commonplace_device_id`. `useSync` manages pull (on mount) and push (2s debounce after changes) via TanStack Query mutations with exponential backoff retry. Routine pushes are deltas: only quotes whose object reference changed since the last successful push are sent (the server merges by ID); manual sync and coming back online send everything
+- **Sync model**: device-based UUID (no user accounts). Each browser gets a UUID stored in `commonplace_device_id`. `useSync` manages pull (on mount, skipped when the ID was only just created) and push (2s debounce after changes) via TanStack Query mutations with exponential backoff retry. Routine pushes are deltas: only quotes whose object reference changed since the last successful push are sent (the server merges by ID); manual sync and coming back online send everything
 - **Deletion tombstones**: deleted quote IDs are tracked for 7 days (`TOMBSTONE_TTL_MS`) to prevent re-sync of deleted items
 - **Undo restamps**: whatever an Undo puts back gets a new `updatedAt` (use the helpers in `utils/quotes.js`, or `touch()`). With its old time, the cloud and other tabs keep the deletion or edit being undone. A tombstone only beats an item that hasn't changed since (`withoutDeleted`)
 - **Collections sync like quotes**: every change stamps `updatedAt`, deleting one leaves a tombstone, and copies merge by ID, newest first. `collectionSchema` strips unlisted fields, so a new field on a collection has to be added there or the backup loses it. Older backups hold collections with only an ID and a name; `cleanCollections` fills in `quoteIds`
@@ -287,7 +287,7 @@ User input → smartSplit() → deduplicate against existing
 npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
-npm run test      # vitest run (71 test files, 789 tests across components, hooks, stores, utils, api)
+npm run test      # vitest run (72 test files, 794 tests across components, hooks, stores, utils, api)
 npm run check:seo # Crawl dist/ the way a search engine or AI agent would (run after build)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
@@ -409,8 +409,9 @@ Z.INTRO           3000  Landing page entrance cover
 - **Landing page entrance** — `#cp-intro` (the speech bubble) is static markup in `index.html`, outside `#root`, so React replacing the prerendered page can't restart it. `boot.js` adds `html.cp-intro` once per browser session, never with reduced motion, and clears it away afterwards. Every entrance style must hang off `html.cp-intro` and subtract `--lp-t` from its delay (how far in the entrance is when React mounts, read in `InputPhase.jsx`), or it replays at the handoff
 - **Landing page on phones** — "Organize my quotes" has to be on screen without scrolling on any upright phone, down to 320×568. The short-phone rules at the end of the `lp-*` block in `baseCSS` do that, so re-check that size after changing the hero
 - **Landing page is light only** — `.lp` repeats the light tokens in `baseCSS`, so components inside it stay light when the theme is dark. The hero's notes move by `transform` only, since `left`/`top` would count as layout shift
-- **No catch-all rewrite** — `vercel.json` only rewrites `/api/*` and `/c/:id`; unknown paths get `public/404.html` with a real 404. The service worker's `navigateFallbackAllowlist` likewise only serves the app shell for `/` and `/c/:id`. Don't bring back the `/((?!api/).*)` → `/` rewrite; it turned every mistyped URL into a soft-404 copy of the homepage
+- **No catch-all rewrite** — `vercel.json` only rewrites `/api/*` and `/c/:id` (valid IDs only, so other `/c/` paths don't run a function); unknown paths get `public/404.html` with a real 404. The service worker's `navigateFallbackAllowlist` likewise only serves the app shell for `/` and `/c/:id`. Don't bring back the `/((?!api/).*)` → `/` rewrite; it turned every mistyped URL into a soft-404 copy of the homepage
 - **Sitemap is generated** — the `generateSitemap` plugin in `vite.config.js` writes `dist/sitemap.xml`, with each page's `<lastmod>` from the last git commit touching its files (omitted when git can't tell, e.g. shallow clones). Add new public pages to `SITEMAP_PAGES` and to `src/data/llmsTxt.js` (`check:seo` fails if they disagree)
+- **Share responses are CDN-cached** — `/c/:id`, `/api/share` and `/api/og` GETs set `Cache-Control` through `shareCacheControl()` / `GONE_CACHE_CONTROL` in `api/_shareData.js`, which never outlast the share's expiry. Vercel only stores 200, 301, 302, 307, 308, 404 and 410, so a bad ID is a 404, not a 400. Failed lookups are `no-store`. `view_count` only counts CDN misses
 - **Shared pages carry their quotes in the HTML** — `api/share-page.js` swaps whatever is between the `<!--landing-->` comments (written by `prerender.mjs`) for the collection. Escape everything with `esc()`, keep it `noindex`, and don't block `/c/` for `User-agent: *` in robots.txt, or crawlers can't see the noindex
 - **Supabase query builders have no `.catch()`** — only `then()`. A fire-and-forget query is `.then(() => {}, () => {})`; `.catch()` throws a TypeError
 - **Onboarding localStorage key** — `LS_ONBOARDED` (`commonplace_onboarded`) tracks whether the user has seen the first-run modal. Don't reset this without user intent

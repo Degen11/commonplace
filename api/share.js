@@ -1,6 +1,6 @@
 import { withApiHandler, RATE_LIMITS } from './_shared.js';
 import { sharePostSchema, shareGetSchema, parseBody } from './_schemas.js';
-import { loadShare, SITE_URL } from './_shareData.js';
+import { loadShare, shareCacheControl, GONE_CACHE_CONTROL, SITE_URL } from './_shareData.js';
 
 const ID_LENGTH = 8;
 const EXPIRY_DAYS = 30;
@@ -19,19 +19,25 @@ export default withApiHandler(async (req, res, { supabase }) => {
   // ── GET: Fetch a shared collection ──
   if (req.method === 'GET') {
     const { ok, data: parsed } = parseBody(shareGetSchema, req.query);
-    if (!ok) return res.status(400).json({ error: 'Invalid share ID' });
+    if (!ok) {
+      res.setHeader('Cache-Control', GONE_CACHE_CONTROL);
+      return res.status(404).json({ error: 'Invalid share ID' });
+    }
     const { id } = parsed;
 
     try {
       const result = await loadShare(supabase, id);
+      if (result.status !== 'ok') res.setHeader('Cache-Control', GONE_CACHE_CONTROL);
       if (result.status === 'not_found') return res.status(404).json({ error: 'Shared collection not found' });
       if (result.status === 'expired') return res.status(410).json({ error: 'This shared link has expired' });
       const { data } = result;
 
-      // Increment view count (fire and forget)
+      // Increment view count (fire and forget). Views the CDN answers don't get
+      // here, so this counts cache misses, not visits.
       // Query builders only have then(), no catch(); calling catch() throws
       supabase.rpc('increment_view_count', { share_id: id }).then(() => {}, () => {});
 
+      res.setHeader('Cache-Control', shareCacheControl(data.expires_at));
       return res.status(200).json({
         quotes: data.quotes,
         title: data.title || null,

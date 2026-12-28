@@ -36,7 +36,9 @@ const isRefusal = (err) => err?.status >= 400 && err.status < 500 && err.status 
 // ── API functions (pure, no hooks) ──
 
 async function fetchSyncData() {
-  if (!deviceId) return null;
+  // A brand-new device ID has nothing saved under it. Asking anyway cost a
+  // function call for every first visit, crawlers that run JavaScript included.
+  if (!deviceId || !isReturningDevice) return null;
   // Header, not query string: the device ID is the credential for this data,
   // and URLs end up in request logs.
   try {

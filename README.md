@@ -107,7 +107,7 @@ src/
 
 #### Prerequisites
 
-- Node.js 24 (pinned in `.nvmrc` and `engines`; CI and Vercel use the same version)
+- Node.js 26 (pinned in `.nvmrc` and `engines`; CI and Vercel use the same version)
 - npm
 
 #### Setup

@@ -1,8 +1,9 @@
-import { withApiHandler, callAnthropic, checkAiDailyCap, normalizeForCache, ANTHROPIC, RATE_LIMITS } from './_shared.js';
+import { withApiHandler, callAnthropic, jsonOutput, readJsonOutput, checkAiDailyCap, normalizeForCache, ANTHROPIC, RATE_LIMITS } from './_shared.js';
 import { identifySchema, parseBody } from './_schemas.js';
+import { SOURCE_CATEGORIES, VIBE_TAGS } from '../src/data/constants.js';
 
 // ── Server-side system prompt (never exposed to client) ──
-const SYSTEM_PROMPT = `You are an expert in film, television, literature, music, history, philosophy, and popular culture. Your job is to identify the origin of quotes and phrases. Given a numbered list, identify each one. Respond ONLY with a JSON array (no markdown, no preamble).
+const SYSTEM_PROMPT = `You are an expert in film, television, literature, music, history, philosophy, and popular culture. Your job is to identify the origin of quotes and phrases. Given a numbered list, identify each one. Return them as JSON in a "results" array.
 Each element: {"i":index,"source":"Source - Speaker/Author","category":"CATEGORY","confidence":"high|medium|low"}
 
 CATEGORY must always be provided — it classifies the type of quote. Source is the specific attribution and can be "Unknown source" as a last resort.
@@ -52,7 +53,7 @@ EXAMPLE INPUT:
 [5] A bird in the hand is worth two in the bush
 
 EXAMPLE OUTPUT:
-[{"i":0,"source":"Attributed to Aristotle (paraphrased by Will Durant)","category":"Person","confidence":"medium"},{"i":1,"source":"Cosmos (1980) - Carl Sagan","category":"TV","confidence":"high"},{"i":2,"source":"Attributed to Wayne Gretzky","category":"Person","confidence":"high"},{"i":3,"source":"Rumi","category":"Person","confidence":"high"},{"i":4,"source":"Friedrich Nietzsche - Twilight of the Idols (1888)","category":"Book","confidence":"medium"},{"i":5,"source":"Unknown source","category":"Phrase","confidence":"low"}]`;
+{"results":[{"i":0,"source":"Attributed to Aristotle (paraphrased by Will Durant)","category":"Person","confidence":"medium"},{"i":1,"source":"Cosmos (1980) - Carl Sagan","category":"TV","confidence":"high"},{"i":2,"source":"Attributed to Wayne Gretzky","category":"Person","confidence":"high"},{"i":3,"source":"Rumi","category":"Person","confidence":"high"},{"i":4,"source":"Friedrich Nietzsche - Twilight of the Idols (1888)","category":"Book","confidence":"medium"},{"i":5,"source":"Unknown source","category":"Phrase","confidence":"low"}]}`;
 
 const SYSTEM_PROMPT_WITH_FORMATTING = SYSTEM_PROMPT.replace(
   'Each element: {"i":index,"source":"Source - Speaker/Author","category":"CATEGORY","confidence":"high|medium|low"}',
@@ -75,18 +76,27 @@ function buildPrompt(items) {
   return `Identify these:\n${block}`;
 }
 
-// Parse the model's JSON array (the response continues the '[' prefill).
-// Returns null when the text isn't a JSON array, so the caller can report a
-// bad response instead of silently returning no results.
-function parseResults(data) {
-  const raw = data.content.map(x => x.text || '').join('').replace(/```json|```/g, '').trim();
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw.startsWith('[') ? raw : '[' + raw);
-    return Array.isArray(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
+// What the model has to return, one result per item. The API enforces this, so
+// a category outside the list can't come back.
+function resultsSchema(withFormatting) {
+  const properties = {
+    i: { type: 'integer' },
+    source: { type: 'string' },
+    category: { type: 'string', enum: [...SOURCE_CATEGORIES, ...VIBE_TAGS] },
+    confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+    ...(withFormatting && { cleanText: { type: 'string' } }),
+  };
+  return {
+    type: 'object',
+    properties: {
+      results: {
+        type: 'array',
+        items: { type: 'object', properties, required: Object.keys(properties), additionalProperties: false },
+      },
+    },
+    required: ['results'],
+    additionalProperties: false,
+  };
 }
 
 // Cache identified sources as leads for the next request of the same quote.
@@ -153,26 +163,21 @@ export default withApiHandler(async (req, res, { supabase, ip }) => {
 
   const safeBody = {
     model: ANTHROPIC.MODEL,
-    // 10 quotes (≤10k chars in) with cleanText echoed back fit well within this
-    max_tokens: 4096,
-    temperature: 0,
+    // 10 quotes (≤10k chars in) with cleanText echoed back take about 3,500
+    // tokens; the rest is room for thinking
+    max_tokens: 8192,
     system: wantsFormatting ? SYSTEM_PROMPT_WITH_FORMATTING : SYSTEM_PROMPT,
-    messages: [
-      { role: 'user', content },
-      { role: 'assistant', content: '[' },
-    ],
+    messages: [{ role: 'user', content }],
+    output_config: jsonOutput(resultsSchema(wantsFormatting)),
   };
 
   const result = await callAnthropic(safeBody);
   if (result.retryAfter) res.setHeader('Retry-After', String(result.retryAfter));
   if (!result.ok) return res.status(result.status).json({ error: result.error });
 
-  const data = result.data;
-  const results = Array.isArray(data?.content) ? parseResults(data) : null;
-  if (!results) {
-    console.error('Anthropic returned unexpected structure:', JSON.stringify(data).slice(0, 200));
-    return res.status(502).json({ error: 'AI returned an unexpected response format. Please try again.' });
-  }
+  const output = readJsonOutput(result.data);
+  if (!output.ok) return res.status(output.status).json({ error: output.error });
+  const { results } = output.value;
 
   await cacheResults(body.items, results, supabase);
 

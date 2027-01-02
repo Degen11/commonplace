@@ -3,13 +3,15 @@ import clsx from "clsx";
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
 import { styles } from "./styles";
-import { sourceInputProps } from "./InlineEditors";
+import { bulkStyles } from "./bulkBarStyles";
+import { sourceInputProps, CategoryOption, catMenuRows } from "./InlineEditors";
 import { Z } from "../data/constants";
 import { X, RefreshCw, FolderMinus, FolderPlus, Folder, Trash2, Star, Copy, Tag, PenLine, ChevronDown } from "lucide-react";
+import { useQuotesStore } from "../stores/quotesStore";
 import { useResultsContext } from "../contexts/ResultsContext";
 
 function Divider() {
-  return <div aria-hidden="true" style={styles.bulkDivider} />;
+  return <div aria-hidden="true" style={bulkStyles.bulkDivider} />;
 }
 
 // Bulk actions grouped by job: change fields (category, source, collection),
@@ -19,7 +21,7 @@ function Divider() {
 export default function BulkBar({ onDelete, onBatchReIdentify }) {
   const {
     selected, setSelected,
-    allCats, applyBulk,
+    allCats, customCats, applyBulk,
     reidentifyingIds,
     onFav,
     collections, activeCollectionId, isMobile,
@@ -30,9 +32,15 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
   const [colOpen, setColOpen] = useState(false);
   const [srcOpen, setSrcOpen] = useState(false);
   const [srcDraft, setSrcDraft] = useState("");
+  // onFav toggles, so on a mixed selection only touch the quotes that need it
+  const quotes = useQuotesStore(s => s.quotes);
+  const picked = quotes.filter(q => selected.has(q.id));
+  const allFav = picked.length > 0 && picked.every(q => q.favorite);
+  const favSelected = () => { for (const q of picked) if (allFav || !q.favorite) onFav(q.id); };
   const isReidentifying = reidentifyingIds.size > 0;
   const hasCollections = collections && collections.length > 0;
-  const iconSize = 14;
+  const iconSize = isMobile ? 16 : 14;
+  const iconBtn = { ...bulkStyles.bulkBtn, ...(isMobile ? bulkStyles.bulkIconBtn : {}) };
 
   const applySource = () => {
     if (!srcDraft.trim()) return;
@@ -41,28 +49,35 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
     setSrcOpen(false);
   };
 
-  const popupPositioner = { side: "top", align: "start", sideOffset: 8, style: { zIndex: Z.BULK_BAR + 1 } };
+  const popupPositioner = { side: "top", align: "start", sideOffset: 8, collisionPadding: 16, style: { zIndex: Z.BULK_BAR + 1 } };
 
   return (
-    <div className={clsx({ "bulk-bar-mobile": isMobile })} style={styles.bulkBar} role="toolbar" aria-label="Bulk actions">
-      {/* ── Count + clear ── */}
-      <span style={styles.bulkN}><strong style={styles.bulkNCount}>{selected.size}</strong> selected</span>
+    <div className={clsx({ "bulk-bar-mobile": isMobile })} style={bulkStyles.bulkBar} role="toolbar" aria-label="Bulk actions">
+      {/* ── Count + clear ── (phones: ✕ and the bare number, so the actions fit on one row) */}
+      {isMobile && (
+        <button className="bulk-btn" aria-label="Clear selection" style={iconBtn} onClick={() => setSelected(new Set())}>
+          <X size={iconSize} strokeWidth={2} />
+        </button>
+      )}
+      <span aria-label={isMobile ? `${selected.size} selected` : undefined} role={isMobile ? "status" : undefined} style={isMobile ? bulkStyles.bulkNMobile : bulkStyles.bulkN}><strong style={bulkStyles.bulkNCount}>{selected.size}</strong>{!isMobile && " selected"}</span>
       {!isMobile && (
-        <button className="bulk-btn" style={styles.bulkClear} onClick={() => setSelected(new Set())}>Clear</button>
+        <button className="bulk-btn" style={bulkStyles.bulkClear} onClick={() => setSelected(new Set())}>Clear</button>
       )}
 
       {!isMobile && <Divider />}
 
       {/* ── Change fields ── */}
       <Menu.Root open={catOpen} onOpenChange={setCatOpen}>
-        <Menu.Trigger className="bulk-btn" style={styles.bulkBtn}>
-          <Tag size={iconSize} strokeWidth={1.75} /> Category <ChevronDown size={12} strokeWidth={2} style={{ opacity: .5 }} />
+        <Menu.Trigger className="bulk-btn" aria-label={isMobile ? "Category" : undefined} style={bulkStyles.bulkBtn}>
+          <Tag size={iconSize} strokeWidth={1.75} /> <span className="bulk-cat-label">Category</span> {!isMobile && <ChevronDown size={12} strokeWidth={2} style={{ opacity: .5 }} />}
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner {...popupPositioner}>
-            <Menu.Popup style={styles.bulkMenu}>
+            <Menu.Popup style={{ ...bulkStyles.bulkMenu, ...styles.catMenu, gridTemplateRows: catMenuRows(allCats.length) }}>
               {allCats.map(c => (
-                <Menu.Item key={c} className="dd-opt" style={styles.sortOpt} onClick={() => applyBulk({ category: c })}>{c}</Menu.Item>
+                <Menu.Item key={c} className="dd-opt" style={styles.catOpt} onClick={() => applyBulk({ category: c })}>
+                  <CategoryOption name={c} customCats={customCats} />
+                </Menu.Item>
               ))}
             </Menu.Popup>
           </Menu.Positioner>
@@ -71,12 +86,12 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
 
       {!isMobile && (
         <Popover.Root open={srcOpen} onOpenChange={setSrcOpen}>
-          <Popover.Trigger className="bulk-btn" style={styles.bulkBtn}>
+          <Popover.Trigger className="bulk-btn" style={bulkStyles.bulkBtn}>
             <PenLine size={iconSize} strokeWidth={1.75} /> Source
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Positioner {...popupPositioner}>
-              <Popover.Popup style={{ ...styles.bulkMenu, padding: 8, display: "flex", gap: 6, width: 280 }}>
+              <Popover.Popup style={{ ...bulkStyles.bulkMenu, padding: 8, display: "flex", gap: 6, width: 280 }}>
                 <input
                   autoFocus
                   {...sourceInputProps}
@@ -86,7 +101,7 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
                   value={srcDraft}
                   onChange={e => setSrcDraft(e.target.value)}
                   onKeyDown={e => { if (e.key === "Enter") applySource(); }}
-                  style={styles.bulkSrcIn}
+                  style={bulkStyles.bulkSrcIn}
                 />
                 <button className="bulk-apply" style={{ ...styles.editSave, borderRadius: 4, opacity: srcDraft.trim() ? 1 : .4 }} disabled={!srcDraft.trim()} onClick={applySource}>Apply</button>
               </Popover.Popup>
@@ -95,14 +110,14 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
         </Popover.Root>
       )}
 
-      {!isMobile && hasCollections && (
+      {hasCollections && (
         <Menu.Root open={colOpen} onOpenChange={setColOpen}>
-          <Menu.Trigger className="bulk-btn" style={styles.bulkBtn}>
-            <Folder size={iconSize} strokeWidth={1.75} /> Collection <ChevronDown size={12} strokeWidth={2} style={{ opacity: .5 }} />
+          <Menu.Trigger className="bulk-btn" aria-label={isMobile ? "Collection" : undefined} style={iconBtn}>
+            <Folder size={iconSize} strokeWidth={1.75} />{!isMobile && <> Collection <ChevronDown size={12} strokeWidth={2} style={{ opacity: .5 }} /></>}
           </Menu.Trigger>
           <Menu.Portal>
             <Menu.Positioner {...popupPositioner}>
-              <Menu.Popup style={styles.bulkMenu}>
+              <Menu.Popup style={bulkStyles.bulkMenu}>
                 {collections.map(c => (
                   <Menu.Item key={c.id} className="dd-opt" style={{ ...styles.sortOpt, display: "flex", alignItems: "center", gap: 8 }} onClick={() => onAddToCollection(c.id, [...selected])}>
                     <FolderPlus size={13} strokeWidth={1.5} style={{ opacity: .6, flexShrink: 0 }} />{c.name}
@@ -125,15 +140,15 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
       {!isMobile && <Divider />}
 
       {/* ── Quick actions ── */}
-      <button className="bulk-btn" aria-label={isMobile ? "Toggle favorite on selected" : undefined} style={styles.bulkBtn} onClick={() => { for (const id of selected) onFav(id); }}>
-        <Star size={iconSize} strokeWidth={1.75} />{!isMobile && " Favorite"}
+      <button className="bulk-btn" aria-label={isMobile ? (allFav ? "Unfavorite selected" : "Favorite selected") : undefined} style={iconBtn} onClick={favSelected}>
+        <Star size={iconSize} strokeWidth={1.75} />{!isMobile && (allFav ? " Unfavorite" : " Favorite")}
       </button>
       {!isMobile && (
         <>
-          <button className="bulk-btn" style={styles.bulkBtn} onClick={onBulkCopy}>
+          <button className="bulk-btn" style={bulkStyles.bulkBtn} onClick={onBulkCopy}>
             <Copy size={iconSize} strokeWidth={1.75} /> Copy
           </button>
-          <button className="bulk-btn" style={{ ...styles.bulkBtn, opacity: isReidentifying ? 0.5 : 1 }} onClick={onBatchReIdentify} disabled={isReidentifying}>
+          <button className="bulk-btn" style={{ ...bulkStyles.bulkBtn, opacity: isReidentifying ? 0.5 : 1 }} onClick={onBatchReIdentify} disabled={isReidentifying}>
             <RefreshCw size={iconSize} strokeWidth={1.75} className={clsx({ spin: isReidentifying })} />
             {isReidentifying ? " Re-identifying…" : " Re-identify"}
           </button>
@@ -143,14 +158,9 @@ export default function BulkBar({ onDelete, onBatchReIdentify }) {
       {!isMobile && <Divider />}
 
       {/* ── Destructive ── */}
-      <button className="bulk-btn bulk-del" aria-label={isMobile ? "Delete selected" : undefined} style={styles.bulkDelBtn} onClick={onDelete}>
+      <button className="bulk-btn bulk-del" aria-label={isMobile ? "Delete selected" : undefined} style={{ ...bulkStyles.bulkDelBtn, ...(isMobile ? bulkStyles.bulkIconBtn : {}) }} onClick={onDelete}>
         <Trash2 size={iconSize} strokeWidth={1.75} />{!isMobile && " Delete"}
       </button>
-      {isMobile && (
-        <button className="bulk-btn" aria-label="Clear selection" style={styles.bulkBtn} onClick={() => setSelected(new Set())}>
-          <X size={iconSize} strokeWidth={2} />
-        </button>
-      )}
     </div>
   );
 }

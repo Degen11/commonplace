@@ -160,9 +160,10 @@ describe("API timeout / network failure — batch retry", () => {
       vi.runAllTimers();
     });
 
-    // batch 1 attempt + batch 1 retry + batch 2 — no early exit, no extra calls
+    // batch 1 attempt + batch 1 retry + batch 2 — no early exit, no extra calls.
+    // Batch 2 runs alongside batch 1, so it starts before batch 1's retry.
     expect(identifyCallCount).toBe(3);
-    expect(batchSizes).toEqual([10, 10, 2]);
+    expect(batchSizes).toEqual([10, 2, 10]);
     // Exactly batch 1's 10 entries are reported as failed
     expect(result.current.failedEntries).toHaveLength(10);
     expect(result.current.failedEntries.map(e => e.text)).toEqual(
@@ -171,7 +172,7 @@ describe("API timeout / network failure — batch retry", () => {
     expect(result.current.apiError).toMatch(/10 entries affected/);
     // Batch 2's two quotes reached the store with the AI's identification
     expect(setQuotes).toHaveBeenCalledTimes(1);
-    const saved = setQuotes.mock.calls[0][0];
+    const saved = setQuotes.mock.calls[0][0]([]);
     const identified = saved.filter(q => q.source === "Test Author");
     expect(identified.map(q => q.text)).toEqual(["Quote 11", "Quote 12"]);
     expect(identified.every(q => q.category === "Book" && q.confidence === "high")).toBe(true);

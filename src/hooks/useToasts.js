@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { TOAST_ACTION_MS, TOAST_ERROR_MS } from "../config";
 
 export default function useToasts() {
   // variant: "info" (default) | "success" | "error" | "loading"
@@ -7,7 +8,9 @@ export default function useToasts() {
     const opts = { ...extra };
     if (action && onAction) {
       opts.action = { label: action, onClick: onAction };
-      opts.duration = 3500; // longer window for undo / action toasts
+      opts.duration ??= TOAST_ACTION_MS;
+    } else if (variant === "error") {
+      opts.duration ??= TOAST_ERROR_MS;
     }
 
     if (variant === "loading") return toast.loading(message, opts);

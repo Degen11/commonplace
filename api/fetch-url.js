@@ -51,7 +51,7 @@ export async function checkHost(hostname) {
     try {
       addresses = (await lookup(bare, { all: true, verbatim: true })).map(a => a.address);
     } catch {
-      return 'Could not resolve that URL\'s host';
+      return "We couldn't find that website. Check the address for typos.";
     }
   }
   if (addresses.length === 0 || addresses.some(isPrivateAddress)) return PRIVATE_HOST_ERROR;
@@ -103,6 +103,13 @@ export function get(url, { headers, signal, lookup = pinnedLookup } = {}) {
   });
 }
 
+// Why the page itself couldn't be read, and what to do about it
+function pageError(status) {
+  if (status === 404 || status === 410) return "That page doesn't exist. Check the address and try again.";
+  if ([401, 403, 429].includes(status)) return "That site blocks other apps from reading it. Copy the text and paste it in instead.";
+  return `That site isn't working right now (error ${status}). Try again later, or paste the text instead.`;
+}
+
 export default withApiHandler(async (req, res) => {
   const { ok, data: body, error: validationError } = parseBody(fetchUrlSchema, req.body);
   if (!ok) return res.status(400).json({ error: validationError });
@@ -112,7 +119,7 @@ export default withApiHandler(async (req, res) => {
   // Validate protocol (Zod validates URL format, but we also need protocol check)
   const parsed = new URL(url);
   if (!['http:', 'https:'].includes(parsed.protocol)) {
-    return res.status(400).json({ error: 'Only HTTP/HTTPS URLs are supported' });
+    return res.status(400).json({ error: "Only web pages (http or https) can be read." });
   }
 
   const controller = new AbortController();
@@ -146,31 +153,31 @@ export default withApiHandler(async (req, res) => {
 
       const redirectUrl = new URL(location, currentUrl);
       if (!['http:', 'https:'].includes(redirectUrl.protocol)) {
-        return res.status(400).json({ error: 'Redirect to unsupported protocol' });
+        return res.status(400).json({ error: "That link leads somewhere we can't read." });
       }
 
       currentUrl = redirectUrl.href;
 
       if (hops === MAX_REDIRECTS) {
-        return res.status(400).json({ error: 'Too many redirects' });
+        return res.status(400).json({ error: "That link keeps redirecting. Open it yourself and paste the text instead." });
       }
     }
 
     const status = response.statusCode;
     if (status < 200 || status > 299) {
       response.resume();
-      return res.status(502).json({ error: `Failed to fetch URL (${status})` });
+      return res.status(502).json({ error: pageError(status) });
     }
 
     const contentType = response.headers['content-type'] || '';
     if (!contentType.includes('text/') && !contentType.includes('application/json')) {
       response.destroy();
-      return res.status(400).json({ error: 'URL does not return text content' });
+      return res.status(400).json({ error: "That link is a file, not a web page. Paste the text from it instead." });
     }
 
     // Some responses (e.g. 204 No Content) have no body to stream
     if (status === 204 || status === 205) {
-      return res.status(400).json({ error: 'URL returned no content' });
+      return res.status(400).json({ error: "That page is empty." });
     }
 
     // Stream-read with size cap to prevent memory exhaustion from huge responses
@@ -182,7 +189,7 @@ export default withApiHandler(async (req, res) => {
       if (totalBytes > MAX_CONTENT_LENGTH) {
         body.destroy();
         response.destroy();
-        return res.status(400).json({ error: 'Page content is too large' });
+        return res.status(400).json({ error: "That page is too big to read. Copy the part you want and paste it in instead." });
       }
       chunks.push(chunk);
     }
@@ -211,14 +218,14 @@ export default withApiHandler(async (req, res) => {
     });
   } catch (err) {
     if (err.name === 'AbortError') {
-      return res.status(504).json({ error: 'URL took too long to respond' });
+      return res.status(504).json({ error: "That page took too long to respond. Try again, or paste the text instead." });
     }
     // pinnedLookup refused the address at connect time (e.g. DNS rebinding)
     if (err.code === 'EPRIVATEHOST') {
       return res.status(400).json({ error: PRIVATE_HOST_ERROR });
     }
     console.error('fetch-url error:', err?.message || 'unknown');
-    return res.status(500).json({ error: 'Failed to fetch URL' });
+    return res.status(500).json({ error: "Couldn't open that page. Check the address and try again." });
   } finally {
     clearTimeout(timeout);
   }
@@ -321,23 +328,25 @@ function extractHeadings(html) {
   return headings.join('\n');
 }
 
+const NAMED_ENTITIES = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+  rsquo: '\u2019', lsquo: '\u2018', rdquo: '\u201D', ldquo: '\u201C',
+  mdash: '\u2014', ndash: '\u2013', hellip: '\u2026',
+};
+
+// In one pass, so "&amp;lt;" comes out as "&lt;" and isn't decoded twice.
+// Most sites write curly quotes as numbers (&#8217;), so those matter as much.
+export function decodeEntities(text) {
+  return text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]+));/gi, (whole, dec, hex, name) => {
+    if (name) return NAMED_ENTITIES[name.toLowerCase()] ?? whole;
+    const code = dec ? Number(dec) : parseInt(hex, 16);
+    if (code === 160) return ' ';
+    return code >= 32 && code <= 0x10FFFF && !(code >= 0xD800 && code <= 0xDFFF) ? String.fromCodePoint(code) : '';
+  });
+}
+
 function stripTags(html) {
-  return html
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&rsquo;/g, '\u2019')
-    .replace(/&lsquo;/g, '\u2018')
-    .replace(/&rdquo;/g, '\u201D')
-    .replace(/&ldquo;/g, '\u201C')
-    .replace(/&mdash;/g, '\u2014')
-    .replace(/&ndash;/g, '\u2013')
-    .replace(/&hellip;/g, '\u2026')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#\d+;/g, '')
+  return decodeEntities(html.replace(/<[^>]+>/g, ' '))
     .replace(/[ \t]+/g, ' ')
     .trim();
 }
@@ -356,21 +365,7 @@ function htmlToText(html) {
   // Strip remaining tags
   t = t.replace(/<[^>]+>/g, ' ');
 
-  // Decode common entities
-  t = t.replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&rsquo;/g, '\u2019')
-    .replace(/&lsquo;/g, '\u2018')
-    .replace(/&rdquo;/g, '\u201D')
-    .replace(/&ldquo;/g, '\u201C')
-    .replace(/&mdash;/g, '\u2014')
-    .replace(/&ndash;/g, '\u2013')
-    .replace(/&hellip;/g, '\u2026')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#\d+;/g, '');
+  t = decodeEntities(t);
 
   // Clean up whitespace
   t = t.replace(/[ \t]+/g, ' ');
@@ -382,5 +377,5 @@ function htmlToText(html) {
 function extractTitle(text, contentType) {
   if (!contentType.includes('text/html')) return null;
   const match = text.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  return match ? match[1].replace(/\s+/g, ' ').trim().slice(0, 200) : null;
+  return match ? decodeEntities(match[1]).replace(/\s+/g, ' ').trim().slice(0, 200) : null;
 }

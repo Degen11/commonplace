@@ -79,9 +79,10 @@ function looksLikeIp(ip) {
 // ── CORS helpers ──
 export function setCorsHeaders(req, res, methods = 'POST, OPTIONS') {
   const origin = req.headers['origin'] || '';
+  // Always, or the CDN could answer one origin with a response cached for another
+  res.setHeader('Vary', 'Origin');
   if (ALLOWED_ORIGINS.includes(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
   }
   res.setHeader('Access-Control-Allow-Methods', methods);
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With, X-Device-Id');
@@ -108,7 +109,7 @@ export function getClientIp(req) {
 // ── Anthropic API configuration ──
 export const ANTHROPIC = {
   URL: 'https://api.anthropic.com/v1/messages',
-  MODEL: 'claude-haiku-4-5-20251001',
+  MODEL: 'claude-haiku-5-5',
   VERSION: '2023-06-01',
   TIMEOUT_MS: 30_000,
 };
@@ -142,7 +143,7 @@ export async function callAnthropic(payload, { timeoutMs = ANTHROPIC.TIMEOUT_MS 
   if (!response.ok) {
     console.error('Anthropic API error:', response.status);
     if (response.status === 429) {
-      return { ok: false, status: 429, error: 'AI rate limit reached. Please wait a moment and try again.' };
+      return { ok: false, status: 429, retryAfter: 30, error: 'AI rate limit reached. Please wait a moment and try again.' };
     }
     if (response.status === 401) {
       return { ok: false, status: 502, error: 'AI authentication failed. Please contact support.' };
@@ -159,6 +160,34 @@ export async function callAnthropic(payload, { timeoutMs = ANTHROPIC.TIMEOUT_MS 
     console.error('Anthropic returned a non-JSON response');
     return { ok: false, status: 502, error: 'AI returned an unexpected response format. Please try again.' };
   }
+}
+
+// ── Structured output ──
+// Request settings shared by the AI endpoints. The model thinks before it
+// answers, and that counts toward max_tokens and the timeout; both jobs are
+// simple, high-volume ones, so they run at low effort.
+export function jsonOutput(schema) {
+  return { effort: 'low', format: { type: 'json_schema', schema } };
+}
+
+// Reads the JSON a jsonOutput() request asked for.
+// Returns { ok: true, value } or { ok: false, status, error } like callAnthropic.
+// Only a finished reply matches the schema: one that was declined or cut off
+// can hold partial JSON. Thinking blocks can come before the text.
+export function readJsonOutput(data) {
+  if (data?.stop_reason === 'refusal') {
+    console.error('Anthropic declined the request:', data.stop_details?.category || 'unknown');
+    // A 4xx, so the client doesn't spend a second call on the same refusal
+    return { ok: false, status: 422, error: ERROR_MESSAGES.AI_DECLINED };
+  }
+  const text = Array.isArray(data?.content) ? data.content.findLast(b => b.type === 'text')?.text : null;
+  if (data?.stop_reason === 'end_turn' && text) {
+    try {
+      return { ok: true, value: JSON.parse(text) };
+    } catch { /* reported below */ }
+  }
+  console.error('Anthropic returned no usable JSON, stop_reason:', data?.stop_reason);
+  return { ok: false, status: 502, error: 'AI returned an unexpected response format. Please try again.' };
 }
 
 // ── Per-endpoint rate limits (requests per minute) ──
@@ -225,6 +254,7 @@ export const ERROR_MESSAGES = {
   SERVICE_NOT_CONFIGURED: 'Service not configured',
   STORAGE_NOT_CONFIGURED: 'Storage not configured',
   AI_UNREACHABLE:      'Failed to reach AI service',
+  AI_DECLINED:         'The AI declined to work on this text. You can fill it in by hand.',
 };
 
 // ── Text normalization for cache keys ──
@@ -295,6 +325,8 @@ export function withApiHandler(handler, {
     const ip = getClientIp(req);
     if (rateLimit) {
       if (!(await checkRateLimit(`${rateLimit.name}:${ip}`, rateLimit.limit, supabase))) {
+        // Worth waiting for, unlike the daily AI cap, so only this says when to retry
+        res.setHeader('Retry-After', '60');
         return res.status(429).json({ error: ERROR_MESSAGES.RATE_LIMITED });
       }
     }

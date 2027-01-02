@@ -41,6 +41,19 @@ describe("AddMorePanel — tabs", () => {
     expect(tab("Quick add").style.boxShadow).toBe("none");
   });
 
+  it("counts a single entry in the singular", () => {
+    render(<Harness initialInput="Stay hungry, stay foolish." />);
+    expect(screen.getByText("1 entry")).toBeDefined();
+  });
+
+  it("the formatting toggle is a switch that flips", () => {
+    render(<Harness />);
+    const toggle = screen.getByRole("switch", { name: "Clean up formatting" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+  });
+
   it("switching tabs swaps the content and the active style", () => {
     render(<Harness />);
 
@@ -50,7 +63,7 @@ describe("AddMorePanel — tabs", () => {
     expect(tab("Import").style.boxShadow).not.toBe("none");
     expect(tab("Import").style.background).toBe("var(--cp-bg-card)");
     expect(tab("Paste & identify").style.boxShadow).toBe("none");
-    expect(tab("Paste & identify").style.background).toBe("transparent");
+    expect(tab("Paste & identify").style.backgroundColor).toBe("transparent");
 
     fireEvent.click(tab("Quick add"));
     expect(screen.getByPlaceholderText("Type or paste a single quote…")).toBeDefined();
@@ -118,7 +131,7 @@ describe("AddMorePanel — URL fetch", () => {
 
     expect(apiRequest).toHaveBeenCalledWith("/api/fetch-url", { body: { url: "https://example.com/q", extractMode: "all" } });
     expect(fetchBtn.disabled).toBe(true);
-    expect(fetchBtn.textContent).toBe("");
+    expect(fetchBtn.textContent).toContain("Fetching…");
     expect(fetchBtn.querySelector("svg.spin")).not.toBeNull();
 
     await act(async () => { resolve({ lines: [] }); });
@@ -132,7 +145,7 @@ describe("AddMorePanel — URL fetch", () => {
 
     await act(async () => { fireEvent.click(fetchBtn); });
 
-    expect(screen.getByText("No text content found")).toBeDefined();
+    expect(screen.getByText(/couldn't find any text/)).toBeDefined();
   });
 
   it("shows the server's error message", async () => {

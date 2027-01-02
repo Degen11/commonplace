@@ -1,23 +1,15 @@
 import { useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { CloudOff, RefreshCw } from "lucide-react";
 import { loadString } from "../utils/storage";
+import { formatRelativeTime } from "../utils/helpers";
 import { LS_SYNC_ENGAGED } from "../config";
 import { Z } from "../data/constants";
 import { CLR_GREEN } from "./styles";
 
-function formatRelativeTime(date) {
-  if (!date) return null;
-  const seconds = Math.round((Date.now() - date.getTime()) / 1000);
-  if (seconds < 10) return "just now";
-  if (seconds < 60) return `${seconds}s ago`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  return `${hours}h ago`;
-}
-
 export default function SyncPill({ syncStatus, lastSynced, onManualSync, onOpenSync, pillStyles }) {
   const [hovered, setHovered] = useState(false);
+  // A tap counts as both hover and focus, which left the tip stuck on screen
+  const show = () => { if (!window.matchMedia?.("(hover: none)")?.matches) setHovered(true); };
 
   if (syncStatus === "idle") return null;
 
@@ -32,13 +24,14 @@ export default function SyncPill({ syncStatus, lastSynced, onManualSync, onOpenS
   const isError = syncStatus === "error";
   const isSyncing = syncStatus === "syncing";
   const isSynced = syncStatus === "synced";
+  const isOffline = syncStatus === "offline";
 
   // Clicking the pill opens the sync panel (device linking + retry) when available;
   // otherwise the error pill falls back to an immediate retry.
   const onClick = onOpenSync || (isError ? onManualSync : undefined);
   const interactive = !!onClick;
 
-  const baseStyle = isSyncing ? pillStyles.syncing
+  const baseStyle = isSyncing || isOffline ? pillStyles.syncing
     : isSynced ? pillStyles.synced
     : pillStyles.error;
 
@@ -52,10 +45,13 @@ export default function SyncPill({ syncStatus, lastSynced, onManualSync, onOpenS
   };
 
   const label = isSyncing ? "Saving…"
+    : isOffline ? "Offline"
     : isError ? "Sync error"
     : "Saved";
 
-  const tooltip = onOpenSync
+  const tooltip = isOffline
+    ? "Changes are saved in this browser until you\u2019re back online"
+    : onOpenSync
     ? (isError ? "Sync failed — open sync options" : "Cloud sync — link a device")
     : isError
     ? "Click to retry"
@@ -69,22 +65,24 @@ export default function SyncPill({ syncStatus, lastSynced, onManualSync, onOpenS
   // keyboard and announced by screen readers; otherwise stay a plain <span>.
   const Pill = interactive ? "button" : "span";
   const ariaLabel = onOpenSync
-    ? (isError ? "Sync failed — open cloud sync options" : "Cloud sync options")
+    ? (isError ? "Sync failed — open cloud sync options" : isOffline ? "Offline — open cloud sync options" : "Cloud sync options")
     : "Sync failed — retry";
 
   return (
     <Pill
+      className={interactive ? "tap-area" : undefined}
       style={style}
       aria-live="polite"
       aria-atomic="true"
       {...(interactive ? { type: "button", "aria-label": ariaLabel } : {})}
       onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
+      onMouseEnter={show}
       onMouseLeave={() => setHovered(false)}
-      onFocus={() => setHovered(true)}
+      onFocus={show}
       onBlur={() => setHovered(false)}
     >
       {isError && <RefreshCw size={10} strokeWidth={2} />}
+      {isOffline && <CloudOff size={11} strokeWidth={2} aria-hidden="true" />}
       {isSynced && <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: CLR_GREEN, flexShrink: 0 }} />}
       {label}
       {hovered && tooltip && (

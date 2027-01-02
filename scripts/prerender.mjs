@@ -6,7 +6,8 @@
 //     before any JS runs (main.jsx reuses that tag instead of injecting another)
 //   - puts the markup inside #root, wrapped in <div data-prerendered>, which
 //     public/boot.js hides for visitors who'll see something else first
-//     (saved quotes, shared links)
+//     (saved quotes, shared links). The <!--landing--> comments let
+//     api/share-page.js swap in a shared collection's quotes
 //
 // The client doesn't hydrate this markup; createRoot replaces it (see main.jsx).
 // Components run once here under a jsdom window with empty storage, so the
@@ -61,7 +62,7 @@ const hideRule = 'html.cp-app [data-prerendered]{display:none}';
 const out = index
   // Function replacers: the markup and CSS must not be scanned for $& / $' patterns.
   .replace('</head>', () => `  <style id="cp-base-css">${hideRule}${css}</style>\n  </head>`)
-  .replace('<div id="root"></div>', () => `<div id="root"><div data-prerendered>${html}</div></div>`);
+  .replace('<div id="root"></div>', () => `<div id="root"><div data-prerendered><!--landing-->${html}<!--/landing--></div></div>`);
 
 writeFileSync(indexPath, out);
 console.log(`  prerendered dist/index.html (${(html.length / 1024).toFixed(1)} KB markup, ${(css.length / 1024).toFixed(1)} KB CSS)`);

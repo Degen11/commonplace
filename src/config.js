@@ -5,12 +5,27 @@
 export const SYNC_DEBOUNCE_MS       = 2000;
 export const SYNC_MAX_RETRIES       = 4;
 export const SYNC_INITIAL_DELAY_MS  = 2000;  // first retry after 2s, then 4s, 8s, 16s
+export const SYNC_INDICATOR_DELAY_MS = 800;  // a routine backup only shows "Saving…" once it takes this long
+export const SYNC_PULL_TIMEOUT_MS   = 15_000;
 export const SYNC_ERROR_THROTTLE_MS = 5 * 60 * 1000; // 5 minutes between user-facing error toasts
 
 // API
 export const API_TIMEOUT_MS         = 30_000;
 export const AUTO_GROUP_TIMEOUT_MS  = 45_000;
+export const AUTO_GROUP_BATCH_SIZE  = 500;    // most quotes /api/auto-group reads in one request
+export const LOOKUP_TIMEOUT_MS      = 15_000; // optional step: past this, go straight to AI
+export const LOCAL_DB_TIMEOUT_MS    = 20_000; // waiting for the known-quotes chunk to download
+export const NLP_TIMEOUT_MS         = 6_000;  // formatting falls back to regex without it
+export const SHARE_IMAGE_ASSET_TIMEOUT_MS = 5_000; // fonts and author names, both optional
 export const API_BATCH_SIZE         = 10;
+export const API_BATCH_CHARS        = 8_000;  // text per batch; /api/identify refuses prompts over 10,000
+export const IDENTIFY_TEXT_CHARS    = 4_000;  // of a very long entry, how much the AI reads to recognize it
+export const IDENTIFY_HINT_CHARS    = 300;
+export const RATE_LIMIT_MAX_WAITS   = 3;      // times one batch waits out the per-minute limit before giving up
+export const RATE_LIMIT_MAX_WAIT_S  = 60;
+export const LOOKUP_BATCH_SIZE      = 20;     // most entries /api/lookup takes in one request
+export const LOOKUP_CONCURRENCY     = 3;
+export const API_BATCH_CONCURRENCY  = 3;      // /api/identify batches in flight at once
 
 // UI animations — three standard tiers for consistency
 export const ANIM_FAST_MS           = 150;   // micro-interactions: delete, phase exit, dismiss
@@ -21,6 +36,11 @@ export const DELETE_ANIM_MS         = ANIM_FAST_MS;
 export const COPY_PULSE_MS          = 1200;
 export const SAVED_PULSE_MS         = ANIM_SLOW_MS;
 export const PROCESSING_DONE_MS     = 1500;
+export const PROCESSING_SLOW_MS     = 12_000; // no progress for this long: say so
+export const TOAST_MS               = 2500;
+export const TOAST_ERROR_MS         = 6000;   // long enough to read what went wrong
+export const TOAST_ACTION_MS        = 7000;   // long enough to reach for Undo or Retry
+export const TOAST_LINK_MS          = 30_000; // holds a link the person still has to copy
 export const SEARCH_DEBOUNCE_MS     = 300;
 export const DRAFT_SAVE_DEBOUNCE_MS = 500;
 export const PERSIST_DEBOUNCE_MS    = 300;
@@ -63,12 +83,13 @@ export const LONG_PRESS_MS        = 350;  // ms to trigger long-press (lowered f
 export const LONG_PRESS_MOVE_PX   = 10;   // px movement cancels long-press
 export const INFINITE_SCROLL_PAGE = 100;  // items per page in virtualized list
 export const MOBILE_BREAKPOINT_PX = 640;  // below this: card view, mobile layout
+export const SIDEBAR_OPEN_MIN_PX = 800;  // Narrower than this, the sidebar starts collapsed so the table fits
 export const TOP_CATEGORY_PILLS   = 6;    // categories pinned inline before the "More" overflow
 
 // Theme — browser chrome colors. Must match the theme-color metas in index.html,
-// the PWA manifest theme_color in vite.config.js, and --cp-bg in styles.js.
-export const THEME_COLOR_LIGHT = "#FAF8F4";
-export const THEME_COLOR_DARK  = "#1A1A1A";
+// the PWA manifest theme_color in vite.config.js, and --cp-bar in styles.js.
+export const THEME_COLOR_LIGHT = "#A5CEF2";
+export const THEME_COLOR_DARK  = "#1E3A55";
 
 // Share link hash prefixes
 export const SHARE_HASH_PREFIX  = "s=";  // base64-encoded share data

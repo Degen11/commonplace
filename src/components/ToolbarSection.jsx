@@ -1,11 +1,16 @@
 import { useRef, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
+import { Popover } from "@base-ui/react/popover";
 import { Menu } from "@base-ui/react/menu";
-import { styles, CP_ACCENT, CLR_AMBER } from "./styles";
-import { X, Search, ArrowUpDown, ChevronDown } from "lucide-react";
+import CatDot from "./CatDot";
+import { toolbarStyles } from "./toolbarSectionStyles";
+import { X, Search, ArrowUpDown, ChevronDown, Check, Plus } from "lucide-react";
 import { pluralize } from "../utils/helpers";
 import { Z } from "../data/constants";
 import { TOP_CATEGORY_PILLS } from "../config";
 import AnimatedNumber from "./AnimatedNumber";
+
+const MORE_PANEL_WIDTH = 240;
 
 // `short` is what the trigger shows once a sort is active — always a real word,
 // never a bare icon or an ambiguous abbreviation (previously "Cat", "Short", a
@@ -14,6 +19,7 @@ const SORT_OPTIONS = [
   { key: "default",    label: "Default order",        short: null },
   { key: "confidence", label: "Needs attention first", short: "Needs attention" },
   { key: "alpha",      label: "Alphabetical",         short: "A–Z" },
+  { key: "source",     label: "By source",            short: "By source" },
   { key: "category",   label: "By category",          short: "By category" },
   { key: "shortest",   label: "Shortest first",       short: "Shortest" },
   { key: "longest",    label: "Longest first",        short: "Longest" },
@@ -41,6 +47,9 @@ export default function ToolbarSection({
 }) {
   const searchInputRef = useRef(null);
   const [searchOpen, setSearchOpen] = useState(() => !!search);
+  const [searchFocused, setSearchFocused] = useState(false);
+  // While typing on a phone the field takes the whole row; the category pills come back after
+  const searchFull = isMobile && searchOpen && searchFocused;
 
   // ── Category overflow ("More") — pin the most-used categories inline,
   // tuck the rest behind a searchable dropdown so the row doesn't need to
@@ -65,7 +74,7 @@ export default function ToolbarSection({
   const toggleCatOverflow = () => {
     if (catOverflowOpen) { setCatOverflowOpen(false); return; }
     const r = moreBtnRef.current?.getBoundingClientRect();
-    if (r) setMoreRect({ top: r.bottom + 4, left: r.left });
+    if (r) setMoreRect({ top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - MORE_PANEL_WIDTH - 8)) });
     setCatOverflowOpen(true);
   };
 
@@ -104,9 +113,13 @@ export default function ToolbarSection({
 
   // The "/" keyboard shortcut lives in useKeyboardShortcuts, which can't focus the
   // search input while it's collapsed (unmounted). It dispatches this event instead;
-  // opening mounts the input and the focus effect above then focuses it.
+  // opening mounts the input so it can be focused. flushSync keeps that inside the
+  // tap itself: iOS only opens the keyboard for a focus() made during the tap.
   useEffect(() => {
-    const open = () => setSearchOpen(true);
+    const open = () => {
+      flushSync(() => setSearchOpen(true));
+      searchInputRef.current?.focus({ preventScroll: true });
+    };
     window.addEventListener("cp:focus-search", open);
     return () => window.removeEventListener("cp:focus-search", open);
   }, []);
@@ -116,23 +129,23 @@ export default function ToolbarSection({
       <div ref={toolbarRef} style={{ position: "sticky", top: 0, zIndex: Z.CATEGORY_PILLS, background: "var(--cp-bg)", borderTop: "1px solid var(--cp-border-light)", borderBottom: "1px solid var(--cp-border)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 0 }}>
           {/* Category pills — scrollable area with fade overlays */}
-          <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
+          <div style={{ position: "relative", flex: 1, minWidth: 0, ...(searchFull ? { display: "none" } : {}) }}>
             <div className="cat-scroll" ref={catScrollRef} onScroll={updateCatFade}
-              style={{ ...styles.cats, position: "static", top: "auto", zIndex: "auto", borderBottom: "none" }}>
-              <button className="cat-pill" aria-pressed={catFilter === "All" && !favFilter} onClick={() => setCatFilter("All")} style={{ ...styles.catPill, ...(catFilter === "All" && !favFilter ? styles.catOn : {}) }}>All</button>
+              style={{ ...toolbarStyles.cats, position: "static", top: "auto", zIndex: "auto", borderBottom: "none" }}>
+              <button className="cat-pill" aria-pressed={catFilter === "All" && !favFilter} onClick={() => setCatFilter("All")} style={{ ...toolbarStyles.catPill, ...(catFilter === "All" && !favFilter ? toolbarStyles.catOn : {}) }}>All</button>
               {favCount > 0 && (
-                <button className="cat-pill" aria-pressed={favFilter} onClick={() => setFavFilter(!favFilter)} style={{ ...styles.catPill, ...(favFilter ? { borderColor: "rgba(217,119,6,0.25)", background: "rgba(217,119,6,0.14)", color: CLR_AMBER } : {}) }}>
-                  <span style={{ color: "var(--cp-fav-accent)" }}>★</span> Favorites <span style={{ opacity: .5, fontSize: 11, marginLeft: 2 }}><AnimatedNumber value={favCount} /></span>
+                <button className="cat-pill" aria-pressed={favFilter} onClick={() => setFavFilter(!favFilter)} style={{ ...toolbarStyles.catPill, ...(favFilter ? toolbarStyles.catOn : {}) }}>
+                  <span style={{ color: "var(--cp-star)" }}>★</span> Favorites <span style={{ opacity: .7, fontSize: 11, marginLeft: 2 }}><AnimatedNumber value={favCount} /></span>
                 </button>
               )}
               {pinnedCats.map(c => {
                 const col = getCatColor(c, customCats); const on = catFilter === c;
                 const count = cc[c];
-                return <button key={c} className="cat-pill" aria-pressed={on} onClick={() => { setCatFilter(c); setFavFilter(false); }} style={{ ...styles.catPill, ...(on ? { borderColor: col.bg, background: col.bg, color: col.text } : {}), ...(!count ? { opacity: .6 } : {}), position: "relative" }}>
-                  <span style={{ width: 7, height: 7, borderRadius: "50%", background: col.text, opacity: .6, flexShrink: 0 }} />{c}
-                  {count ? <span style={{ opacity: .5, fontSize: 11 }}><AnimatedNumber value={count} /></span> : <span style={{ opacity: .4, fontSize: 10 }}>0</span>}
+                return <button key={c} className="cat-pill" aria-pressed={on} onClick={() => { setCatFilter(c); setFavFilter(false); }} style={{ ...toolbarStyles.catPill, ...(on ? toolbarStyles.catOn : {}), ...(!count ? { opacity: .6 } : {}), position: "relative" }}>
+                  <CatDot color={col.text} />{c}
+                  {count ? <span style={{ opacity: .7, fontSize: 11 }}><AnimatedNumber value={count} /></span> : <span style={{ opacity: .4, fontSize: 10 }}>0</span>}
                   {/* native title (not .ui-tip): inside the .cat-scroll clip container, a custom tooltip would be cut off */}
-                  {customCats.includes(c) && <span className="ui-tip" data-tip="Remove category" aria-label={`Remove ${c} category`} role="button" style={{ opacity: .4, cursor: "pointer", display: "inline-flex" }} onClick={e => { e.stopPropagation(); remCat(c); }}><X size={10} strokeWidth={2} /></span>}
+                  {customCats.includes(c) && <span className="ui-tip" data-tip="Remove category" aria-label={`Remove ${c} category`} role="button" style={{ opacity: .4, cursor: "pointer", display: "inline-flex", ...(isMobile ? { padding: "10px 6px", margin: "-10px -8px -10px 0" } : {}) }} onClick={e => { e.stopPropagation(); remCat(c); }}><X size={10} strokeWidth={2} /></span>}
                 </button>;
               })}
               {overflowCats.length > 0 && (
@@ -143,18 +156,27 @@ export default function ToolbarSection({
                   aria-haspopup="true"
                   aria-expanded={catOverflowOpen}
                   onClick={toggleCatOverflow}
-                  style={{ ...styles.catPill, ...(catOverflowOpen || overflowCats.includes(catFilter) ? { borderColor: CP_ACCENT, color: CP_ACCENT } : {}) }}
+                  style={{ ...toolbarStyles.catPill, ...(overflowCats.includes(catFilter) ? toolbarStyles.catOn : catOverflowOpen ? { background: "var(--cp-bg-hover)" } : {}) }}
                 >
-                  More <span style={{ opacity: .5, fontSize: 11 }}>{overflowCats.length}</span>
+                  More <span style={{ opacity: .7, fontSize: 11 }}>{overflowCats.length}</span>
                   <ChevronDown size={11} strokeWidth={2} style={{ transform: catOverflowOpen ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
                 </button>
               )}
-              {showNewCat ? (
-                <div style={{ display: "flex", gap: 4, alignItems: "center", flexShrink: 0 }}>
-                  <input style={styles.newCatIn} autoCapitalize="words" enterKeyHint="done" value={newCatName} onChange={e => setNewCatName(e.target.value)} placeholder="Name" autoFocus onKeyDown={e => { if (e.key === "Enter") addCat(); if (e.key === "Escape") { setShowNewCat(false); setNewCatName(""); } }} />
-                  <button style={styles.newCatSv} onClick={addCat}>Add</button>
-                </div>
-              ) : <button className="add-cat-btn ui-tip" data-tip="Add custom category" aria-label="Add custom category" style={styles.addCatBtn} onClick={() => setShowNewCat(true)}>+</button>}
+              {/* Popover, not an inline field: inside this scroller the Add button was out of view */}
+              <Popover.Root open={showNewCat} onOpenChange={(open) => { setShowNewCat(open); if (!open) setNewCatName(""); }}>
+                <Popover.Trigger className="add-cat-btn ui-tip" data-tip="Add custom category" aria-label="Add custom category" style={{ ...toolbarStyles.addCatBtn, ...(showNewCat ? { borderColor: "var(--cp-accent)", color: "var(--cp-accent)" } : {}) }}><Plus size={13} strokeWidth={2} /></Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Positioner side="bottom" align="center" sideOffset={14} collisionPadding={16} style={{ zIndex: Z.DROPDOWN }}>
+                    <Popover.Popup style={toolbarStyles.newCatPopup}>
+                      <Popover.Title render={<div />} style={toolbarStyles.newCatTitle}>New category</Popover.Title>
+                      <div style={{ display: "flex", gap: 6 }}>
+                        <input aria-label="Category name" style={toolbarStyles.newCatIn} autoCapitalize="words" enterKeyHint="done" value={newCatName} onChange={e => setNewCatName(e.target.value)} placeholder="e.g. Stoicism" autoFocus onKeyDown={e => { if (e.key === "Enter") addCat(); }} />
+                        <button className="hov-accent-solid" disabled={!newCatName.trim()} style={{ ...toolbarStyles.newCatSv, opacity: newCatName.trim() ? 1 : .4 }} onClick={addCat}>Add</button>
+                      </div>
+                    </Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
             </div>
             {/* Fade overlays — scoped to scroll container */}
             <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 24, background: "linear-gradient(to right, var(--cp-bg), transparent)", pointerEvents: "none", zIndex: Z.CATEGORY_PILLS + 1, opacity: catFade.left ? 1 : 0, transition: "opacity .15s" }} />
@@ -164,7 +186,7 @@ export default function ToolbarSection({
               <div
                 ref={catOverflowPanelRef}
                 style={{
-                  position: "fixed", top: moreRect.top, left: moreRect.left, width: 240,
+                  position: "fixed", top: moreRect.top, left: moreRect.left, width: MORE_PANEL_WIDTH,
                   background: "var(--cp-bg-card)", border: "1px solid var(--cp-border)", borderRadius: 6,
                   boxShadow: "var(--cp-shadow-md)", padding: 6, zIndex: Z.DROPDOWN, animation: "menuIn .14s ease",
                 }}
@@ -197,11 +219,11 @@ export default function ToolbarSection({
                         type="button"
                         className="dd-opt"
                         onClick={() => { setCatFilter(c); setFavFilter(false); setCatOverflowOpen(false); setCatOverflowQuery(""); }}
-                        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", border: "none", background: "transparent", padding: "7px 8px", borderRadius: 4, fontSize: 12, color: "var(--cp-text-secondary)", cursor: "pointer", fontFamily: "inherit" }}
+                        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", border: "none", background: "transparent", padding: "7px 8px", borderRadius: 4, fontSize: isMobile ? 14 : 12, color: "var(--cp-text-secondary)", cursor: "pointer", fontFamily: "inherit" }}
                       >
-                        <span style={{ width: 7, height: 7, borderRadius: "50%", background: col.text, opacity: .6, flexShrink: 0 }} />
+                        <CatDot color={col.text} />
                         <span style={{ flex: 1 }}>{c}</span>
-                        <span style={{ opacity: .5, fontSize: 11 }}>{count || 0}</span>
+                        <span style={{ opacity: .7, fontSize: 11 }}>{count || 0}</span>
                       </button>
                     );
                   })}
@@ -213,13 +235,14 @@ export default function ToolbarSection({
           {/* Search + Sort — pinned right. Search stays mounted on desktop
               (no click-to-reveal icon) since there's room for it; mobile
               keeps the collapse-behind-an-icon behavior. */}
-          <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0, paddingRight: 2, paddingLeft: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0, paddingRight: 2, paddingLeft: 8, ...(searchFull ? { flex: 1, minWidth: 0, paddingLeft: 0, minHeight: 56 } : {}) }}>
             {(!isMobile || searchOpen) && (
               <div style={{
                 display: "flex", alignItems: "center",
                 border: "1px solid var(--cp-border)", borderRadius: 6,
                 background: "var(--cp-bg-card)", overflow: "hidden",
-                width: isMobile ? 160 : 230, transition: "width .15s ease",
+                width: isMobile ? 148 : 230, transition: "width .15s ease",
+                ...(searchFull ? { flex: 1, minWidth: 0, minHeight: 44 } : {}),
               }}>
                 <Search size={13} strokeWidth={2} style={{ marginLeft: 8, flexShrink: 0, opacity: 0.4 }} />
                 <input
@@ -234,7 +257,8 @@ export default function ToolbarSection({
                     // Search is live, so the keyboard's "search" key just dismisses the keyboard
                     if (e.key === "Enter" && isMobile) e.currentTarget.blur();
                   }}
-                  onBlur={() => { if (!search) setSearchOpen(false); }}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => { setSearchFocused(false); if (!search) setSearchOpen(false); }}
                   placeholder={isMobile ? "Search…" : "Search quotes…"}
                   aria-label="Search quotes"
                   inputMode="search"
@@ -249,6 +273,9 @@ export default function ToolbarSection({
                   }}
                 />
                 <button
+                  className="tap-area"
+                  // Keep the keyboard up: clearing is usually followed by typing again
+                  onMouseDown={e => e.preventDefault()}
                   onClick={() => setSearch("")}
                   style={{
                     background: "transparent", border: "none",
@@ -264,7 +291,7 @@ export default function ToolbarSection({
                   <X size={12} strokeWidth={2} />
                 </button>
                 {!search && !isMobile && (
-                  <kbd aria-hidden="true" style={styles.searchKbd}>/</kbd>
+                  <kbd aria-hidden="true" style={toolbarStyles.searchKbd}>/</kbd>
                 )}
                 {search && resultCount != null && (
                   <span style={{
@@ -286,7 +313,7 @@ export default function ToolbarSection({
                   background: "none", border: "none", cursor: "pointer",
                   color: "var(--cp-text-muted)", padding: isMobile ? "8px" : "6px",
                   display: "flex", alignItems: "center", borderRadius: 6,
-                  minHeight: isMobile ? 40 : undefined,
+                  minHeight: isMobile ? 44 : undefined, minWidth: isMobile ? 40 : undefined, justifyContent: "center",
                 }}
               >
                 <Search size={isMobile ? 18 : 15} strokeWidth={2} />
@@ -299,8 +326,8 @@ export default function ToolbarSection({
                 style={{
                   background: "none", border: "none", cursor: "pointer",
                   color: "var(--cp-text-muted)", padding: "4px 8px",
-                  fontSize: 11, fontWeight: 500, fontFamily: "inherit",
-                  borderRadius: 6, whiteSpace: "nowrap",
+                  fontSize: 12, fontWeight: 500, fontFamily: "inherit",
+                  borderRadius: 4, whiteSpace: "nowrap",
                   display: "flex", alignItems: "center", gap: 3,
                 }}
               >
@@ -317,14 +344,15 @@ export default function ToolbarSection({
                 aria-label="Sort order"
                 style={{
                   background: "none", border: "none", cursor: "pointer",
-                  color: sortBy !== "default" ? "var(--cp-info)" : "var(--cp-text-muted)",
-                  padding: isMobile ? "8px" : "4px 6px", display: "flex", alignItems: "center", gap: 3, borderRadius: 6,
-                  fontWeight: sortBy !== "default" ? 600 : 400,
-                  fontSize: 11,
-                  minHeight: isMobile ? 40 : undefined,
+                  fontFamily: "inherit",
+                  color: sortBy !== "default" ? "var(--cp-accent)" : "var(--cp-text-muted)",
+                  padding: isMobile ? "8px" : "4px 6px", display: "flex", alignItems: "center", gap: 5, borderRadius: 4,
+                  fontWeight: 500,
+                  fontSize: 12,
+                  minHeight: isMobile ? 44 : undefined, minWidth: isMobile ? 40 : undefined, justifyContent: "center",
                 }}
               >
-                <ArrowUpDown size={14} strokeWidth={2} />
+                <ArrowUpDown size={isMobile ? 16 : 14} strokeWidth={2} />
                 {sortBy !== "default" && (
                   <span style={{ whiteSpace: "nowrap" }}>{SORT_OPTIONS.find(o => o.key === sortBy)?.short}</span>
                 )}
@@ -333,9 +361,10 @@ export default function ToolbarSection({
                 <Menu.Positioner side="bottom" align="end" sideOffset={4} style={{ zIndex: Z.DROPDOWN }}>
                   <Menu.Popup style={{ background: "var(--cp-bg-card)", borderRadius: 6, boxShadow: "var(--cp-shadow-md)", border: "1px solid var(--cp-border)", minWidth: 200, padding: 4, animation: "menuIn .14s ease" }}>
                     {SORT_OPTIONS.map(o => (
-                      <Menu.Item key={o.key} className="dd-opt" style={{ ...styles.sortOpt, ...(sortBy === o.key ? styles.sortOptOn : {}) }}
+                      <Menu.Item key={o.key} className="dd-opt" style={{ ...toolbarStyles.sortOpt, ...(sortBy === o.key ? toolbarStyles.sortOptOn : {}) }}
                         onClick={() => setSortBy(o.key)}>
                         {o.label}
+                        {sortBy === o.key && <Check size={14} strokeWidth={2} aria-hidden="true" style={{ marginLeft: "auto", color: "var(--cp-accent)" }} />}
                       </Menu.Item>
                     ))}
                   </Menu.Popup>

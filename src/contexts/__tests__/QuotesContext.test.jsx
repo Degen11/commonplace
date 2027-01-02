@@ -101,17 +101,19 @@ describe("QuotesProvider — public /c/<id> links", () => {
     ok: status >= 200 && status < 300,
     json: () => (body instanceof Error ? Promise.reject(body) : Promise.resolve(body)),
   });
+  // The real fetchWithTimeout hands the response to the caller's `read`
+  const respond = (status, body) => fetchWithTimeout.mockImplementation(async (_u, _o, _t, _s, read) => read(response(status, body)));
 
   function renderAt(path) {
     window.history.replaceState(null, "", path);
     return render(<ToastProvider><QuotesProvider><div /></QuotesProvider></ToastProvider>);
   }
 
-  async function expectFailure(message) {
-    await waitFor(() => expect(sync.pull).toHaveBeenCalledTimes(1));
-    expect(toastSpy.error).toHaveBeenCalledWith(message, {});
-    expect(sync.markReady).toHaveBeenCalledTimes(1);
-    expect(window.location.pathname).toBe("/");
+  // SharedLinkScreen explains the failure; the address stays, so a reload retries it
+  async function expectFailure(reason) {
+    await waitFor(() => expect(useQuotesStore.getState().sharedLink).toEqual({ status: "failed", reason }));
+    expect(sync.pull).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe("/c/abcd1234");
     const s = useQuotesStore.getState();
     expect(s.isSharedView).toBe(false);
     expect(s.quotes).toEqual([]);
@@ -122,7 +124,7 @@ describe("QuotesProvider — public /c/<id> links", () => {
     vi.clearAllMocks();
     useQuotesStore.setState({
       quotes: [], customCats: [], collections: [], _deletedIds: [],
-      initialLoading: true, isSharedView: false, activeCollectionId: null,
+      initialLoading: true, isSharedView: false, sharedLink: { status: "idle" }, activeCollectionId: null,
     });
   });
   afterEach(() => {
@@ -131,69 +133,71 @@ describe("QuotesProvider — public /c/<id> links", () => {
   });
 
   it("requests the share id from the path", async () => {
-    fetchWithTimeout.mockResolvedValue(response(404, {}));
+    respond(404, {});
     renderAt("/c/abcd1234");
     await waitFor(() => expect(fetchWithTimeout).toHaveBeenCalled());
     expect(fetchWithTimeout.mock.calls[0][0]).toBe("/api/share?id=abcd1234");
   });
 
-  it("shows 'not found' on 404 and falls back to the device's own data", async () => {
-    fetchWithTimeout.mockResolvedValue(response(404, { error: "Not found" }));
+  it("shows 'not found' on 404 and leaves the device's own data alone", async () => {
+    respond(404, { error: "Not found" });
     renderAt("/c/abcd1234");
-    await expectFailure("Shared collection not found.");
+    await expectFailure("not_found");
   });
 
   it("shows 'expired' on 410", async () => {
-    fetchWithTimeout.mockResolvedValue(response(410, { error: "Expired" }));
+    respond(410, { error: "Expired" });
     renderAt("/c/abcd1234");
-    await expectFailure("This shared link has expired.");
+    await expectFailure("expired");
   });
 
-  it("shows a generic error on other failures", async () => {
-    fetchWithTimeout.mockResolvedValue(response(500, {}));
+  it("offers a retry on other failures", async () => {
+    respond(500, {});
     renderAt("/c/abcd1234");
-    await expectFailure("Couldn’t load this shared collection.");
+    await expectFailure("unreachable");
   });
 
-  it("shows a generic error when the body isn't JSON", async () => {
-    fetchWithTimeout.mockResolvedValue(response(200, new SyntaxError("Unexpected token <")));
+  it("offers a retry when the body isn't JSON", async () => {
+    respond(200, new SyntaxError("Unexpected token <"));
     renderAt("/c/abcd1234");
-    await expectFailure("Couldn’t load this shared collection.");
+    await expectFailure("unreachable");
   });
 
   it("treats a body without a quotes array as empty", async () => {
-    fetchWithTimeout.mockResolvedValue(response(200, { quotes: "nope" }));
+    respond(200, { quotes: "nope" });
     renderAt("/c/abcd1234");
-    await expectFailure("This shared collection is empty.");
+    await expectFailure("empty");
   });
 
   it("treats a body whose quotes are all invalid as empty", async () => {
-    fetchWithTimeout.mockResolvedValue(response(200, { quotes: [["", "s", "c"], { text: "no id" }] }));
+    respond(200, { quotes: [["", "s", "c"], { text: "no id" }] });
     renderAt("/c/abcd1234");
-    await expectFailure("This shared collection is empty.");
+    await expectFailure("empty");
   });
 
-  it("stays quiet when the request is aborted", async () => {
+  it("treats a timeout as worth retrying, and the retry opens it", async () => {
     fetchWithTimeout.mockRejectedValue(new DOMException("Aborted", "AbortError"));
     renderAt("/c/abcd1234");
-    await waitFor(() => expect(fetchWithTimeout).toHaveBeenCalled());
-    await new Promise(r => setTimeout(r, 0));
-    expect(toastSpy.error).not.toHaveBeenCalled();
-    expect(sync.pull).not.toHaveBeenCalled();
+    await expectFailure("unreachable");
+    respond(200, { quotes: [["The obstacle is the way", "Marcus Aurelius", "Philosophy", 1]] });
+    useQuotesStore.getState().retrySharedLink();
+    await waitFor(() => expect(useQuotesStore.getState().isSharedView).toBe(true));
+    expect(useQuotesStore.getState().sharedLink.status).toBe("idle");
   });
 
   it("loads a valid collection into the store as a shared view", async () => {
-    fetchWithTimeout.mockResolvedValue(response(200, {
+    respond(200, {
       title: "Stoics",
       quotes: [["The obstacle is the way", "Marcus Aurelius", "Philosophy", 1], ["", "bad", "x"]],
-    }));
+    });
     renderAt("/c/abcd1234");
     await waitFor(() => expect(useQuotesStore.getState().isSharedView).toBe(true));
     const s = useQuotesStore.getState();
     expect(s.quotes).toEqual([expect.objectContaining({
       text: "The obstacle is the way", source: "Marcus Aurelius", favorite: true,
     })]);
-    expect(s.initialLoading).toBe(false);
+    expect(s.sharedLink.status).toBe("idle");
+    expect(sync.markReady).toHaveBeenCalledTimes(1);
     expect(document.title).toBe("Stoics — Commonplace");
     expect(toastSpy.info).toHaveBeenCalledWith("Viewing \"Stoics\" (1 quote)", {});
     expect(sync.pull).not.toHaveBeenCalled();

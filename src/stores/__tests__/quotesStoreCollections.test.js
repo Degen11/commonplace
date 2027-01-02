@@ -82,14 +82,14 @@ describe("quotesStore — addToCollection / removeFromCollection", () => {
   });
 
   it("adds new ids and counts the ones already there as skipped", () => {
-    expect(store().addToCollection("a", ["q1", "q2", "q3"])).toEqual({ added: 2, skipped: 1 });
+    expect(store().addToCollection("a", ["q1", "q2", "q3"])).toEqual({ added: 2, skipped: 1, addedIds: ["q2", "q3"] });
     expect(store().collections[0].quoteIds).toEqual(["q1", "q2", "q3"]);
     expect(store().collections[1].quoteIds).toEqual([]);
   });
 
   it("changes nothing when every id is already in the collection", () => {
     const before = store().collections;
-    expect(store().addToCollection("a", ["q1"])).toEqual({ added: 0, skipped: 1 });
+    expect(store().addToCollection("a", ["q1"])).toEqual({ added: 0, skipped: 1, addedIds: [] });
     expect(store().collections).toBe(before);
   });
 

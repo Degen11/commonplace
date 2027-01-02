@@ -1,16 +1,18 @@
+import CatDot from "./CatDot";
 import { useState, useRef, useEffect, memo } from "react";
 import useWindowVirtualRows from "../hooks/useWindowVirtualRows";
 import { useSortable } from "@dnd-kit/sortable";
-import { Menu } from "@base-ui/react/menu";
+import { OverflowMenu, FavBtn, CopyBtn } from "./QuoteActions";
 import EditForm from "./EditForm";
 import { InlineSourceInput, InlineCategorySelect } from "./InlineEditors";
 import useLongPress from "../hooks/useLongPress";
 import { displayText } from "../utils/export";
-import { getCatColor, Z } from "../data/constants";
+import { getCatColor } from "../data/constants";
 import clsx from "clsx";
-import { styles, CLR_EMERALD, CP_ACCENT_40 } from "./styles";
+import { styles } from "./styles";
+import { tableStyles } from "./tableViewStyles";
 import { QUOTE_TRUNCATE_CHARS } from "../config";
-import { Pencil, ChevronDown, GripVertical, Check, Star, Copy, Share2, Ellipsis, Plus } from "lucide-react";
+import { ArrowUp, Pencil, ChevronDown, GripVertical, Check, Star, Plus } from "lucide-react";
 import { splitSource, isUnknownSource } from "../utils/quotes";
 import HighlightText from "./HighlightText";
 import ConfidenceTag from "./ConfidenceTag";
@@ -19,9 +21,9 @@ import { useResultsContext } from "../contexts/ResultsContext";
 
 // Column configuration — original flex-based layout
 const COL_BASE = {
-  content:  { flex: 1, minWidth: 200, paddingLeft: 0, paddingRight: 16, display: "flex", alignItems: "center" },
-  source:   { flex: "0 1 220px", minWidth: 100, maxWidth: 220, paddingLeft: 10, paddingRight: 12, display: "flex", alignItems: "center", gap: 6 },
-  category: { flex: "0 1 140px", minWidth: 80, paddingLeft: 10, paddingRight: 8, display: "flex", alignItems: "center" },
+  content:  { flex: 1, minWidth: 140, paddingLeft: 0, paddingRight: 16, display: "flex", alignItems: "center" },
+  source:   { flex: "0 1 220px", minWidth: 118, maxWidth: 220, paddingLeft: 10, paddingRight: 12, display: "flex", alignItems: "center", gap: 6 },
+  category: { flex: "0 0 140px", paddingLeft: 10, paddingRight: 8, display: "flex", alignItems: "center" },
 };
 
 const COL_CONFIG = {
@@ -30,74 +32,13 @@ const COL_CONFIG = {
   category: { label: "Category", style: { ...COL_BASE.category, textAlign: "left" } },
 };
 
+// The sort each header click applies (keys from useViewPreferences)
+const COL_SORT = { content: "alpha", source: "source", category: "category" };
+
 const ROW_HEIGHT_ESTIMATE = 48;
 const ROW_HEIGHT_COMPACT_ESTIMATE = 34;
 const VIRTUALIZER_OVERSCAN = 15;
 
-
-// ── Slim row actions — ··· button with fav/copy/share dropdown ──
-function RowActions({ q, actionProps, isOpen, onToggle }) {
-  const [localCopied, setLocalCopied] = useState(false);
-
-  const menuContentStyle = {
-    background: "var(--cp-bg-card)",
-    borderRadius: 6,
-    boxShadow: "0 4px 16px rgba(0,0,0,.12), 0 0 0 1px rgba(0,0,0,.06)",
-    minWidth: 172,
-    zIndex: Z.DROPDOWN,
-    padding: 4,
-    animation: "menuIn .14s ease",
-    transformOrigin: "var(--transform-origin)",
-  };
-
-  return (
-    <div style={styles.rowAct}>
-      <Menu.Root open={isOpen} onOpenChange={(open) => { if (open !== isOpen) { onToggle(); if (open) setLocalCopied(false); } }}>
-        <Menu.Trigger
-          className="overflow-btn act-btn"
-          style={{ ...styles.actBtn, "--hover-color": "var(--cp-text-secondary)" }}
-          aria-label="Row actions"
-          onClick={e => e.stopPropagation()}
-        >
-          <Ellipsis size={16} strokeWidth={2} />
-        </Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Positioner side="bottom" align="end" sideOffset={4} style={{ zIndex: Z.DROPDOWN }}>
-            <Menu.Popup style={menuContentStyle} onClick={e => e.stopPropagation()}>
-              <Menu.Item
-                className="overflow-menu-item overflow-copy"
-                closeOnClick={false}
-                style={{ ...styles.overflowMenuItem, ...(localCopied ? { color: CLR_EMERALD } : {}) }}
-                onClick={() => { if (!localCopied) { setLocalCopied(true); actionProps.onCopy(q); } }}
-              >
-                {localCopied ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.5} />}
-                <span>{localCopied ? "Copied" : "Copy"}</span>
-              </Menu.Item>
-              <Menu.Item
-                className="overflow-menu-item overflow-share"
-                closeOnClick={false}
-                style={styles.overflowMenuItem}
-                onClick={() => { actionProps.onShareImage(q); }}
-              >
-                <Share2 size={14} strokeWidth={1.5} />
-                <span>Share as image</span>
-              </Menu.Item>
-              <Menu.Separator style={styles.overflowMenuDivider} />
-              <Menu.Item
-                className={clsx({ "overflow-menu-item-fav": q.favorite, "overflow-menu-item": !q.favorite })}
-                style={styles.overflowMenuItem}
-                onClick={() => { actionProps.onFav(q.id); }}
-              >
-                <Star size={14} fill={q.favorite ? "#F59E0B" : "none"} color={q.favorite ? "#F59E0B" : "currentColor"} strokeWidth={1.5} className="fav-pop" />
-                <span>{q.favorite ? "Unfavorite" : "Favorite"}</span>
-              </Menu.Item>
-            </Menu.Popup>
-          </Menu.Positioner>
-        </Menu.Portal>
-      </Menu.Root>
-    </div>
-  );
-}
 
 // React.memo stays on purpose. TableView re-renders on every scroll step (the
 // virtualizer hands it new rows), and the React Compiler can't memoize per
@@ -144,12 +85,13 @@ const TableRow = memo(function TableRow({
           <div key="content" style={COL_BASE.content}
             onClick={() => { if (!isEd) setEditingId(q.id); }}>
             {isEd
-              ? <EditForm q={q} allCats={allCats} onSave={saveEdit} onCancel={() => setEditingId(null)} />
+              ? <div style={{ flex: 1, minWidth: 0 }}><EditForm q={q} allCats={allCats} onSave={saveEdit} onCancel={() => setEditingId(null)} inline /></div>
               : compact
-                ? <p title={full} style={{ ...styles.entryTextCompact, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><HighlightText text={full} term={searchTerm} />{q.favorite && <Star aria-label="Favorite" size={compact ? 11 : 12} fill="currentColor" strokeWidth={1.5} style={styles.favMark} />}</p>
-                : <p title={truncatable && !expanded ? full : undefined} style={styles.entryText}>
+                ? <p title={full} style={{ ...tableStyles.entryTextCompact, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><HighlightText text={full} term={searchTerm} />{q.favorite && <Star aria-label="Favorite" size={compact ? 11 : 12} fill="currentColor" strokeWidth={1.5} style={tableStyles.favMark} />}</p>
+                : <p title={truncatable && !expanded ? full : undefined} style={tableStyles.entryText}>
                     <HighlightText text={shown} term={searchTerm} />
-                    {q.favorite && <Star aria-label="Favorite" size={compact ? 11 : 12} fill="currentColor" strokeWidth={1.5} style={styles.favMark} />}
+                    {/* The word joiner ties the star to the last word, so it can't wrap onto a line alone */}
+                    {q.favorite && <span style={{ whiteSpace: "nowrap" }}>{"\u2060"}<Star aria-label="Favorite" size={12} fill="currentColor" strokeWidth={1.5} style={tableStyles.favMark} /></span>}
                     {truncatable && (
                       <button
                         onClick={e => { e.stopPropagation(); setExpanded(v => !v); }}
@@ -177,7 +119,7 @@ const TableRow = memo(function TableRow({
                   </button>
                 : compact
                   ? <>
-                      <span className="inline-src" style={{ ...styles.srcText, flex: "0 1 auto", fontSize: 11 }} title={q.source} onClick={startEdit}><HighlightText text={q.source} term={searchTerm} /></span>
+                      <span className="inline-src" style={tableStyles.srcCompact} title={q.source} onClick={startEdit}><span style={{ color: "var(--cp-text-secondary)" }}><HighlightText text={primary} term={searchTerm} /></span>{secondary && <>, <HighlightText text={secondary} term={searchTerm} /></>}</span>
                       {showConfidence && <ConfidenceTag confidence={q.confidence} />}
                     </>
                   : <>
@@ -199,12 +141,13 @@ const TableRow = memo(function TableRow({
           <div key="category" className={clsx({ "save-pulse": isSavedPulse && savedPulseField === "category" })} style={{ ...COL_BASE.category, gap: 6, overflow: "visible", position: "relative" }}>
             <span
               className="inline-cat"
-              style={{ ...styles.tag, background: col.bg, color: col.text, display: "inline-flex", alignItems: "center", gap: 2, overflow: "hidden", textOverflow: "ellipsis", maxWidth: "min(110px, 25vw)", cursor: "pointer" }}
+              style={{ ...styles.tag, background: col.bg, display: "inline-block", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "min(110px, 25vw)", cursor: "pointer" }}
               onClick={e => { e.stopPropagation(); if (!isEd) setInlineEdit({ id: q.id, field: "category" }); }}
               title={q.category}
-            >{q.category}<ChevronDown className="edit-hint" size={10} strokeWidth={2} color="currentColor" /></span>
+            ><CatDot color={col.text} style={{ marginRight: 6, verticalAlign: 1 }} />{q.category}</span>
+            <ChevronDown className="edit-hint" size={11} strokeWidth={2} color="var(--cp-text-faint)" />
             {isInlineEditing && inlineEditField === "category" && (
-              <InlineCategorySelect current={q.category} allCats={allCats} customCats={customCats} onSave={val => saveInlineField(q.id, "category", val)} onCancel={() => setInlineEdit(null)} />
+              <InlineCategorySelect current={q.category} allCats={allCats} customCats={customCats} onSave={val => saveInlineField(q.id, "category", val)} onCancel={() => setInlineEdit(null)} align="right" />
             )}
           </div>
         );
@@ -222,7 +165,7 @@ const TableRow = memo(function TableRow({
       {...(isMobile || isEd || isInlineEditing ? {} : listeners)}
       {...attributes}
       style={{
-        ...(compact ? styles.rowCompact : styles.row),
+        ...(compact ? tableStyles.rowCompact : tableStyles.row),
         ...(isSel ? { background: "var(--cp-bg-selected)" } : {}),
         ...(needsAtt && sortBy === "confidence" ? { background: "var(--cp-bg-attention)" } : {}),
         ...(isDragging ? { opacity: .35, zIndex: 1, transform: "scale(0.98)", filter: "grayscale(0.3)", transition: "opacity .2s, transform .2s, filter .2s" } : {}),
@@ -238,7 +181,7 @@ const TableRow = memo(function TableRow({
       >
         <GripVertical size={14} strokeWidth={1.5} />
       </div>
-      <div className="checkbox" style={{ ...styles.chkW, ...(isSel ? { opacity: 1 } : {}) }}>
+      <div className="checkbox" style={{ ...tableStyles.chkW, ...(isSel ? { opacity: 1 } : {}) }}>
         <div
           className="checkbox-visual"
           style={{ ...styles.check, ...(isSel ? styles.checkOn : {}) }}
@@ -249,18 +192,27 @@ const TableRow = memo(function TableRow({
           tabIndex={0}
           onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleSel(q.id, e.shiftKey); } }}
         >
-          {isSel && <Check size={10} strokeWidth={3} color="#fff" />}
+          {isSel && <Check size={10} strokeWidth={3} />}
         </div>
       </div>
 
-      {columnOrder.map(colKey => renderColumn(colKey))}
+      {/* The form has its own source and category fields, so it takes the whole row while editing */}
+      {isEd ? renderColumn("content") : columnOrder.map(colKey => renderColumn(colKey))}
 
-      <RowActions
-        q={q}
-        actionProps={actionProps}
-        isOpen={isMenuOpen}
-        onToggle={() => setOpenMenuId(prev => prev === q.id ? null : q.id)}
-      />
+      <div className="row-act" style={tableStyles.rowAct}>
+        {/* Hover devices only; on touch both are in the ··· menu */}
+        <span className="row-quick">
+          <CopyBtn q={q} onCopy={actionProps.onCopy} copied={actionProps.copiedId === q.id} />
+          <FavBtn q={q} onFav={actionProps.onFav} />
+        </span>
+        <OverflowMenu
+          q={q}
+          actionProps={actionProps}
+          isOpen={isMenuOpen}
+          onToggle={() => setOpenMenuId(prev => prev === q.id ? null : q.id)}
+          showFavorite
+        />
+      </div>
     </div>
   );
 });
@@ -277,7 +229,7 @@ export default function TableView({
     saveEdit, saveInlineField,
     allCats, customCats, actionProps,
     compact, showConfidence, columnOrder, setColumnOrder,
-    sortBy, isMobile, savedPulse, deletingId,
+    sortBy, setSortBy, isMobile, savedPulse, deletingId,
     searchTerm, newQuoteHighlight,
   } = useResultsContext();
   const [dragColId, setDragColId] = useState(null);
@@ -397,9 +349,9 @@ export default function TableView({
     >
     <div style={isMobile ? { minWidth: 560 } : undefined}>
       {filtered.length > 0 && (
-        <div className="thead-row" style={{ ...styles.tHead, ...(isMobile ? { position: "static" } : { top: toolbarHeight }) }}>
+        <div className="thead-row" style={{ ...tableStyles.tHead, ...(isMobile ? { position: "static" } : { top: toolbarHeight }) }}>
           <div style={{ width: 20, flexShrink: 0 }} />
-          <div className="thead-chk ui-tip ui-tip-below" data-tip="Select all" style={styles.chkW}>
+          <div className="thead-chk ui-tip ui-tip-below" data-tip="Select all" style={tableStyles.chkW}>
             <div
               className="checkbox-visual"
               style={{ ...styles.check, ...(allSelected ? styles.checkOn : {}) }}
@@ -409,18 +361,21 @@ export default function TableView({
               tabIndex={0}
               onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); selAll(); } }}
             >
-              {allSelected && <Check size={10} strokeWidth={3} color="#fff" />}
+              {allSelected && <Check size={10} strokeWidth={3} />}
             </div>
           </div>
-          {columnOrder.map(colKey => (
+          {columnOrder.map(colKey => {
+            const sorted = sortBy === COL_SORT[colKey];
+            const toggleSort = () => setSortBy(sorted ? "default" : COL_SORT[colKey]);
+            return (
             <div
               key={colKey}
               className="col-drag-header ui-tip ui-tip-below"
-              data-tip="Drag to reorder columns"
+              data-tip={sorted ? "Back to default order" : "Sort A–Z, or drag to move"}
               style={{
                 ...COL_CONFIG[colKey].style,
                 opacity: dragColId === colKey ? 0.4 : 1,
-                outline: dragColOver === colKey ? `2px dashed ${CP_ACCENT_40}` : "none",
+                outline: dragColOver === colKey ? "2px dashed var(--cp-accent)" : "none",
                 outlineOffset: 2,
                 borderRadius: 4,
               }}
@@ -430,10 +385,24 @@ export default function TableView({
               onDrop={e => handleColDrop(e, colKey)}
               onDragEnd={handleColDragEnd}
             >
-              {COL_CONFIG[colKey].label}
+              {/* A span, not a <button>: Firefox won't start a column drag from inside a button */}
+              <span
+                className="col-sort"
+                role="button"
+                tabIndex={0}
+                aria-pressed={sorted}
+                aria-label={`Sort by ${COL_CONFIG[colKey].label.toLowerCase()}`}
+                style={{ ...tableStyles.colSort, ...(sorted ? tableStyles.colSortOn : {}) }}
+                onClick={toggleSort}
+                onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleSort(); } }}
+              >
+                {COL_CONFIG[colKey].label}
+                {sorted && <ArrowUp size={12} strokeWidth={2.5} aria-hidden="true" style={tableStyles.colSortArrow} />}
+              </span>
             </div>
-          ))}
-          <div style={{ flex: "0 0 36px" }} />
+            );
+          })}
+          <div className="row-act" />
         </div>
       )}
 

@@ -1,4 +1,5 @@
 import { Sheet } from "react-modal-sheet";
+import { Z } from "../data/constants";
 
 // Mobile-only bottom sheet wrapper using react-modal-sheet.
 // Desktop rendering is unchanged — this component is only
@@ -27,6 +28,8 @@ export default function MobileSheet({ isOpen, onClose, children, snapPoints, ini
       isOpen={isOpen}
       onClose={onClose}
       detent={detent}
+      // The library defaults to 9999, which hides toasts and menus behind the sheet
+      style={{ zIndex: Z.MODAL }}
       {...snapProps}
       tweenConfig={{ ease: "easeOut", duration: 0.25 }}
     >

@@ -1,7 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   pluralize, pluralWord, groupBy, countBy,
   addToSet, removeFromSet, toggleInSet, addAllToSet, removeAllFromSet,
+  mergeHandlers,
 } from "../helpers";
 
 describe("pluralize", () => {
@@ -144,5 +145,24 @@ describe("removeAllFromSet", () => {
     const result = removeAllFromSet(new Set(["a"]), ["x", "y"]);
     expect(result.size).toBe(1);
     expect(result.has("a")).toBe(true);
+  });
+});
+
+describe("mergeHandlers", () => {
+  it("calls both handlers for a shared event, in order, with the same arguments", () => {
+    const calls = [];
+    const merged = mergeHandlers(
+      { onTouchStart: e => calls.push(["a", e]) },
+      { onTouchStart: e => calls.push(["b", e]) },
+    );
+    merged.onTouchStart("event");
+    expect(calls).toEqual([["a", "event"], ["b", "event"]]);
+  });
+
+  it("keeps handlers only one side has", () => {
+    const onClick = vi.fn();
+    const onTouchEnd = vi.fn();
+    expect(mergeHandlers({ onClick }, { onTouchEnd })).toEqual({ onClick, onTouchEnd });
+    expect(mergeHandlers({ onClick }, {})).toEqual({ onClick });
   });
 });

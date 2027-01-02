@@ -4,7 +4,7 @@ import { SortableContext, verticalListSortingStrategy, rectSortingStrategy } fro
 import useWindowVirtualRows from "../hooks/useWindowVirtualRows";
 import { AnimatePresence, motion } from "motion/react";
 import useViewPreferences from "../hooks/useViewPreferences";
-import useEditState from "../hooks/useEditState";
+import useEditState, { sourceEditFields } from "../hooks/useEditState";
 import useKeyboardShortcuts from "../hooks/useKeyboardShortcuts";
 import useDndQuotes from "../hooks/useDndQuotes";
 
@@ -12,15 +12,15 @@ import { useToastContext } from "../contexts/ToastContext";
 import { useQuotesStore } from "../stores/quotesStore";
 import { ResultsProvider, useResultsContext } from "../contexts/ResultsContext";
 
-import { getCatColor, sanitizeName, DEFAULT_CATEGORIES, UNKNOWN_SOURCE, FALLBACK_CATEGORY, Z } from "../data/constants";
+import { getCatColor, sanitizeName, DEFAULT_CATEGORIES, UNKNOWN_SOURCE, FALLBACK_CATEGORY, CONF_ORDER, Z } from "../data/constants";
 import { makeSimilarityKey, similarityFromKeys } from "../utils/textFormatting";
 import { generateId } from "../utils/uuid";
-import { findDuplicateGroups } from "../utils/quotes";
+import { findDuplicateGroups, sourceCounts, needsReview, snapshotQuotes, restoreQuotes, snapshotMemberships } from "../utils/quotes";
 import {
   DUPE_SIMILARITY_THRESHOLD,
-  LS_QUOTES, LS_CATS, LS_FILTERS, LS_DRAFT, LS_SIDEBAR,
+  LS_QUOTES, LS_CATS, LS_FILTERS, LS_DRAFT, LS_SIDEBAR, SIDEBAR_OPEN_MIN_PX,
 } from "../config";
-import { pluralize, pluralWord } from "../utils/helpers";
+import { capitalize, countBy, pluralize, pluralWord } from "../utils/helpers";
 import { copyWithToast } from "../utils/shareLinks";
 import { loadString, saveString, removeFromStorage } from "../utils/storage";
 import { displayText, exportJSON, exportCSV } from "../utils/export";
@@ -43,13 +43,14 @@ import CollectionsSidebar from "./CollectionsSidebar";
 import QuickAddBar from "./QuickAddBar";
 import MobileSheet from "./MobileSheet";
 import DeviceLinkModal from "./DeviceLinkModal";
+import ReviewModal from "./ReviewModal";
 import ScrollTopButton from "./ScrollTopButton";
-import { styles } from "./styles";
+import { styles, CP_ACCENT, CP_ACCENT_ON } from "./styles";
 
 import { CircleQuestionMark, Download, Plus } from "lucide-react";
 import clsx from "clsx";
 
-const CARD_HEIGHT_ESTIMATE = 160;
+const CARD_HEIGHT_ESTIMATE = 120;
 const CARD_VIRTUALIZER_OVERSCAN = 8;
 
 // Virtualized card list for mobile — single column, window-scrolled
@@ -162,16 +163,16 @@ function MobileCardList({ visible }) {
 export default function ResultsPhase({
   // From useProcessing (stays in App.jsx)
   apiError, failedEntries, stats,
-  retryFailed, dismissApiError, dismissStats,
+  retryFailed, isRetrying, dismissApiError, dismissStats,
   processEntries, autoGroup,
   // From useQuoteActions (stays in App.jsx)
   deletingId, copiedId, reidentifyingIds,
   handleDelete, copyQuote, reIdentify, batchReIdentify,
-  handleFileImport,
+  handleFileImport, initialDraft = "",
   // From useTheme (stays in App.jsx)
   dark, toggleTheme, themeMode,
   // Callbacks from App.jsx
-  importCollections, onClearReset,
+  onRestoreBackup, onClearReset,
 }) {
   const { showToast } = useToastContext();
 
@@ -183,7 +184,6 @@ export default function ResultsPhase({
   const columnOrder = useQuotesStore(s => s.columnOrder);
   const setColumnOrder = useQuotesStore(s => s.setColumnOrder);
   const isSharedView = useQuotesStore(s => s.isSharedView);
-  const setIsSharedView = useQuotesStore(s => s.setIsSharedView);
   const syncStatus = useQuotesStore(s => s.syncStatus);
   const lastSynced = useQuotesStore(s => s.lastSynced);
   const trackDeletion = useQuotesStore(s => s.trackDeletion);
@@ -199,7 +199,7 @@ export default function ResultsPhase({
   const removeFromCollection = useQuotesStore(s => s.removeFromCollection);
   const updateCollectionIcon = useQuotesStore(s => s.updateCollectionIcon);
   const cleanCollectionRefs = useQuotesStore(s => s.cleanCollectionRefs);
-  const initialLoading = useQuotesStore(s => s.initialLoading);
+  const adoptShared = useQuotesStore(s => s.adoptShared);
   const manualPush = useQuotesStore(s => s.manualPush);
   const allCats = [...DEFAULT_CATEGORIES, ...customCats];
 
@@ -215,7 +215,7 @@ export default function ResultsPhase({
     search, setSearch,
     isMobile,
     filtered, collectionFiltered, visible, hasMore, remaining, loadMore, paginationKey,
-    cc, favCount, unknownCount,
+    scopeQuotes, cc, favCount, unknownCount,
     hasActiveFilters, hasActiveFilterOrSort, clearFilters, getComputedStats,
   } = useViewPreferences(quotes, { activeCollectionId, collections });
 
@@ -225,7 +225,6 @@ export default function ResultsPhase({
     selected, setSelected,
     bulkEditCat, setBulkEditCat,
     bulkEditSource, setBulkEditSource,
-    reviewQueue, setReviewQueue,
     confirmBulkDel, setConfirmBulkDel,
     savedPulse,
     lastSelectedIndex,
@@ -233,7 +232,6 @@ export default function ResultsPhase({
     saveEdit, saveInlineField,
     toggleSel, selAll,
     applyBulk, bulkDel,
-    startReviewFlow,
   } = useEditState({ quotes, setQuotes, filtered, visibleFiltered: collectionFiltered, filterKey: paginationKey, showToast, trackDeletion, untrackDeletion, cleanCollectionRefs, collections, addToCollection });
 
   const {
@@ -247,22 +245,24 @@ export default function ResultsPhase({
   const [showExport, setShowExport]           = useState(false);
   const [showSort, setShowSort]               = useState(false);
   const [showStats, setShowStats]             = useState(false);
-  const [showAddMore, setShowAddMore]         = useState(false);
-  const [addMoreInput, setAddMoreInput]       = useState("");
+  const [showAddMore, setShowAddMore]         = useState(!!initialDraft.trim());
+  const [addMoreInput, setAddMoreInput]       = useState(initialDraft);
   const [addMoreFormatting, setAddMoreFormatting] = useState(false);
   const [confirmClear, setConfirmClear]       = useState(false);
   const [newCatName, setNewCatName]           = useState("");
   const [showNewCat, setShowNewCat]           = useState(false);
   const [headerVisible, setHeaderVisible]     = useState(true);
   const [catFade, setCatFade]                 = useState({ left: false, right: false });
-  const [dismissedAtCount, setDismissedAtCount] = useState(null);
+  // Review reminder dismissals, by collection: each has its own count to compare with
+  const [reviewDismissals, setReviewDismissals] = useState({});
+  const [reviewIds, setReviewIds]               = useState(null);
   const [showShortcuts, setShowShortcuts]       = useState(false);
   const [showQuickInput, setShowQuickInput]     = useState(false);
   const [collectionDupes, setCollectionDupes]   = useState([]);
   const [shareImageQuote, setShareImageQuote]   = useState(null);
   const [showMobileCollections, setShowMobileCollections] = useState(false);
   const [showSync, setShowSync]                 = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => loadString(LS_SIDEBAR) === "1");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => (loadString(LS_SIDEBAR) ?? (window.innerWidth < SIDEBAR_OPEN_MIN_PX ? "1" : "0")) === "1");
   const [newQuoteHighlight, setNewQuoteHighlight] = useState(null);
 
   // ── Refs ──
@@ -333,12 +333,12 @@ export default function ResultsPhase({
     return () => { clearTimeout(t); window.removeEventListener("resize", updateCatFade); };
   }, []);
 
-  useEffect(() => { updateCatFade(); }, [quotes.length, customCats.length, catFilter]);
+  useEffect(() => { updateCatFade(); }, [quotes.length, customCats.length, catFilter, activeCollectionId]);
 
   useEffect(() => {
     const h = e => {
       if (editingId) {
-        const clickedInside = e.target.closest('.qrow, .qcard, textarea, input, button, select');
+        const clickedInside = e.target.closest('.qrow, .qcard, .react-modal-sheet-container, textarea, input, button, select');
         if (!clickedInside) {
           setEditingId(null);
         }
@@ -356,16 +356,24 @@ export default function ResultsPhase({
   }, [sidebarCollapsed]);
 
   // Header title + counts reflect the open collection (or the whole library)
+  const scopeKey = activeCollectionId || "all";
   const activeCollection = activeCollectionId ? collections.find(c => c.id === activeCollectionId) : null;
-  const scopeQuotes = activeCollection
-    ? (() => { const ids = new Set(activeCollection.quoteIds); return quotes.filter(q => ids.has(q.id)); })()
-    : quotes;
-  // Same distinct-source count the stats panel uses
-  const scopeSourceCount = new Set(scopeQuotes.map(q => q.source).filter(Boolean)).size;
+  // Same grouped-by-name count the stats panel uses
+  const scopeSourceCount = sourceCounts(scopeQuotes).length;
 
   // ── Handlers ──
 
   const onFav = id => setQuotes(p => p.map(x => x.id === id ? { ...x, favorite: !x.favorite, updatedAt: Date.now() } : x));
+
+  // Keep a shared collection: its quotes join this browser's own library
+  const handleAdopt = () => {
+    const added = adoptShared();
+    try { window.history.replaceState(null, "", "/"); } catch { /* the address bar just keeps the shared link */ }
+    showToast(
+      added > 0 ? `Added ${pluralize(added, "quote")} to your library` : "You already have all of these quotes",
+      null, null, added > 0 ? "success" : "info",
+    );
+  };
 
   const handleAddMore = () => {
     if (!addMoreInput.trim()) return;
@@ -405,7 +413,7 @@ export default function ResultsPhase({
     addQuote();
   };
 
-  // Export a JSON backup before clearing — offered as the "Export first" action
+  // Export a JSON backup before clearing — offered as "Download backup" in the clear dialog
   // in the confirm modal. Keeps the modal open so the user still confirms the clear.
   const handleExportBeforeClear = () => {
     if (quotes.length === 0) return;
@@ -414,6 +422,9 @@ export default function ResultsPhase({
   };
 
   const handleClear = () => {
+    // These aren't the visitor's quotes. Clearing only leaves the shared page:
+    // their own library is in the same storage and must not go with it.
+    if (isSharedView) { window.location.assign("/"); return; }
     // Snapshot for undo. Clear-all previously had no undo AND tombstoned every
     // quote (deleting the cloud copy too), so a misclick was unrecoverable.
     const quotesSnapshot = quotes;
@@ -421,7 +432,6 @@ export default function ResultsPhase({
     const clearedIds = quotes.map(q => q.id);
     if (clearedIds.length > 0) trackDeletion(clearedIds);
     try { window.history.replaceState(null, "", "/"); } catch {}
-    setIsSharedView(false);
     removeFromStorage(LS_QUOTES, LS_CATS, LS_FILTERS, LS_DRAFT);
     setQuotes([]);
     setSelected(new Set());
@@ -434,21 +444,26 @@ export default function ResultsPhase({
         `Cleared ${pluralize(quotesSnapshot.length, "quote")}`,
         "Undo",
         () => {
-          setQuotes(quotesSnapshot);
-          setCustomCats(catsSnapshot);
+          // Quotes added since the clear stay, after the restored ones
+          setQuotes(prev => restoreQuotes(prev, snapshotQuotes(quotesSnapshot, clearedIds)));
+          setCustomCats(prev => [...new Set([...catsSnapshot, ...prev])]);
           untrackDeletion(clearedIds);
         },
       );
     }
   };
 
-  const handleStartReview = () => {
-    setSortBy("confidence");
-    setCatFilter("All");
-    setFavFilter(false);
-    setSearch("");
-    startReviewFlow();
+  // One at a time in a dialog, least certain first. The list behind it keeps its filters and sort.
+  const startReview = (scope) => {
+    const ids = scope
+      .filter(needsReview)
+      .sort((a, b) => (CONF_ORDER[a.confidence] || 0) - (CONF_ORDER[b.confidence] || 0))
+      .map(q => q.id);
+    if (ids.length > 0) setReviewIds(ids);
   };
+
+  const handleReviewSave = (id, source, category) =>
+    setQuotes(p => p.map(q => q.id === id ? { ...q, category, ...sourceEditFields(source), updatedAt: Date.now() } : q));
 
   const handleFindDupes = () => {
     // Use full collection scope (not filtered by search/category/favorites)
@@ -474,9 +489,8 @@ export default function ResultsPhase({
   };
 
   const handleDupeDeleteBatch = (quoteIds) => {
-    const snapshot = quotes.filter(q => quoteIds.includes(q.id));
-    const idToIdx = new Map(quotes.map((q, i) => [q.id, i]));
-    const indices = snapshot.map(q => ({ quote: q, idx: idToIdx.get(q.id) ?? -1 }));
+    const snapshot = snapshotQuotes(quotes, quoteIds);
+    const memberships = snapshotMemberships(collections, quoteIds);
     trackDeletion(quoteIds);
     const idSet = new Set(quoteIds);
     setQuotes(prev => prev.filter(q => !idSet.has(q.id)));
@@ -485,14 +499,9 @@ export default function ResultsPhase({
       `Removed ${pluralize(quoteIds.length, "duplicate")}`,
       "Undo",
       () => {
-        setQuotes(prev => {
-          const restored = [...prev];
-          indices
-            .sort((a, b) => a.idx - b.idx)
-            .forEach(({ quote, idx }) => restored.splice(Math.min(idx, restored.length), 0, quote));
-          return restored;
-        });
+        setQuotes(prev => restoreQuotes(prev, snapshot));
         untrackDeletion(quoteIds);
+        memberships.forEach(({ id, quoteIds: ids }) => addToCollection(id, ids));
       },
     );
   };
@@ -510,13 +519,15 @@ export default function ResultsPhase({
   const remCat = c => { setCustomCats(p => p.filter(x => x !== c)); setQuotes(p => p.map(q => q.category === c ? { ...q, category: FALLBACK_CATEGORY, updatedAt: Date.now() } : q)); if (catFilter === c) setCatFilter("All"); };
 
   // AI auto-group: create a collection from a theme
-  const handleAutoGroup = async (theme) => {
-    if (quotes.length === 0) throw new Error("No quotes to group");
-    const matchedIds = await autoGroup(theme, quotes);
-    if (matchedIds.length === 0) throw new Error("No quotes matched that theme");
-    const name = theme.charAt(0).toUpperCase() + theme.slice(1);
+  const handleAutoGroup = async (theme, signal) => {
+    if (quotes.length === 0) throw new Error("Add some quotes first, then group them.");
+    const name = capitalize(theme);
+    // Checked before asking the AI, not after a wait
+    if (collections.some(c => c.name.toLowerCase() === name.toLowerCase())) throw new Error(`You already have a collection called “${name}”.`);
+    const matchedIds = await autoGroup(theme, quotes, signal);
+    if (matchedIds.length === 0) throw new Error("None of your quotes fit that theme. Try a broader one.");
     const col = createCollection(name);
-    if (!col || col.error) throw new Error(`Collection "${name}" already exists`);
+    if (!col || col.error) throw new Error(`Couldn’t make a collection called “${name}”.`);
     addToCollection(col.id, matchedIds);
     setActiveCollectionId(col.id);
     showToast(`Created "${col.name}" with ${pluralize(matchedIds.length, "quote")}`, null, null, "success");
@@ -565,7 +576,7 @@ export default function ResultsPhase({
   };
 
   const handleAddToCollection = (collectionId, quoteIds) => {
-    const { added, skipped } = addToCollection(collectionId, quoteIds);
+    const { added, skipped, addedIds } = addToCollection(collectionId, quoteIds);
     const col = collections.find(c => c.id === collectionId);
     const name = col?.name || "collection";
     const parts = [];
@@ -579,7 +590,7 @@ export default function ResultsPhase({
     showToast(
       msg,
       added > 0 ? "Undo" : undefined,
-      added > 0 ? () => removeFromCollection(collectionId, quoteIds) : undefined,
+      added > 0 ? () => removeFromCollection(collectionId, addedIds) : undefined,
     );
   };
 
@@ -590,6 +601,8 @@ export default function ResultsPhase({
   };
 
   const showBulkBar = selected.size > 0;
+  // More than a few gets a confirmation first, from the bar or the keyboard
+  const onBulkDelete = () => selected.size > 3 ? setConfirmBulkDel(true) : bulkDel();
 
   const actionProps = {
     onFav,
@@ -618,14 +631,16 @@ export default function ResultsPhase({
     showToast(`Exported ${pluralize(colQuotes.length, "quote")} from "${col.name}" as CSV`, null, null, "success");
   };
 
-  const makeExportDropdown = (triggerStyle, triggerClassName, triggerTip, triggerContent, triggerLabel) => (
+  const makeExportDropdown = (triggerStyle, triggerClassName, triggerTip, triggerContent, triggerLabel, onScreen = true) => (
     <ExportDropdown
       quotes={quotes}
+      activeCollection={activeCollection}
       filtered={collectionFiltered}
       selected={selected}
       hasActiveFilters={hasActiveFilters}
       showToast={showToast}
-      open={showExport}
+      // The header and the sticky header each have one, and share the open state
+      open={showExport && onScreen}
       onOpenChange={setShowExport}
       collections={collections}
       triggerStyle={triggerStyle}
@@ -635,6 +650,27 @@ export default function ResultsPhase({
       triggerLabel={triggerLabel}
     />
   );
+
+  const addPanel = (
+    <AddMorePanel
+      addMoreInput={addMoreInput} setAddMoreInput={setAddMoreInput}
+      addMoreFormatting={addMoreFormatting} setAddMoreFormatting={setAddMoreFormatting}
+      addMoreRef={addMoreRef}
+      onAddMore={handleAddMore}
+      onQuickAdd={handleQuickAdd}
+      onCancel={() => { setShowAddMore(false); setAddMoreInput(""); }}
+      allCats={allCats}
+      onFileImport={(file, setter, nameSetter) => handleFileImport(file, setter, nameSetter, onRestoreBackup)}
+      existingCount={quotes.length}
+      isMobile={isMobile}
+    />
+  );
+
+  // The search field lives in the toolbar at the top, so go there first
+  const handleMobileSearch = () => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    window.dispatchEvent(new CustomEvent("cp:focus-search"));
+  };
 
   // ── Keyboard shortcuts ──
 
@@ -649,13 +685,12 @@ export default function ResultsPhase({
     showShortcuts, setShowShortcuts,
     showStats, showAddMore,
     showQuickInput, setShowQuickInput,
-    reviewQueue, setReviewQueue,
+    reviewOpen: reviewIds !== null,
     selAll,
     visible, filtered: collectionFiltered, hasMore, loadMore,
-    onFav, handleDelete, bulkDel,
+    onFav, handleDelete, onBulkDelete,
     setEditingId, setSearch,
     lastSelectedIndex,
-    showToast,
   });
 
   // ── Context value for child components ──
@@ -681,7 +716,7 @@ export default function ResultsPhase({
     onBulkCopy: handleBulkCopy,
     batchReIdentify,
     // View preferences
-    showConfidence, sortBy, compact, view,
+    showConfidence, sortBy, setSortBy, compact, view,
     searchTerm: search,
     isMobile,
     // Common data
@@ -701,26 +736,36 @@ export default function ResultsPhase({
         shareImageQuote={shareImageQuote} setShareImageQuote={setShareImageQuote} showToast={showToast}
         confirmClear={confirmClear} setConfirmClear={setConfirmClear} handleClear={handleClear} quotesLength={quotes.length} onExportBeforeClear={handleExportBeforeClear}
         confirmBulkDel={confirmBulkDel} setConfirmBulkDel={setConfirmBulkDel} bulkDel={bulkDel} selectedSize={selected.size}
-        collectionDupes={collectionDupes} setCollectionDupes={setCollectionDupes} handleDupeDeleteBatch={handleDupeDeleteBatch}
+        collectionDupes={collectionDupes} setCollectionDupes={setCollectionDupes} handleDupeDeleteBatch={handleDupeDeleteBatch} quotes={quotes} collections={collections}
       />
 
       {showSync && (
         <DeviceLinkModal
           onClose={() => setShowSync(false)}
           syncStatus={syncStatus}
-          onRetry={manualPush}
+          lastSynced={lastSynced}
+          quoteCount={quotes.length}
+          onSyncNow={manualPush}
           showToast={showToast}
         />
       )}
 
+      {reviewIds && (
+        <ReviewModal
+          ids={reviewIds}
+          quotes={quotes}
+          allCats={allCats}
+          customCats={customCats}
+          onSave={handleReviewSave}
+          onLookUp={reIdentify}
+          lookingUp={reidentifyingIds}
+          onClose={() => setReviewIds(null)}
+          showToast={showToast}
+          isMobile={isMobile}
+        />
+      )}
+
       <div className="cp-wrap" style={styles.wrap}>
-
-          <NotificationBars
-            isSharedView={isSharedView} setIsSharedView={setIsSharedView} quotesLength={quotes.length}
-            apiError={apiError} failedEntries={failedEntries} retryFailed={retryFailed} dismissApiError={dismissApiError}
-            stats={stats} dismissStats={dismissStats}
-          />
-
           <SectionErrorBoundary name="Header">
             <HeaderBar
               view={view}
@@ -736,8 +781,8 @@ export default function ResultsPhase({
               addMoreRef={addMoreRef}
               headerRef={headerRef}
               exportDropdownContent={isMobile
-                ? makeExportDropdown(styles.hdrIconBtn, "hdr-btn", undefined, <Download size={19} strokeWidth={1.75} />, "Export or share your collection")
-                : makeExportDropdown(styles.exportBtn, "ui-tip ui-tip-below hdr-btn", "Export or share your collection")}
+                ? makeExportDropdown(styles.hdrIconBtn, "hdr-btn", undefined, <Download size={19} strokeWidth={1.75} />, "Export or share your collection", headerVisible)
+                : makeExportDropdown(styles.exportBtn, "ui-tip ui-tip-below hdr-btn", "Export or share your collection", undefined, undefined, headerVisible)}
               onOpenCollections={() => setShowMobileCollections(true)}
               syncStatus={syncStatus}
               lastSynced={lastSynced}
@@ -754,13 +799,19 @@ export default function ResultsPhase({
               sourceCount={scopeSourceCount}
               notice={
                 <AttentionNotice
-                  unknownCount={unknownCount} reviewQueue={reviewQueue} setReviewQueue={setReviewQueue} setEditingId={setEditingId}
-                  sortBy={sortBy} dismissedAtCount={dismissedAtCount} setDismissedAtCount={setDismissedAtCount}
-                  handleStartReview={handleStartReview}
+                  unknownCount={unknownCount}
+                  sortBy={sortBy} dismissedAtCount={reviewDismissals[scopeKey] ?? null} setDismissedAtCount={n => setReviewDismissals(prev => ({ ...prev, [scopeKey]: n }))}
+                  handleStartReview={() => startReview(scopeQuotes)}
                 />
               }
             />
           </SectionErrorBoundary>
+
+          <NotificationBars
+            isSharedView={isSharedView} onAdopt={handleAdopt} quotesLength={quotes.length}
+            apiError={apiError} failedEntries={failedEntries} retryFailed={retryFailed} isRetrying={isRetrying} dismissApiError={dismissApiError}
+            stats={stats} dismissStats={dismissStats}
+          />
 
           {/* Sticky mini-header when main header scrolls out */}
           {!headerVisible && (
@@ -770,7 +821,12 @@ export default function ResultsPhase({
               showStats={showStats} setShowStats={setShowStats}
               showAddMore={showAddMore} setShowAddMore={setShowAddMore}
               addMoreRef={addMoreRef}
-              exportDropdownContent={makeExportDropdown({ ...styles.exportBtn, fontSize: 11, padding: "4px 10px" }, "hdr-btn")}
+              exportDropdownContent={isMobile
+                ? makeExportDropdown(styles.hdrIconBtn, "hdr-btn", undefined, <Download size={19} strokeWidth={1.75} />, "Export or share your collection")
+                : makeExportDropdown({ ...styles.exportBtn, fontSize: 11, padding: "4px 10px" }, "hdr-btn")}
+              collectionTitle={activeCollection ? activeCollection.name : "All quotes"}
+              onOpenCollections={() => setShowMobileCollections(true)}
+              onSearch={handleMobileSearch}
               preserveScroll={preserveScroll}
               syncStatus={syncStatus}
               lastSynced={lastSynced}
@@ -787,20 +843,23 @@ export default function ResultsPhase({
             />
           )}
 
-          <AnimatePresence>
           {showStats && (
             <StatsOverlay
               quotes={quotes}
               computedStats={getComputedStats()}
-              cc={cc}
+              cc={countBy(quotes, "category")}
               customCats={customCats}
-              headerVisible={headerVisible}
-              preserveScroll={preserveScroll}
               onClose={() => setShowStats(false)}
+              onStartReview={() => { setShowStats(false); startReview(quotes); }}
             />
           )}
-          </AnimatePresence>
 
+          {/* Phones add in a sheet, wherever the page is scrolled. Swiping it away keeps the draft; Cancel clears it. */}
+          {isMobile ? (
+            <MobileSheet isOpen={showAddMore} onClose={() => setShowAddMore(false)}>
+              {addPanel}
+            </MobileSheet>
+          ) : (
           <AnimatePresence>
           {showAddMore && (
             headerVisible ? (
@@ -811,19 +870,7 @@ export default function ResultsPhase({
                 exit={{ opacity: 0, height: 0, transition: { duration: 0.15, ease: "easeIn" } }}
                 style={{ overflow: "hidden" }}
               >
-                <div style={styles.addMorePanel}>
-                  <AddMorePanel
-                    addMoreInput={addMoreInput} setAddMoreInput={setAddMoreInput}
-                    addMoreFormatting={addMoreFormatting} setAddMoreFormatting={setAddMoreFormatting}
-                    addMoreRef={addMoreRef}
-                    onAddMore={handleAddMore}
-                    onQuickAdd={handleQuickAdd}
-                    onCancel={() => { setShowAddMore(false); setAddMoreInput(""); }}
-                    allCats={allCats}
-                    onFileImport={(file, setter, nameSetter) => handleFileImport(file, setter, nameSetter, importCollections)}
-                    existingCount={quotes.length}
-                  />
-                </div>
+                <div style={styles.addMorePanel}>{addPanel}</div>
               </motion.div>
             ) : (
               <motion.div
@@ -833,28 +880,17 @@ export default function ResultsPhase({
                 exit={{ opacity: 0, y: -10, transition: { duration: 0.15, ease: "easeIn" } }}
                 style={{
                   position: "fixed", top: 49, left: 0, right: 0,
-                  zIndex: Z.OVERLAY, background: "var(--cp-mini-bg)",
-                  backdropFilter: "blur(16px) saturate(180%)", WebkitBackdropFilter: "blur(16px) saturate(180%)",
-                  padding: isMobile ? "12px 16px" : "12px 32px", borderBottom: "1px solid var(--cp-border)",
+                  zIndex: Z.OVERLAY, background: "var(--cp-bg)",
+                  padding: "12px 32px", borderBottom: "1px solid var(--cp-border)",
                   boxShadow: "0 4px 16px rgba(0,0,0,0.06)",
                 }}
               >
-                <div style={{ maxWidth: 1120, margin: "0 auto" }}>
-                  <AddMorePanel
-                    addMoreInput={addMoreInput} setAddMoreInput={setAddMoreInput}
-                    addMoreFormatting={addMoreFormatting} setAddMoreFormatting={setAddMoreFormatting}
-                    addMoreRef={addMoreRef}
-                    onAddMore={handleAddMore}
-                    onQuickAdd={handleQuickAdd}
-                    onCancel={() => { setShowAddMore(false); setAddMoreInput(""); }}
-                    onFileImport={(file, setter, nameSetter) => handleFileImport(file, setter, nameSetter, importCollections)}
-                    existingCount={quotes.length}
-                  />
-                </div>
+                <div style={{ maxWidth: 1120, margin: "0 auto" }}>{addPanel}</div>
               </motion.div>
             )
           )}
           </AnimatePresence>
+          )}
 
           <AnimatePresence>
           {showBulkBar && (
@@ -866,7 +902,7 @@ export default function ResultsPhase({
               style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: Z.BULK_BAR }}
             >
             <BulkBar
-              onDelete={() => selected.size > 3 ? setConfirmBulkDel(true) : bulkDel()}
+              onDelete={onBulkDelete}
               onBatchReIdentify={() => batchReIdentify(selected)}
             />
             </motion.div>
@@ -904,7 +940,7 @@ export default function ResultsPhase({
               hasActiveFilters={hasActiveFilterOrSort}
               clearFilters={clearFilters}
               resultCount={collectionFiltered.length}
-              totalCount={quotes.length}
+              totalCount={scopeQuotes.length}
               isMobile={isMobile}
             />
           </SectionErrorBoundary>
@@ -948,8 +984,9 @@ export default function ResultsPhase({
                 totalQuotes={quotes.length}
                 collapsed={false}
                 setCollapsed={() => {}}
-                onAutoGroup={handleAutoGroup}
-                onFindDupes={handleFindDupes}
+                // Smart group shows its spinner and errors in the sheet, so only close on success
+                onAutoGroup={async (theme, signal) => { await handleAutoGroup(theme, signal); setShowMobileCollections(false); }}
+                onFindDupes={() => { setShowMobileCollections(false); handleFindDupes(); }}
                 toolbarHeight={0}
                 isMobileSheet
                 onExportCollection={handleExportCollection}
@@ -978,28 +1015,6 @@ export default function ResultsPhase({
             </motion.div>
           )}
           </AnimatePresence>
-
-          {/* Skeleton rows during initial cloud pull */}
-          {initialLoading && quotes.length === 0 && (
-            <div style={{ paddingTop: 8 }}>
-              {Array.from({ length: 6 }, (_, i) => (
-                <div key={i} className="skeleton-row" style={{ opacity: 1 - i * 0.1 }}>
-                  <div style={{ width: 20 }} />
-                  <div style={{ width: 16, height: 16 }} className="skeleton-bar" />
-                  <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6, padding: "0 16px" }}>
-                    <div className="skeleton-bar" style={{ height: 12, width: `${70 + (i % 3) * 10}%`, borderRadius: 4 }} />
-                    <div className="skeleton-bar" style={{ height: 10, width: `${40 + (i % 2) * 20}%`, borderRadius: 4 }} />
-                  </div>
-                  <div style={{ width: 120, display: "flex", alignItems: "center", paddingLeft: 10, borderLeft: "1px solid var(--cp-border-light)" }}>
-                    <div className="skeleton-bar" style={{ height: 10, width: "80%", borderRadius: 4 }} />
-                  </div>
-                  <div style={{ width: 80, display: "flex", alignItems: "center", paddingLeft: 10, borderLeft: "1px solid var(--cp-border-light)" }}>
-                    <div className="skeleton-bar" style={{ height: 20, width: "70%", borderRadius: 4 }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
 
           {/* TABLE / CARD VIEW — cross-fade on switch */}
           <AnimatePresence mode="wait" initial={false}>
@@ -1104,14 +1119,19 @@ export default function ResultsPhase({
               exit={{ opacity: 0, y: 8, transition: { duration: 0.12 } }}
             >
             <EmptyState
+              key={activeCollectionId || "all"}
               catFilter={catFilter} setCatFilter={setCatFilter}
               favFilter={favFilter} setFavFilter={setFavFilter}
               search={search} setSearch={setSearch}
               setSortBy={setSortBy}
               customCats={customCats}
-              totalCount={quotes.length}
-              activeCollectionName={activeCollectionId ? collections.find(c => c.id === activeCollectionId)?.name : null}
+              totalCount={scopeQuotes.length}
+              activeCollectionName={activeCollection?.name ?? null}
+              libraryQuotes={quotes}
+              onAddQuotes={ids => handleAddToCollection(activeCollectionId, ids)}
               onBrowseAll={activeCollectionId ? () => setActiveCollectionId(null) : null}
+              onAddFirst={() => { setShowAddMore(true); setTimeout(() => addMoreRef.current?.focus(), 100); }}
+              isMobile={isMobile}
             />
             </motion.div>
           )}
@@ -1146,14 +1166,16 @@ export default function ResultsPhase({
           )}
           {/* Scroll-to-top — fades in past ~600px (bottom-left to clear right-side controls) */}
           <ScrollTopButton isMobile={isMobile} bottomOffset={showBulkBar ? 72 : 20} />
-          {/* Mobile "Add quotes" button — thumb reach; steps aside for the bulk bar and the open add panel */}
-          {isMobile && !showBulkBar && !showAddMore && (
+          {/* Mobile "Add quotes" button — thumb reach; steps aside for the bulk bar, the open add panel and inline editing */}
+          {isMobile && !showBulkBar && !showAddMore && !inlineEdit && (
           <button
             className="mobile-fab hov-accent-solid"
-            onClick={() => { setShowAddMore(true); setTimeout(() => addMoreRef.current?.focus(), 100); }}
-            style={styles.addFab}
+            aria-label="Add quotes"
+            onClick={() => { setShowAddMore(true); setTimeout(() => addMoreRef.current?.focus({ preventScroll: true }), 100); }}
+            // Just the plus once you're reading down the list, so it covers less of the cards
+            style={{ ...styles.addFab, ...(headerVisible ? {} : styles.addFabRound) }}
           >
-            <Plus size={18} strokeWidth={2.25} aria-hidden="true" /> Add quotes
+            <Plus size={headerVisible ? 18 : 22} strokeWidth={2.25} aria-hidden="true" />{headerVisible && " Add quotes"}
           </button>
           )}
           <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }} modifiers={[anchorToCursor]}>
@@ -1172,7 +1194,7 @@ export default function ResultsPhase({
                   {count > 1 && (
                     <span style={{
                       position: "absolute", top: -10, left: -10, zIndex: 1,
-                      background: "var(--cp-accent)", color: "#fff",
+                      background: CP_ACCENT, color: CP_ACCENT_ON,
                       fontSize: 11, fontWeight: 700, lineHeight: 1,
                       padding: "4px 8px", borderRadius: 6,
                       boxShadow: "0 3px 10px rgba(0,0,0,0.3)",
@@ -1183,7 +1205,7 @@ export default function ResultsPhase({
                     background: "var(--cp-bg-card)",
                     border: "1px solid var(--cp-accent)",
                     borderRadius: 6, padding: "10px 16px", fontSize: 13,
-                    boxShadow: "0 0 0 2px rgba(60,87,117,0.1)",
+                    boxShadow: "0 0 0 2px var(--cp-bg-hover)",
                     maxWidth: 320,
                     color: "var(--cp-text)",
                   }}>

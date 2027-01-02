@@ -101,7 +101,7 @@ describe("HeaderBar", () => {
     expect(screen.getByText("Full stats")).toBeTruthy();
     expect(screen.getByText("Hide confidence")).toBeTruthy();
     expect(screen.getByText("Keyboard shortcuts")).toBeTruthy();
-    expect(screen.getByText("New batch")).toBeTruthy();
+    expect(screen.getByText("Clear all quotes")).toBeTruthy();
     // Desktop menu has no mobile-only Layout section
     expect(screen.queryByText("Layout")).toBeNull();
   });
@@ -117,7 +117,7 @@ describe("HeaderBar", () => {
     expect(props.toggleTheme).toHaveBeenCalledOnce();
   });
 
-  it("menu actions dispatch: stats toggle and new batch", () => {
+  it("menu actions dispatch: stats toggle and clear all", () => {
     const props = headerProps();
     render(<HeaderBar {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
@@ -125,7 +125,7 @@ describe("HeaderBar", () => {
     expect(props.setShowStats).toHaveBeenCalledOnce();
 
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-    fireEvent.click(screen.getByText("New batch"));
+    fireEvent.click(screen.getByText("Clear all quotes"));
     expect(props.setConfirmClear).toHaveBeenCalledWith(true);
   });
 });
@@ -148,13 +148,20 @@ describe("MiniHeader", () => {
     expect(screen.queryByText("Export")).toBeNull();
   });
 
-  it("mobile: menu contains theme item and export section; hides shortcuts", () => {
-    const props = miniProps({ isMobile: true, exportDropdownContent: <div>export-content</div> });
+  it("mobile: shows the open collection, search and export in the bar, with no export or shortcuts in the menu", () => {
+    const onOpenCollections = vi.fn();
+    const onSearch = vi.fn();
+    const props = miniProps({ isMobile: true, exportDropdownContent: <div>export-content</div>, collectionTitle: "Stoics", onOpenCollections, onSearch });
     render(<MiniHeader {...props} />);
+    expect(screen.getByText("export-content")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stoics, switch collection" }));
+    expect(onOpenCollections).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(onSearch).toHaveBeenCalled();
+
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(screen.getByText("Actions")).toBeTruthy();
-    expect(screen.getByText("Export")).toBeTruthy();
-    expect(screen.getByText("export-content")).toBeTruthy();
+    expect(screen.queryByText("Export")).toBeNull();
     expect(screen.queryByText("Keyboard shortcuts")).toBeNull();
   });
 
@@ -163,7 +170,7 @@ describe("MiniHeader", () => {
     render(<MiniHeader {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(screen.getByText("Full stats")).toBeTruthy();
-    expect(screen.queryByText("New batch")).toBeNull();
+    expect(screen.queryByText("Clear all quotes")).toBeNull();
   });
 
   it("mobile: no Add button (the floating button covers it) and a Layout section that preserves scroll", () => {
@@ -191,5 +198,13 @@ describe("MiniHeader", () => {
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(screen.queryByText("Layout")).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Dark mode" })).toBeNull();
+  });
+});
+
+describe("ViewToggle selected state", () => {
+  it("marks only the current view as pressed", () => {
+    render(<ViewToggle view="table" compact setView={vi.fn()} setCompact={vi.fn()} />);
+    const pressed = name => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+    expect(["Table view", "Compact view", "Card view"].map(pressed)).toEqual(["false", "true", "false"]);
   });
 });

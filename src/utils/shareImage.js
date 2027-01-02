@@ -1,35 +1,72 @@
+import { splitSource } from "./quotes";
+import { withDeadline } from "./lazyLoad";
+import { SHARE_IMAGE_ASSET_TIMEOUT_MS } from "../config";
+import { LOGO_BUBBLE_PATH, LOGO_FLAP_PATH, LOGO_FLAP_OPACITY } from "../components/logoPaths";
+
+// Attribution: the author (or a film's title) in the text color, the rest under it in `attr`
+const TOP_FONT = "500 40px 'Satoshi', -apple-system, sans-serif";
+const UNDER_FONT = "400 32px 'Satoshi', -apple-system, sans-serif";
+const TOP_LINE_H = 50;
+const UNDER_LINE_H = 42;
+
 export const IMAGE_STYLES = {
   classic: {
     label: "Classic",
-    bg: "#FAF8F4",
-    accent: "#3C5775",
-    text: "#1A1814",
-    attr: "#9A9590",
-    border: "#E8E3DA",
-    quoteMark: "rgba(60,87,117,0.07)",
-    brandColor: "#3C5775",
+    bg: "#FDFAF3",
+    accent: "#1B4F8A",
+    text: "#14181F",
+    attr: "#4B5360",
+    border: "#E8E3D8",
+    quoteMark: "rgba(27,79,138,0.08)",
+    brandColor: "#1B4F8A",
   },
   dark: {
     label: "Dark",
-    bg: "#1A1D23",
-    accent: "#C9A87C",
-    text: "#E8E3DA",
-    attr: "#8A8580",
-    border: "#2E3238",
-    quoteMark: "rgba(201,168,124,0.08)",
-    brandColor: "#C9A87C",
+    bg: "#14181F",
+    accent: "#A5CEF2",
+    text: "#F1EEE6",
+    attr: "#A9ADB4",
+    border: "#303742",
+    quoteMark: "rgba(165,206,242,0.1)",
+    brandColor: "#A5CEF2",
   },
   minimal: {
     label: "Minimal",
     bg: "#FFFFFF",
-    accent: "#222222",
-    text: "#222222",
-    attr: "#888888",
+    accent: "#14181F",
+    text: "#14181F",
+    attr: "#4B5360",
     border: "#E5E5E5",
     quoteMark: "rgba(0,0,0,0.03)",
-    brandColor: "#222222",
+    brandColor: "#14181F",
   },
 };
+
+// Authors the built-in quotes only ever name together with a work
+const MORE_AUTHORS = ["Alexander Griboyedov", "Alexander Pushkin", "Maxim Gorky", "Mikhail Bulgakov", "Vladimir Mayakovsky"];
+
+/** Lowercased names of every author the built-in quotes credit on their own. */
+export function authorNames(localDb) {
+  const names = localDb.filter(({ s, c }) => (c === "Book" || c === "Person") && !splitSource(s).secondary).map(({ s }) => s);
+  return new Set([...names, ...MORE_AUTHORS].map(name => name.toLowerCase()));
+}
+
+/**
+ * The two attribution lines, author first. Books and songs are mostly stored as
+ * "Work - Author", so those are swapped unless the first part is a known author.
+ * Films, TV and games stay as they are: their second name is usually a character.
+ */
+export function attributionLines({ source, category }, knownAuthors) {
+  const { primary, secondary } = splitSource(source);
+  const dashed = /^\s+[-—–]\s/.test((source || "").trim().slice(primary.length));
+  const known = name => knownAuthors.has(name.toLowerCase());
+  const workFirst = dashed && (category === "Book" || category === "Music") && (!known(primary) || known(secondary));
+  return workFirst ? { top: secondary, under: primary } : { top: primary, under: secondary };
+}
+
+// Same lazy chunk the lookup uses. Without it (offline, never loaded) only the
+// check for an author-first source is lost.
+const loadAuthorNames = () => withDeadline(import("../data/localQuotes"), SHARE_IMAGE_ASSET_TIMEOUT_MS).then(m => authorNames(m.default)).catch(() => new Set());
 
 function wrapText(ctx, text, maxW) {
   const words = (text || "").split(" ");
@@ -53,7 +90,12 @@ export async function generateShareImage(q, styleName = "classic") {
   const W = 1080, PAD = 72;
   const MIN_H = 1080;
 
-  await document.fonts.ready;
+  // Canvas text doesn't wait for a font to load, and nothing else on the page uses
+  // Playfair, so ask for the exact faces or the first image comes out in Georgia.
+  // A font that doesn't arrive in time is drawn in the fallback instead.
+  await withDeadline(Promise.all([
+    "italic 48px 'Playfair Display'", "bold 48px 'Playfair Display'", "500 40px 'Satoshi'", "400 32px 'Satoshi'",
+  ].map(f => document.fonts.load(f).catch(() => {}))).then(() => document.fonts.ready), SHARE_IMAGE_ASSET_TIMEOUT_MS).catch(() => {});
 
   // Use an offscreen canvas to measure text before deciding final height
   const measure = document.createElement("canvas");
@@ -76,16 +118,12 @@ export async function generateShareImage(q, styleName = "classic") {
   const blockH = lines.length * lineH;
 
   // Measure attribution lines
-  const attrLineH = 38;
-  let attrLines = [];
-  if (q.source) {
-    mCtx.font = `400 26px 'Satoshi', -apple-system, sans-serif`;
-    const dash = "\u2014 ";
-    const dashW = mCtx.measureText(dash).width;
-    const attrMaxW = textMaxW - dashW;
-    attrLines = wrapText(mCtx, q.source, attrMaxW);
-  }
-  const attrBlockH = Math.max(attrLines.length, 1) * attrLineH;
+  const { top, under } = attributionLines(q, await loadAuthorNames());
+  mCtx.font = TOP_FONT;
+  const topLines = wrapText(mCtx, top, textMaxW);
+  mCtx.font = UNDER_FONT;
+  const underLines = wrapText(mCtx, under, textMaxW);
+  const attrBlockH = topLines.length * TOP_LINE_H + underLines.length * UNDER_LINE_H;
 
   // Calculate required height: top padding + quote mark area + quote + gap + attribution + gap + branding + bottom padding
   const quoteMarkSpace = 180;
@@ -137,26 +175,21 @@ export async function generateShareImage(q, styleName = "classic") {
 
   // Draw attribution (wrapped)
   const attrStartY = textStartY + blockH + gapAfterQuote;
-  if (attrLines.length > 0) {
-    ctx.font = `400 26px 'Satoshi', -apple-system, sans-serif`;
-    const dash = "\u2014 ";
-    const dashW = ctx.measureText(dash).width;
-
-    // Draw dash on first line
-    ctx.fillStyle = theme.accent;
-    ctx.fillText(dash, textX, attrStartY);
-
-    // Draw attribution text lines
-    ctx.fillStyle = theme.attr;
-    attrLines.forEach((line, i) => {
-      const x = i === 0 ? textX + dashW : textX;
-      ctx.fillText(line, x, attrStartY + i * attrLineH);
-    });
-  }
+  ctx.fillStyle = theme.text;
+  ctx.font = TOP_FONT;
+  topLines.forEach((line, i) => {
+    ctx.fillText(line, textX, attrStartY + i * TOP_LINE_H);
+  });
+  ctx.fillStyle = theme.attr;
+  ctx.font = UNDER_FONT;
+  const underStartY = attrStartY + topLines.length * TOP_LINE_H - 4;
+  underLines.forEach((line, i) => {
+    ctx.fillText(line, textX, underStartY + i * UNDER_LINE_H);
+  });
 
   // Left accent bar alongside quote text
   const barTop = textStartY - lineH + 10;
-  const barBottom = attrStartY + (attrLines.length - 1) * attrLineH + 8;
+  const barBottom = textStartY + blockH - lineH + 12;
   ctx.fillStyle = theme.accent;
   ctx.beginPath();
   ctx.roundRect(PAD + 4, barTop, accentBarW, barBottom - barTop, accentBarW / 2);
@@ -169,62 +202,14 @@ export async function generateShareImage(q, styleName = "classic") {
   });
 }
 
-function drawBookIcon(ctx, x, y, size, color) {
-  const s = size / 32;
+function drawLogo(ctx, x, y, size, color) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(s, s);
-
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.8;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.fillStyle = "none";
-
-  ctx.beginPath();
-  ctx.moveTo(16, 7);
-  ctx.bezierCurveTo(13.5, 5.5, 10, 5, 7, 5);
-  ctx.bezierCurveTo(5.5, 5, 4, 5.8, 4, 7.5);
-  ctx.lineTo(4, 23.5);
-  ctx.bezierCurveTo(4, 25, 5.5, 25.5, 7, 25.5);
-  ctx.bezierCurveTo(10, 25.5, 13.5, 26.2, 16, 28);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(16, 7);
-  ctx.bezierCurveTo(18.5, 5.5, 22, 5, 25, 5);
-  ctx.bezierCurveTo(26.5, 5, 28, 5.8, 28, 7.5);
-  ctx.lineTo(28, 23.5);
-  ctx.bezierCurveTo(28, 25, 26.5, 25.5, 25, 25.5);
-  ctx.bezierCurveTo(22, 25.5, 18.5, 26.2, 16, 28);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(16, 7);
-  ctx.lineTo(16, 28);
-  ctx.stroke();
-
-  ctx.globalAlpha = 0.2;
+  ctx.scale(size / 32, size / 32);
   ctx.fillStyle = color;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(21, 5);
-  ctx.lineTo(21, 14);
-  ctx.lineTo(23, 12.5);
-  ctx.lineTo(25, 14);
-  ctx.lineTo(25, 5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(21, 5);
-  ctx.lineTo(21, 14);
-  ctx.lineTo(23, 12.5);
-  ctx.lineTo(25, 14);
-  ctx.lineTo(25, 5);
-  ctx.stroke();
-
+  ctx.fill(new Path2D(LOGO_BUBBLE_PATH), "evenodd");
+  ctx.globalAlpha = LOGO_FLAP_OPACITY;
+  ctx.fill(new Path2D(LOGO_FLAP_PATH));
   ctx.restore();
 }
 
@@ -242,5 +227,5 @@ function drawBranding(ctx, W, H, PAD, color) {
 
   const iconX = textX - textW - iconSize - 8;
   const iconY = brandY - iconSize + 4;
-  drawBookIcon(ctx, iconX, iconY, iconSize, color);
+  drawLogo(ctx, iconX, iconY, iconSize, color);
 }

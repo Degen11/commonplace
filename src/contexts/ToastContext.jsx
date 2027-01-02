@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import { Toaster } from "sonner";
 import useToasts from "../hooks/useToasts";
+import { TOAST_MS } from "../config";
 
 const ToastContext = createContext(null);
 
@@ -14,7 +15,8 @@ export function ToastProvider({ children }) {
         position="bottom-center"
         // Sonner's defaults (24px, 16px under 600px wide) ignore the home bar
         offset={{ bottom: "calc(24px + env(safe-area-inset-bottom))" }}
-        mobileOffset={{ bottom: "calc(16px + env(safe-area-inset-bottom))" }}
+        // On phones, sit above the Add button and the bulk bar rather than on them
+        mobileOffset={{ bottom: "calc(84px + env(safe-area-inset-bottom))" }}
         toastOptions={{
           style: {
             background: "var(--cp-toast-bg)",
@@ -36,7 +38,7 @@ export function ToastProvider({ children }) {
             fontWeight: 600,
           },
         }}
-        duration={2500}
+        duration={TOAST_MS}
       />
     </ToastContext.Provider>
   );

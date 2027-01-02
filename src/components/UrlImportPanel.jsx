@@ -1,12 +1,13 @@
 import { useState, useRef, lazy, Suspense } from "react";
-import { CP_ACCENT, CP_ACCENT_10 } from "./styles";
-import { apiRequest } from "../utils/api";
-import { Filter } from "lucide-react";
-import { EXTRACT_MODES } from "../data/constants";
+import { TriangleAlert } from "lucide-react";
+import { pasteStyles as S } from "./inputPhaseStyles";
+import { importWithRetry } from "../utils/lazyLoad";
+import { fetchUrlPreview, NO_TEXT_MESSAGE } from "../utils/urlImport";
 
 // Lazy: the modal pulls in Base UI's Dialog (ModalShell), which the landing
 // page otherwise doesn't need on first load.
-const UrlPreviewModal = lazy(() => import("./UrlPreviewModal"));
+const loadPreviewModal = () => importWithRetry(() => import("./UrlPreviewModal"));
+const UrlPreviewModal = lazy(loadPreviewModal);
 
 export default function UrlImportPanel({ onLoad }) {
   const [url, setUrl] = useState("");
@@ -17,34 +18,41 @@ export default function UrlImportPanel({ onLoad }) {
   const [showModal, setShowModal] = useState(false);
   const lastUrlRef = useRef("");
 
-  const fetchUrl = async (trimmed, mode, { showLoading = false, openModal = false } = {}) => {
-    if (!trimmed) return;
-    if (showLoading) { setLoading(true); setError(null); }
+  const handleFetch = async () => {
+    const target = url.trim() || lastUrlRef.current;
+    if (!target || loading) return;
+    setLoading(true);
+    setError(null);
     try {
-      const data = await apiRequest("/api/fetch-url", { body: { url: trimmed, extractMode: mode } });
-      if (openModal && (!data.lines || data.lines.length === 0)) throw new Error("No text content found on that page");
-      lastUrlRef.current = trimmed;
-      setPreview(data);
-      if (openModal) setShowModal(true);
+      // The dialog's code comes down alongside the page, so it opens at once.
+      // Without it, take the whole page rather than nothing.
+      const [data, canPreview] = await Promise.all([
+        fetchUrlPreview(target, extractMode),
+        loadPreviewModal().then(() => true, () => false),
+      ]);
+      if (!data.lines?.length) throw new Error(NO_TEXT_MESSAGE);
+      if (canPreview) {
+        lastUrlRef.current = target;
+        setPreview(data);
+        setShowModal(true);
+      } else {
+        onLoad(data.lines.join("\n"));
+      }
     } catch (e) {
       setError(e.message);
-    } finally {
-      if (showLoading) setLoading(false);
     }
+    setLoading(false);
   };
 
-  const handleFetch = (modeOverride) => {
-    const trimmed = url.trim() || lastUrlRef.current;
-    fetchUrl(trimmed, modeOverride || extractMode, { showLoading: true, openModal: true });
-  };
-
-  const handleRefetch = (newMode) => {
+  // Rejects when it fails, so the dialog can say so and keep the old lines
+  const handleRefetch = async (newMode) => {
+    const data = await fetchUrlPreview(lastUrlRef.current, newMode);
     setExtractMode(newMode);
-    fetchUrl(lastUrlRef.current, newMode);
+    setPreview(data);
   };
 
   return (
-    <div style={{ padding: "20px 24px" }}>
+    <div>
       {showModal && preview && (
         <Suspense fallback={null}>
         <UrlPreviewModal
@@ -59,63 +67,34 @@ export default function UrlImportPanel({ onLoad }) {
         />
         </Suspense>
       )}
-      <div style={{ display: "flex", gap: 8 }}>
+      <label htmlFor="import-url" style={S.urlLabel}>Or pull quotes from a web page</label>
+      <div style={S.urlRow}>
         <input
+          id="import-url"
           type="url"
           value={url}
           onChange={e => { setUrl(e.target.value); setError(null); }}
           onKeyDown={e => { if (e.key === "Enter") handleFetch(); }}
-          placeholder="https://example.com/quotes"
+          placeholder="https://"
           enterKeyHint="go"
-          style={{ flex: 1, padding: "10px 14px", borderRadius: 6, border: "1px solid var(--cp-border)", background: "var(--cp-bg-input, #fff)", color: "var(--cp-text)", fontSize: 14, fontFamily: "inherit", outline: "none" }}
+          aria-invalid={!!error}
+          style={{ ...S.urlInput, ...(error ? S.urlInputError : {}) }}
         />
         <button
-          onClick={() => handleFetch()}
+          type="button"
+          onClick={handleFetch}
           disabled={loading || !url.trim()}
-          style={{ padding: "10px 18px", borderRadius: 4, border: "none", background: loading ? "var(--cp-border)" : "#2383E2", color: "#fff", fontSize: 13, fontWeight: 600, fontFamily: "inherit", whiteSpace: "nowrap" }}
+          style={S.urlButton}
         >
-          {loading ? "Fetching…" : "Fetch"}
+          {loading ? "Fetching\u2026" : "Fetch"}
         </button>
       </div>
-
-      {/* Extraction mode selector */}
-      <div style={{ display: "flex", gap: 4, marginTop: 10, flexWrap: "wrap" }}>
-        {EXTRACT_MODES.map(m => (
-          <button
-            key={m.value}
-            onClick={() => setExtractMode(m.value)}
-            className="ui-tip ui-tip-below"
-            data-tip={m.desc}
-            style={{
-              padding: "3px 10px",
-              borderRadius: 50,
-              border: extractMode === m.value ? `1px solid ${CP_ACCENT}` : "1px solid var(--cp-border)",
-              background: extractMode === m.value ? CP_ACCENT_10 : "transparent",
-              color: extractMode === m.value ? CP_ACCENT : "var(--cp-text-muted)",
-              fontSize: 11,
-              fontWeight: extractMode === m.value ? 600 : 400,
-              cursor: "pointer",
-              fontFamily: "inherit",
-              transition: "all .15s",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-            }}
-          >
-            {m.value === "quotes" && <Filter size={10} strokeWidth={2} />}
-            {m.label}
-          </button>
-        ))}
-      </div>
-
       {error && (
-        <div style={{ marginTop: 12, padding: "8px 12px", background: "var(--cp-error-bg)", border: "1px solid var(--cp-error-border)", borderRadius: 4, fontSize: 13, color: "var(--cp-error-text)" }}>
-          {error}
-        </div>
+        <p role="alert" style={S.urlError}>
+          <TriangleAlert size={18} strokeWidth={2.25} aria-hidden="true" style={{ flex: "none" }} />
+          <span>{error}</span>
+        </p>
       )}
-      <p style={{ marginTop: 12, fontSize: 11, color: "var(--cp-text-faint)" }}>
-        Fetches the page and extracts text content. Choose an extraction mode to filter what gets pulled.
-      </p>
     </div>
   );
 }

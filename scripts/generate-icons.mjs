@@ -16,7 +16,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const publicDir = resolve(dirname(fileURLToPath(import.meta.url)), '../public');
-const BG = '#3C5775'; // background of favicon.svg's rounded rect
+const BG = '#1B4F8A'; // background of favicon.svg's rounded rect
 
 const svg = readFileSync(resolve(publicDir, 'favicon.svg'), 'utf8');
 

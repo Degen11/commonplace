@@ -6,6 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { FAQ_ITEMS } from './src/data/faq.js'
+import { buildLlmsTxt } from './src/data/llmsTxt.js'
 
 // Renders index.html's FAQPage JSON-LD from the same FAQ_ITEMS array that
 // InputPhase.jsx uses for the visible FAQ section, so the two can't drift.
@@ -36,7 +37,7 @@ function injectFaqJsonLd() {
 // out rather than guessed.
 const SITE_URL = 'https://commonplace.pro'
 const SITEMAP_PAGES = [
-  { loc: SITE_URL, files: ['index.html', 'src/components/InputPhase.jsx', 'src/components/inputPhaseStyles.js', 'src/data/faq.js'] },
+  { loc: SITE_URL, files: ['index.html', 'src/components/InputPhase.jsx', 'src/components/inputPhaseStyles.js', 'src/data/landing.js', 'src/data/faq.js'] },
   { loc: `${SITE_URL}/privacy`, files: ['public/privacy.html'] },
   { loc: `${SITE_URL}/terms`, files: ['public/terms.html'] },
 ]
@@ -73,11 +74,23 @@ function generateSitemap() {
   }
 }
 
+// Emits dist/llms.txt, a plain Markdown description of the site for AI agents.
+function generateLlmsTxt() {
+  return {
+    name: 'generate-llms-txt',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'llms.txt', source: buildLlmsTxt(SITE_URL) })
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
     react(),
     injectFaqJsonLd(),
     generateSitemap(),
+    generateLlmsTxt(),
     babel({
       presets: [reactCompilerPreset()],
     }),
@@ -117,8 +130,8 @@ export default defineConfig({
         name: 'Commonplace',
         short_name: 'Commonplace',
         description: 'Organize your quote collection with AI',
-        theme_color: '#FAF8F4',
-        background_color: '#FAF8F4',
+        theme_color: '#A5CEF2',
+        background_color: '#FDFAF3',
         display: 'standalone',
         scope: '/',
         start_url: '/',
@@ -160,7 +173,8 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'react', test: /node_modules[\\/](react|react-dom|react-is|scheduler|use-sync-external-store)[\\/]/, priority: 20 },
-            { name: 'motion', test: /node_modules[\\/]motion[\\/]/, priority: 10 },
+            // Motion fetches its layout and drag code on demand; $initial keeps those out of this chunk
+            { name: 'motion', test: /node_modules[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/, priority: 10, tags: ['$initial'] },
             { name: 'dndkit', test: /node_modules[\\/]@dnd-kit[\\/]/, priority: 10 },
             { name: 'baseui', test: /node_modules[\\/]@base-ui[\\/]/, priority: 10 },
             { name: 'nlp', test: /node_modules[\\/]compromise[\\/]/, priority: 10 },

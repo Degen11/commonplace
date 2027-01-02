@@ -47,6 +47,29 @@ describe("useViewPreferences — getComputedStats", () => {
     expect(stats.avgWords).toBe(Math.round((1 + 1 + 7) / 3)); // 3
     expect(stats.topSrcs[0]).toEqual(["Seneca", 2]); // most-frequent source first
   });
+
+  it("counts a person once, with or without the work's title", () => {
+    const quotes = [
+      q("1", "one", { source: "J.R.R. Tolkien" }),
+      q("2", "two", { source: "J.R.R. Tolkien, The Hobbit" }),
+      q("3", "three", { source: "Seneca" }),
+    ];
+    const { result } = renderHook(() => useViewPreferences(quotes));
+    const stats = result.current.getComputedStats();
+    expect(stats.topSrcs).toEqual([["J.R.R. Tolkien", 2], ["Seneca", 1]]);
+    expect(stats.sourceCount).toBe(2);
+  });
+
+  it("leaves quotes without a real source out of the top sources", () => {
+    const quotes = [
+      q("1", "one", { source: "Unknown source" }),
+      q("2", "two", { source: "Unknown source" }),
+      q("3", "three", { source: "" }),
+      q("4", "four", { source: "Seneca" }),
+    ];
+    const { result } = renderHook(() => useViewPreferences(quotes));
+    expect(result.current.getComputedStats().topSrcs).toEqual([["Seneca", 1]]);
+  });
 });
 
 describe("useViewPreferences — persistence", () => {
@@ -127,6 +150,29 @@ describe("useViewPreferences — filtering", () => {
     expect(ids(result.current.collectionFiltered)).toEqual(["q2", "q3"]);
   });
 
+  it("counts only the open collection's quotes", () => {
+    const collections = [{ id: "c1", name: "Mine", quoteIds: ["q2", "q3"] }];
+    const { result } = renderHook(() => useViewPreferences(quotes, { activeCollectionId: "c1", collections }));
+    const inScope = quotes.filter(x => ["q2", "q3"].includes(x.id));
+    expect(Object.values(result.current.cc).reduce((a, b) => a + b, 0)).toBe(2);
+    expect(result.current.favCount).toBe(inScope.filter(x => x.favorite).length);
+    expect(result.current.scopeQuotes).toEqual(inScope);
+  });
+
+  it("drops a filter the newly opened collection has no quotes for, and keeps one it has", () => {
+    const collections = [{ id: "books", quoteIds: ["b1"] }, { id: "films", quoteIds: ["f1"] }];
+    const lib = [q("b1", "One", { category: "Book" }), q("f1", "Two", { category: "Film", favorite: true })];
+    const { result, rerender } = renderHook(
+      ({ id }) => useViewPreferences(lib, { activeCollectionId: id, collections }), { initialProps: { id: null } });
+    act(() => { result.current.setCatFilter("Film"); result.current.setFavFilter(true); });
+
+    rerender({ id: "films" });
+    expect([result.current.catFilter, result.current.favFilter]).toEqual(["Film", true]);
+    rerender({ id: "books" });
+    expect([result.current.catFilter, result.current.favFilter]).toEqual(["All", false]);
+    expect(ids(result.current.collectionFiltered)).toEqual(["b1"]);
+  });
+
   it("counts quotes per category, favorites and quotes needing attention", () => {
     const withLow = [...quotes, q("q5", "Hmm", { category: "Unknown", confidence: "low" })];
     const { result } = renderHook(() => useViewPreferences(withLow));
@@ -173,5 +219,29 @@ describe("useViewPreferences — sorting", () => {
   it("sorting does not reorder the caller's array", () => {
     sortedIds("alpha");
     expect(quotes.map(x => x.id)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("useViewPreferences — sort by source", () => {
+  it("sorts by name, ignoring case, with missing sources last", () => {
+    const quotes = [q("a", "1", { source: "Unknown" }), q("b", "2", { source: "seneca" }), q("c", "3", { source: "Didion" }), q("d", "4", { source: "Woolf" })];
+    const { result } = renderHook(() => useViewPreferences(quotes));
+    act(() => result.current.setSortBy("source"));
+    expect(result.current.filtered.map(x => x.id)).toEqual(["c", "b", "d", "a"]);
+  });
+});
+
+describe("useViewPreferences — search after an edit", () => {
+  it("finds the new text even when it's the same length as the old", () => {
+    vi.useFakeTimers();
+    const before = [{ id: "a", text: "The black cat", source: "Me", category: "Book" }];
+    const { result, rerender } = renderHook(({ quotes }) => useViewPreferences(quotes), { initialProps: { quotes: before } });
+    act(() => { result.current.setCatFilter("All"); result.current.setFavFilter(false); result.current.setSearch("white"); });
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(result.current.filtered).toHaveLength(0);
+    rerender({ quotes: [{ ...before[0], text: "The white cat" }] });
+    expect(result.current.filtered).toHaveLength(1);
+    act(() => { result.current.setSearch(""); });
+    vi.useRealTimers();
   });
 });

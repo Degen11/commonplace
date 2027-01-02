@@ -5,12 +5,27 @@ import { CONF_ORDER } from "../data/constants";
 import { LS_FILTERS, LS_VIEW, LS_SORT, LS_SHOW_CONF, SEARCH_DEBOUNCE_MS, MOBILE_BREAKPOINT_PX } from "../config";
 import { loadFromStorage, saveToStorage, loadString, saveString } from "../utils/storage";
 import { countBy } from "../utils/helpers";
+import { sourceCounts, needsReview, isUnknownSource } from "../utils/quotes";
 
-// Build a fingerprint string from quote IDs and text/source lengths.
+// Short hash of a quote's searchable text. Quotes are never changed in place,
+// so each object only needs hashing once.
+const searchHashes = new WeakMap();
+function searchHash(q) {
+  let h = searchHashes.get(q);
+  if (h === undefined) {
+    h = 0;
+    const s = `${q.text}\n${q.source || ""}`;
+    for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0;
+    searchHashes.set(q, h);
+  }
+  return h;
+}
+
+// Build a fingerprint string from quote IDs and a hash of text and source.
 // Used to avoid rebuilding the Fuse.js index on metadata-only changes
 // (favorite, category, confidence) that don't affect search results.
 function buildFuseFingerprint(quotes) {
-  return quotes.map(q => q.id + q.text.length + (q.source || "").length).join("|");
+  return quotes.map(q => `${q.id}:${searchHash(q)}`).join("|");
 }
 
 const FUSE_OPTIONS = {
@@ -27,6 +42,7 @@ const SORT_OPTIONS = [
   { key: "default",    label: "Default order" },
   { key: "confidence", label: "Needs attention first" },
   { key: "alpha",      label: "Alphabetical" },
+  { key: "source",     label: "By source" },
   { key: "category",   label: "By category" },
   { key: "shortest",   label: "Shortest first" },
   { key: "longest",    label: "Longest first" },
@@ -129,6 +145,11 @@ export default function useViewPreferences(quotes, { activeCollectionId, collect
       const strip = s => s.replace(/^[^\p{L}\p{N}]+/u, "");
       result.sort((a, b) => strip(a.text).localeCompare(strip(b.text), undefined, { sensitivity: "base" }));
     }
+    else if (sortBy === "source") {
+      // Quotes without a source go last instead of filing under "U"
+      const missing = q => q.source === "Unknown" || isUnknownSource(q.source);
+      result.sort((a, b) => missing(a) - missing(b) || (a.source || "").localeCompare(b.source || "", undefined, { sensitivity: "base" }));
+    }
     else if (sortBy === "category") result.sort((a, b) => a.category.localeCompare(b.category, undefined, { sensitivity: "base" }));
     else if (sortBy === "shortest") result.sort((a, b) => a.text.length - b.text.length);
     else if (sortBy === "longest") result.sort((a, b) => b.text.length - a.text.length);
@@ -136,23 +157,27 @@ export default function useViewPreferences(quotes, { activeCollectionId, collect
   })();
 
   // Apply collection scoping before pagination so hasMore/remaining counts are accurate
-  const collectionFiltered = (() => {
-    if (!activeCollectionId || !collections) return filtered;
-    const col = collections.find(c => c.id === activeCollectionId);
-    if (!col) return filtered;
-    const idSet = new Set(col.quoteIds);
-    return filtered.filter(q => idSet.has(q.id));
-  })();
+  const activeCollection = activeCollectionId ? collections?.find(c => c.id === activeCollectionId) : null;
+  const scopeIds = activeCollection ? new Set(activeCollection.quoteIds) : null;
+  const scopeQuotes = scopeIds ? quotes.filter(q => scopeIds.has(q.id)) : quotes;
+  const collectionFiltered = scopeIds ? filtered.filter(q => scopeIds.has(q.id)) : filtered;
 
   const paginationKey = `${catFilter}-${favFilter}-${debouncedSearch}-${sortBy}-${activeCollectionId || "all"}`;
   const { visible, hasMore, remaining, loadMore } = useInfiniteScroll(collectionFiltered, paginationKey);
 
-  // ── Computed stats ──
-  const { cc, favCount, unknownCount } = {
-    cc: countBy(quotes, "category"),
-    favCount: quotes.filter(q => q.favorite).length,
-    unknownCount: quotes.filter(q => q.confidence === "low" || q.category === "Unknown").length,
-  };
+  // ── Filter counts: only what's in the open collection ──
+  const cc = countBy(scopeQuotes, "category");
+  const favCount = scopeQuotes.filter(q => q.favorite).length;
+  const unknownCount = scopeQuotes.filter(needsReview).length;
+
+  // A filter the newly opened collection has no quotes for would leave an empty
+  // list with no pill to turn off, so opening one drops it
+  const [prevCollectionId, setPrevCollectionId] = useState(activeCollectionId);
+  if (prevCollectionId !== activeCollectionId) {
+    setPrevCollectionId(activeCollectionId);
+    if (catFilter !== "All" && !cc[catFilter]) setCatFilter("All");
+    if (favFilter && favCount === 0) setFavFilter(false);
+  }
 
   const hasActiveFilters = catFilter !== "All" || favFilter || search;
   const hasActiveFilterOrSort = hasActiveFilters || sortBy !== "default";
@@ -170,15 +195,14 @@ export default function useViewPreferences(quotes, { activeCollectionId, collect
   // replaces the O(n log n) sort for shortest/longest.
   const getComputedStats = () => {
     if (quotes.length === 0) return null;
-    const srcCount = countBy(quotes, "source");
-    const topSrcs  = Object.entries(srcCount).filter(([s]) => s !== "Unknown").sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const bySource = sourceCounts(quotes);
     let shortest = quotes[0], longest = quotes[0], totalWords = 0;
     for (const q of quotes) {
       if (q.text.length < shortest.text.length) shortest = q;
       if (q.text.length > longest.text.length) longest = q;
       totalWords += q.text.split(" ").length;
     }
-    return { topSrcs, shortest, longest, avgWords: Math.round(totalWords / quotes.length) };
+    return { topSrcs: bySource.slice(0, 6), sourceCount: bySource.length, shortest, longest, avgWords: Math.round(totalWords / quotes.length) };
   };
 
   return {
@@ -191,7 +215,7 @@ export default function useViewPreferences(quotes, { activeCollectionId, collect
     search, setSearch,
     isMobile,
     filtered, collectionFiltered, visible, hasMore, remaining, loadMore, paginationKey,
-    cc, favCount, unknownCount,
+    scopeQuotes, cc, favCount, unknownCount,
     hasActiveFilters, hasActiveFilterOrSort, clearFilters, getComputedStats,
   };
 }

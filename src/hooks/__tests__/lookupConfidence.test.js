@@ -90,7 +90,7 @@ describe("external lookup confidence routing", () => {
     });
 
     expect(identifyCallCount).toBe(0);
-    const finalQuotes = setQuotes.mock.calls.at(-1)[0];
+    const finalQuotes = setQuotes.mock.calls.at(-1)[0]([]);
     expect(finalQuotes[0].source).toBe("Villain Origins (2000)");
     expect(finalQuotes[0].category).toBe("Film");
     expect(finalQuotes[0].confidence).toBe("high");
@@ -131,7 +131,7 @@ describe("external lookup confidence routing", () => {
     expect(identifyBody.items[0].candidate).toEqual({ source: "Guessed Movie (1999)", category: "Film" });
 
     // The AI's (corrected) answer wins, not the raw medium-confidence guess
-    const finalQuotes = setQuotes.mock.calls.at(-1)[0];
+    const finalQuotes = setQuotes.mock.calls.at(-1)[0]([]);
     expect(finalQuotes[0].source).toBe("Correct Movie (1999)");
     expect(finalQuotes[0].confidence).toBe("high");
   });
@@ -161,7 +161,7 @@ describe("external lookup confidence routing", () => {
     });
 
     // The candidate isn't silently discarded even though the AI never confirmed it
-    const finalQuotes = setQuotes.mock.calls.at(-1)[0];
+    const finalQuotes = setQuotes.mock.calls.at(-1)[0]([]);
     expect(finalQuotes[0].source).toBe("Guessed Movie (1999)");
     expect(finalQuotes[0].confidence).toBe("medium");
 

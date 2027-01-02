@@ -1,5 +1,5 @@
-import { pluralWord } from "../utils/helpers";
-import { styles, CLR_AMBER, CLR_ORANGE } from "./styles";
+import { pluralize, pluralWord } from "../utils/helpers";
+import { btnSm, styles, CLR_ORANGE } from "./styles";
 import { getCatColor, CONF_COLORS } from "../data/constants";
 import { useEffect } from "react";
 import AnimatedNumber from "./AnimatedNumber";
@@ -11,11 +11,10 @@ import {
   Star,
   Tag,
   ChartColumn,
-  CircleAlert,
   X
 } from "lucide-react";
 
-export default function StatsPanel({ quotes, computedStats, cc, customCats, onClose }) {
+export default function StatsPanel({ quotes, computedStats, cc, customCats, onClose, onStartReview }) {
   // Esc to close
   useEffect(() => {
     const h = e => { if (e.key === "Escape") { document.activeElement?.blur(); onClose(); } };
@@ -25,47 +24,47 @@ export default function StatsPanel({ quotes, computedStats, cc, customCats, onCl
 
   const stats = (() => {
     if (!quotes.length) return null;
-    const uniqueSources = new Set(quotes.map(q => q.source).filter(Boolean)).size;
     const favCount = quotes.filter(q => q.favorite).length;
     const confCounts = { high: 0, medium: 0, low: 0 };
-    const unknownCount = quotes.filter(q => q.category === "Unknown").length;
     quotes.forEach(q => {
       if (confCounts[q.confidence] !== undefined) confCounts[q.confidence]++;
     });
-    const needsAttention = confCounts.low + unknownCount;
-    return { uniqueSources, favCount, confCounts, needsAttention, unknownCount };
+    const needsAttention = quotes.filter(q => q.confidence === "low" || q.category === "Unknown").length;
+    return { favCount, confCounts, needsAttention };
   })();
 
   if (!computedStats || !stats || quotes.length < 10) {
     return <EmptyState count={quotes.length} onClose={onClose} />;
   }
 
-  const confLabels = { high: "High", medium: "Medium", low: "Low" };
+  const confLabels = { high: "Confident", medium: "Unverified", low: "Needs review" };
 
   const kpis = [
     { value: quotes.length, label: pluralWord(quotes.length, "quote"), icon: FileText, color: "var(--cp-text-secondary)", iconColor: "var(--cp-text-muted)" },
-    { value: stats.uniqueSources, label: "sources", icon: BookOpen, color: "var(--cp-text-secondary)", iconColor: "var(--cp-text-muted)" },
-    { value: computedStats.avgWords, label: "avg words", icon: Hash, color: "var(--cp-text-muted)", iconColor: "var(--cp-text-muted)" },
-    { value: stats.favCount, label: "favorites", icon: Star, color: CLR_AMBER, iconColor: CLR_AMBER },
+    { value: computedStats.sourceCount, label: pluralWord(computedStats.sourceCount, "source"), icon: BookOpen, color: "var(--cp-text-secondary)", iconColor: "var(--cp-text-muted)" },
+    { value: computedStats.avgWords, label: "avg words", icon: Hash, color: "var(--cp-text-secondary)", iconColor: "var(--cp-text-muted)" },
+    { value: stats.favCount, label: "favorites", icon: Star, color: "var(--cp-text-secondary)", iconColor: "var(--cp-star)" },
   ];
 
   const catEntries = Object.entries(cc).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const topSrcs = computedStats.topSrcs.slice(0, 4);
+  const restCats = Object.keys(cc).length - catEntries.length;
+  const restCount = quotes.length - catEntries.reduce((n, [, c]) => n + c, 0);
+  const { topSrcs } = computedStats;
 
   return (
-    <div style={styles.statsPanel}>
+    <div className="stats-panel" style={styles.statsPanel}>
       <PanelHeader onClose={onClose} />
 
       {/* KPI row — compact */}
-      <div className="kpi-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, marginBottom: 16 }}>
+      <div className="kpi-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 16 }}>
         {kpis.map(k => {
           const Icon = k.icon;
           return (
             <div key={k.label} style={{
               background: "var(--cp-bg-card)", border: "1px solid var(--cp-border)", borderRadius: 6,
-              padding: "10px 10px", cursor: "default",
+              padding: "12px", cursor: "default",
             }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
                 <Icon size={14} color={k.iconColor} style={{ opacity: 0.8 }} />
                 <span style={{ fontSize: 11, color: "var(--cp-text-muted)", textTransform: "uppercase", letterSpacing: 0.4, fontWeight: 500 }}>{k.label}</span>
               </div>
@@ -75,7 +74,7 @@ export default function StatsPanel({ quotes, computedStats, cc, customCats, onCl
         })}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "clamp(12px, 4vw, 32px)" }}>
         {/* Category distribution */}
         <div>
           <SectionTitle icon={Tag} title="By category" />
@@ -84,28 +83,29 @@ export default function StatsPanel({ quotes, computedStats, cc, customCats, onCl
             const col = getCatColor(cat, customCats);
             return <CompactBar key={cat} label={cat} count={count} pct={pct} color={col.text} />;
           })}
+          {restCats > 0 && <div style={{ fontSize: 12, color: "var(--cp-text-muted)" }}>{pluralize(restCats, "more category", "more categories")}, {pluralize(restCount, "quote")}</div>}
         </div>
 
         {/* Top sources */}
         <div>
           <SectionTitle icon={BookOpen} title="Top sources" />
           {topSrcs.map(([src, count]) => (
-            <CompactBar key={src} label={src} count={count} pct={(count / quotes.length) * 100} color="var(--cp-text-secondary)" maxW={160} />
+            <CompactBar key={src} label={src} count={count} pct={(count / quotes.length) * 100} color="var(--cp-accent)" />
           ))}
         </div>
       </div>
 
       {/* Confidence breakdown — inline */}
       <div style={{ marginTop: 14, padding: "12px 14px", background: "var(--cp-bg-card)", border: "1px solid var(--cp-border)", borderRadius: 6 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
           <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.3, color: "var(--cp-text-secondary)" }}>
             <ChartColumn size={13} color="var(--cp-text-muted)" /> Confidence
           </span>
-          <div style={{ display: "flex", gap: 14, fontSize: 12, color: "var(--cp-text-muted)" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: 12, color: "var(--cp-text-muted)" }}>
             {["high", "medium", "low"].map(level => (
               <span key={level} style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <span style={{ width: 7, height: 7, borderRadius: "50%", background: CONF_COLORS[level], flexShrink: 0 }} />
-                {confLabels[level]} {stats.confCounts[level]}
+                {confLabels[level]} <strong style={{ fontWeight: 500, color: "var(--cp-text-secondary)" }}>{stats.confCounts[level]}</strong>
               </span>
             ))}
           </div>
@@ -120,7 +120,7 @@ export default function StatsPanel({ quotes, computedStats, cc, customCats, onCl
         </div>
       </div>
 
-      {stats.needsAttention > 0 && <AttentionBanner count={stats.needsAttention} />}
+      {stats.needsAttention > 0 && <AttentionBanner count={stats.needsAttention} onStartReview={onStartReview} />}
     </div>
   );
 }
@@ -133,7 +133,7 @@ const EmptyState = ({ count, onClose }) => {
   }, [onClose]);
 
   return (
-    <div style={styles.statsPanel}>
+    <div className="stats-panel" style={styles.statsPanel}>
       <PanelHeader onClose={onClose} />
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "32px 24px", color: "var(--cp-text-muted)" }}>
         <ChartColumn size={40} color="var(--cp-text-faint)" style={{ marginBottom: 12, strokeWidth: 1.5 }} />
@@ -154,7 +154,7 @@ const PanelHeader = ({ onClose }) => (
     display: "flex", justifyContent: "space-between", alignItems: "center",
     borderBottom: "1px solid var(--cp-border)", paddingBottom: 12, marginBottom: 14,
   }}>
-    <span style={{ fontSize: 15, fontWeight: 600, color: "var(--cp-text-secondary)" }}>
+    <span style={{ fontSize: 16, fontWeight: 700, color: "var(--cp-text)" }}>
       Collection breakdown
     </span>
     <button
@@ -185,12 +185,12 @@ const SectionTitle = ({ icon: Icon, title }) => (
   </div>
 );
 
-const CompactBar = ({ label, count, pct, color, maxW }) => (
+const CompactBar = ({ label, count, pct, color }) => (
   <div style={{ marginBottom: 10 }}>
     <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 3 }}>
-      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: maxW || "auto", color: "var(--cp-text-secondary)" }}>{label}</span>
-      <span style={{ color: "var(--cp-text-muted)", flexShrink: 0, marginLeft: 8 }}>
-        {count} <span style={{ fontSize: 10 }}>({Math.round(pct)}%)</span>
+      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--cp-text-secondary)" }}>{label}</span>
+      <span style={{ color: "var(--cp-text-secondary)", fontWeight: 500, flexShrink: 0, marginLeft: 8 }}>
+        {count} <span style={{ display: "inline-block", width: 32, textAlign: "right", color: "var(--cp-text-muted)", fontWeight: 400 }}>{Math.round(pct)}%</span>
       </span>
     </div>
     <div style={{ height: 4, background: "var(--cp-bg-tab)", borderRadius: 2, overflow: "hidden" }}>
@@ -199,16 +199,17 @@ const CompactBar = ({ label, count, pct, color, maxW }) => (
   </div>
 );
 
-const AttentionBanner = ({ count }) => (
+const AttentionBanner = ({ count, onStartReview }) => (
   <div style={{
-    marginTop: 12, padding: "10px 14px", background: "rgba(234,88,12,0.08)",
-    border: "1px solid rgba(234,88,12,0.2)", borderRadius: 6, fontSize: 13,
-    color: CLR_ORANGE, display: "flex", alignItems: "center", gap: 8,
+    marginTop: 12, padding: "8px 8px 8px 14px", background: "var(--cp-bg-card)",
+    border: "1px solid var(--cp-border)", borderRadius: 6, fontSize: 13,
+    color: "var(--cp-text-secondary)", display: "flex", alignItems: "center", gap: 8,
   }}>
-    <CircleAlert size={16} color={CLR_ORANGE} style={{ flexShrink: 0 }} />
+    <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: CLR_ORANGE, flexShrink: 0 }} />
     <span>
       <strong style={{ fontWeight: 600 }}>{count}</strong>{" "}
       {pluralWord(count, "quote needs", "quotes need")} review
     </span>
+    <button onClick={onStartReview} style={{ ...btnSm, marginLeft: "auto", whiteSpace: "nowrap", flexShrink: 0 }}>Start review</button>
   </div>
 );

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { makeQuote, findDuplicateGroups, splitSource, isUnknownSource } from "../quotes";
+import { makeQuote, findDuplicateGroups, splitSource, isUnknownSource, sourceCounts } from "../quotes";
 
 describe("makeQuote", () => {
   it("creates a quote with all fields", () => {
@@ -123,5 +123,14 @@ describe("isUnknownSource", () => {
     expect(isUnknownSource("")).toBe(true);
     expect(isUnknownSource("   ")).toBe(true);
     expect(isUnknownSource("Socrates")).toBe(false);
+  });
+});
+
+describe("sourceCounts", () => {
+  it("groups by name, most quoted first, and leaves out quotes without a source", () => {
+    const from = (...sources) => sources.map(source => ({ source }));
+    expect(sourceCounts(from("Seneca", "J.R.R. Tolkien", "J.R.R. Tolkien, The Hobbit", "Unknown", "Unknown source")))
+      .toEqual([["J.R.R. Tolkien", 2], ["Seneca", 1]]);
+    expect(sourceCounts([])).toEqual([]);
   });
 });

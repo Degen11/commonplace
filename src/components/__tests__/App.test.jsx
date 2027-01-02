@@ -41,13 +41,13 @@ vi.mock("../ResultsPhase", () => ({
       "Results Phase",
       // Mirrors ResultsPhase's AddMorePanel submit: processEntries(text, appendMode=true, formatting)
       React.createElement("button", { onClick: () => processEntries("One more quote", true, false) }, "Add more"),
-      // Mirrors ResultsPhase's confirmed "Start fresh"
-      React.createElement("button", { onClick: onClearReset }, "Start fresh"),
+      // Mirrors ResultsPhase's confirmed "Clear quotes"
+      React.createElement("button", { onClick: onClearReset }, "Clear quotes"),
     );
   },
 }));
 vi.mock("../OnboardingModal", () => ({
-  default: function MockOnboardingModal() { return null; },
+  default: function MockOnboardingModal() { return React.createElement("div", { "data-testid": "onboarding" }); },
 }));
 vi.mock("../DupeModal", () => ({
   default: function MockDupeModal({ pendingDupes }) {
@@ -93,6 +93,7 @@ const storeState = {
   customCats: [],
   setCustomCats: vi.fn(),
   initialLoading: false,
+  sharedLink: { status: "idle" },
   trackDeletion: vi.fn(),
   untrackDeletion: vi.fn(),
   collections: [],
@@ -223,11 +224,33 @@ describe("App — phase management", () => {
     expect(screen.getByTestId("results-phase")).toBeDefined();
   });
 
+  it.each([[false, true], [true, false]])("with isSharedView %s, walkthrough shown: %s", async (isSharedView, shown) => {
+    storeState.quotes = [
+      { id: "1", text: "test quote", source: "Author", category: "Book", confidence: "high" },
+    ];
+    storeState.isSharedView = isSharedView;
+    renderApp();
+    await act(async () => {});
+    storeState.isSharedView = false;
+    expect(screen.queryByTestId("onboarding") !== null).toBe(shown);
+  });
+
   it("does not show results phase when store is empty", async () => {
     storeState.quotes = [];
     renderApp();
     await act(async () => {});
     expect(screen.queryByTestId("results-phase")).toBeNull();
+  });
+
+  it("shows the shared link's own screen instead of the landing page", async () => {
+    storeState.sharedLink = { status: "failed", reason: "expired" };
+    renderApp();
+    await act(async () => {});
+    expect(screen.queryByTestId("input-phase")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toMatch(/expired/);
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/");
+    storeState.sharedLink = { status: "idle" };
   });
 
   it("does not show processing phase on initial render", async () => {
@@ -239,22 +262,19 @@ describe("App — phase management", () => {
 });
 
 describe("App — draft persistence", () => {
-  let originalLocalStorage;
-
   beforeEach(() => {
     storeState.quotes = [];
-    originalLocalStorage = globalThis.localStorage;
     const store = {};
-    globalThis.localStorage = {
+    vi.stubGlobal("localStorage", {
       getItem: (k) => store[k] ?? null,
       setItem: (k, v) => { store[k] = v; },
       removeItem: (k) => { delete store[k]; },
       clear: () => { for (const k in store) delete store[k]; },
-    };
+    });
   });
 
   afterEach(() => {
-    globalThis.localStorage = originalLocalStorage;
+    vi.unstubAllGlobals();
   });
 
   it("renders without crashing when localStorage is available", async () => {
@@ -264,12 +284,13 @@ describe("App — draft persistence", () => {
   });
 
   it("renders without crashing when localStorage is unavailable", async () => {
-    globalThis.localStorage = {
-      getItem: () => { throw new Error("SecurityError"); },
+    const getItem = vi.fn(() => { throw new Error("SecurityError"); });
+    vi.stubGlobal("localStorage", {
+      getItem,
       setItem: () => { throw new Error("SecurityError"); },
       removeItem: () => {},
       clear: () => {},
-    };
+    });
     // App should not crash — it swallows storage errors
     let error = null;
     try {
@@ -279,6 +300,7 @@ describe("App — draft persistence", () => {
       error = e;
     }
     expect(error).toBeNull();
+    expect(getItem).toHaveBeenCalled();
   });
 });
 
@@ -432,12 +454,12 @@ describe("App — phase transitions", () => {
     expect(screen.getByTestId("results-phase")).toBeDefined();
   });
 
-  it("'Start fresh' from results returns to an empty input phase and resets processing", async () => {
+  it("'Clear quotes' from results returns to an empty input phase and resets processing", async () => {
     storeState.quotes = [{ id: "1", text: "existing", source: "Author", category: "Book", confidence: "high" }];
     renderApp();
     await act(async () => {});
 
-    fireEvent.click(screen.getByText("Start fresh"));
+    fireEvent.click(screen.getByText("Clear quotes"));
     await act(async () => {});
 
     expect(screen.getByTestId("input-phase")).toBeDefined();

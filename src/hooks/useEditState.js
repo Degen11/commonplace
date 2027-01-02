@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { CONF_ORDER } from "../data/constants";
 import { SAVED_PULSE_MS } from "../config";
+import { snapshotQuotes, restoreQuotes, snapshotMemberships, revertIdentity } from "../utils/quotes";
 import { toggleInSet, addAllToSet, pluralize } from "../utils/helpers";
 
 // The one rule for a user-edited source, shared by the full editor (saveEdit)
@@ -18,7 +18,6 @@ export default function useEditState({ quotes, setQuotes, filtered, visibleFilte
   const [selected, setSelected]             = useState(new Set());
   const [bulkEditCat, setBulkEditCat]       = useState("");
   const [bulkEditSource, setBulkEditSource] = useState("");
-  const [reviewQueue, setReviewQueue]       = useState([]);
   const [confirmBulkDel, setConfirmBulkDel] = useState(false);
   const [savedPulse, setSavedPulse]         = useState(null);
 
@@ -46,14 +45,6 @@ export default function useEditState({ quotes, setQuotes, filtered, visibleFilte
         if (quoteIdSet.has(id)) cleaned.add(id);
       }
       setSelected(cleaned);
-    }
-  }
-
-  // ── Filter reviewQueue when quotes change ──
-  if (reviewQueue.length > 0) {
-    const validQueue = reviewQueue.filter(id => quoteIdSet.has(id));
-    if (validQueue.length !== reviewQueue.length) {
-      setReviewQueue(validQueue);
     }
   }
 
@@ -92,23 +83,6 @@ export default function useEditState({ quotes, setQuotes, filtered, visibleFilte
     if (!text || !text.trim()) return;
     setQuotes(p => p.map(q => q.id === id ? { ...q, text, category, ...sourceEditFields(source), updatedAt: Date.now() } : q));
     setEditingId(null);
-    if (reviewQueue.length > 0) {
-      const remaining = reviewQueue.filter(rid => rid !== id);
-      setReviewQueue(remaining);
-      if (remaining.length > 0) {
-        setTimeout(() => {
-          setEditingId(remaining[0]);
-          const el = document.querySelector(`[data-id="${remaining[0]}"]`);
-          if (el) {
-            el.scrollIntoView({ behavior: "smooth", block: "center" });
-          } else {
-            showToast(`${remaining.length} left to review — clear filters to continue`);
-          }
-        }, 150);
-      } else {
-        showToast("Review complete \u2014 all quotes updated!", null, null, "success");
-      }
-    }
   };
 
   const saveInlineField = (id, field, value) => {
@@ -159,7 +133,7 @@ export default function useEditState({ quotes, setQuotes, filtered, visibleFilte
     const cat = overrides.category ?? bulkEditCat;
     const src = (overrides.source ?? bulkEditSource).trim();
     const affectedIds = new Set(selected);
-    const snapshot = quotes.filter(q => affectedIds.has(q.id)).map(q => ({ ...q }));
+    const before = new Map(quotes.filter(q => affectedIds.has(q.id)).map(q => [q.id, q]));
     setQuotes(p => p.map(q => {
       if (!selected.has(q.id)) return q;
       const u = { ...q, updatedAt: Date.now() };
@@ -171,65 +145,31 @@ export default function useEditState({ quotes, setQuotes, filtered, visibleFilte
     const count = selected.size;
     const changes = [cat && `category \u2192 ${cat}`, src && `source \u2192 ${src}`].filter(Boolean);
     setSelected(new Set()); setBulkEditCat(""); setBulkEditSource("");
-    const snapMap = new Map(snapshot.map(q => [q.id, q]));
     const msg = changes.length > 0
       ? `Updated ${pluralize(count, "quote")}: ${changes.join(", ")}`
       : `${pluralize(count, "quote")} updated`;
     showToast(msg, "Undo", () => {
-      setQuotes(p => p.map(q => snapMap.has(q.id) ? snapMap.get(q.id) : q));
+      setQuotes(p => revertIdentity(p, before));
     });
   };
 
   const bulkDel = () => {
     setConfirmBulkDel(false);
-    const deletedQuotes = quotes.filter(q => selected.has(q.id));
     const deletedIds = new Set(selected);
-    const count = deletedQuotes.length;
-    // Snapshot original indices for undo restore
-    const originalIndices = deletedQuotes.map(dq => ({
-      quote: dq,
-      idx: quotes.findIndex(q => q.id === dq.id),
-    }));
-    // Snapshot collection memberships so undo can restore them
-    const collectionSnapshot = collections
-      ?.filter(c => c.quoteIds.some(id => deletedIds.has(id)))
-      .map(c => ({ id: c.id, quoteIds: c.quoteIds.filter(id => deletedIds.has(id)) }))
-      || [];
+    const snapshot = snapshotQuotes(quotes, deletedIds);
+    if (snapshot.length === 0) return;
+    const count = snapshot.length;
+    const collectionSnapshot = snapshotMemberships(collections, deletedIds);
     setQuotes(p => p.filter(q => !deletedIds.has(q.id)));
     trackDeletion([...deletedIds]);
     if (cleanCollectionRefs) cleanCollectionRefs([...deletedIds]);
     setSelected(new Set());
     showToast(`${pluralize(count, "quote")} deleted`, "Undo", () => {
-      setQuotes(p => {
-        const restored = [...p];
-        // Re-insert in original order (sort by index to avoid shifting issues)
-        originalIndices
-          .sort((a, b) => a.idx - b.idx)
-          .forEach(({ quote, idx }) => {
-            restored.splice(Math.min(idx, restored.length), 0, quote);
-          });
-        return restored;
-      });
+      setQuotes(p => restoreQuotes(p, snapshot));
       untrackDeletion([...deletedIds]);
       // Restore collection memberships
       collectionSnapshot.forEach(({ id, quoteIds }) => addToCollection(id, quoteIds));
     });
-  };
-
-  const startReviewFlow = () => {
-    const attentionIds = filtered
-      .filter(q => q.confidence === "low" || q.category === "Unknown")
-      .sort((a, b) => (CONF_ORDER[a.confidence] || 0) - (CONF_ORDER[b.confidence] || 0))
-      .map(q => q.id);
-    setReviewQueue(attentionIds);
-    if (attentionIds.length > 0) {
-      setTimeout(() => {
-        setEditingId(attentionIds[0]);
-        const el = document.querySelector(`[data-id="${attentionIds[0]}"]`);
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-      }, 150);
-    }
-    return attentionIds;
   };
 
   return {
@@ -238,7 +178,6 @@ export default function useEditState({ quotes, setQuotes, filtered, visibleFilte
     selected, setSelected,
     bulkEditCat, setBulkEditCat,
     bulkEditSource, setBulkEditSource,
-    reviewQueue, setReviewQueue,
     confirmBulkDel, setConfirmBulkDel,
     savedPulse,
     lastSelectedIndex,
@@ -246,6 +185,5 @@ export default function useEditState({ quotes, setQuotes, filtered, visibleFilte
     saveEdit, saveInlineField,
     toggleSel, selAll,
     applyBulk, bulkDel,
-    startReviewFlow,
   };
 }

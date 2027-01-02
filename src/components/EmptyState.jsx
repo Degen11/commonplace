@@ -1,7 +1,14 @@
-import { X, Library, RotateCcw } from "lucide-react";
+import CatDot from "./CatDot";
+import { useState } from "react";
+import { X, Library, Check } from "lucide-react";
 import { getCatColor } from "../data/constants";
-import { styles } from "./styles";
-import { pluralize } from "../utils/helpers";
+import { styles, CP_ACCENT, CP_ACCENT_ON } from "./styles";
+import { emptyStyles } from "./emptyStateStyles";
+import { pluralize, toggleInSet } from "../utils/helpers";
+import { splitSource, isUnknownSource } from "../utils/quotes";
+import { displayText } from "../utils/export";
+
+const STARTER_COUNT = 4;
 
 // Inline SVG illustration — empty collection (open folder with documents)
 function EmptyCollectionIllustration() {
@@ -54,6 +61,61 @@ function NoResultsIllustration() {
   );
 }
 
+// An empty collection offers a few of your own quotes to start it with
+function CollectionStarter({ name, quotes, onAdd, onBrowseAll, isMobile }) {
+  const [picked, setPicked] = useState(new Set());
+  const picks = [...quotes].sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite)).slice(0, STARTER_COUNT);
+  // Quotes can disappear while this is open (another tab, a sync)
+  const pickedIds = picks.filter(q => picked.has(q.id)).map(q => q.id);
+
+  return (
+    <div style={emptyStyles.starter}>
+      <p style={emptyStyles.title}>Start “{name}” with a few quotes</p>
+      <p style={emptyStyles.starterHint}>
+        {picks[0].favorite ? "Your favorites come first. " : ""}
+        {isMobile
+          ? "You can add more any time from a quote’s ··· menu."
+          : "You can drag more in from All quotes any time."}
+      </p>
+      <div role="group" aria-label="Quotes to add" style={emptyStyles.starterList}>
+        {picks.map((q, i) => {
+          const on = picked.has(q.id);
+          return (
+            <button
+              key={q.id}
+              type="button"
+              role="checkbox"
+              aria-checked={on}
+              className="starter-row"
+              onClick={() => setPicked(p => toggleInSet(p, q.id))}
+              style={{ ...emptyStyles.starterRow, ...(i > 0 ? emptyStyles.starterRowRule : {}), ...(on ? emptyStyles.starterRowOn : {}) }}
+            >
+              <span aria-hidden="true" style={{ ...styles.check, ...(on ? styles.checkOn : {}) }}>
+                {on && <Check size={10} strokeWidth={3} />}
+              </span>
+              <span style={{ minWidth: 0 }}>
+                <span style={emptyStyles.starterText}>{displayText(q)}</span>
+                {!isUnknownSource(q.source) && <span style={emptyStyles.starterSource}>{splitSource(q.source).primary}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
+        <button
+          className="hov-accent-solid"
+          disabled={pickedIds.length === 0}
+          onClick={() => onAdd(pickedIds)}
+          style={{ ...emptyStyles.starterAdd, ...(pickedIds.length === 0 ? { opacity: 0.4, cursor: "default" } : {}) }}
+        >
+          {pickedIds.length > 0 ? `Add ${pluralize(pickedIds.length, "quote")}` : "Add quotes"}
+        </button>
+        <button className="hdr-btn" onClick={onBrowseAll} style={emptyStyles.starterBrowse}>Browse all quotes</button>
+      </div>
+    </div>
+  );
+}
+
 export default function EmptyState({
   catFilter, setCatFilter,
   favFilter, setFavFilter,
@@ -63,72 +125,96 @@ export default function EmptyState({
   totalCount,
   activeCollectionName,
   onBrowseAll,
+  isMobile,
+  libraryQuotes = [], onAddQuotes, onAddFirst,
 }) {
   const hasFilters = catFilter !== "All" || search || favFilter;
-  const isCollectionEmpty = activeCollectionName && !hasFilters;
+  const isCollectionEmpty = activeCollectionName && !hasFilters && totalCount === 0;
+
+  if (isCollectionEmpty && libraryQuotes.length > 0) {
+    return (
+      <div style={{ ...styles.empty, padding: "32px 0" }}>
+        <CollectionStarter name={activeCollectionName} quotes={libraryQuotes} onAdd={onAddQuotes} onBrowseAll={onBrowseAll} isMobile={isMobile} />
+      </div>
+    );
+  }
+
+  // Nothing saved at all: there's no filter to clear, so point at adding quotes
+  if (libraryQuotes.length === 0 && totalCount === 0 && onAddFirst) {
+    return (
+      <div style={{ ...styles.empty, display: "flex", flexDirection: "column", alignItems: "center" }}>
+        <EmptyCollectionIllustration />
+        <p style={emptyStyles.title}>Your library is empty</p>
+        <p style={{ ...emptyStyles.starterHint, maxWidth: 340 }}>
+          Paste some quotes, messy is fine, and we’ll find who said them.
+        </p>
+        <button className="hov-accent-solid" onClick={onAddFirst} style={emptyStyles.starterAdd}>Add quotes</button>
+      </div>
+    );
+  }
 
   return (
     <div style={{ ...styles.empty, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
       {isCollectionEmpty ? (
         <>
           <EmptyCollectionIllustration />
-          <p style={{ fontSize: 14, fontWeight: 500, color: "var(--cp-text-muted)", marginBottom: 8 }}>
-            "{activeCollectionName}" is empty
+          <p style={{ fontSize: 16, fontWeight: 700, letterSpacing: "-0.01em", color: "var(--cp-text)", marginBottom: 4 }}>
+            Nothing in “{activeCollectionName}” yet
           </p>
-          <p style={{ fontSize: 13, color: "var(--cp-text-muted)", marginBottom: 16 }}>
-            Drag quotes here or select entries and add them via the bulk bar
+          <p style={{ fontSize: 13, lineHeight: 1.55, color: "var(--cp-text-muted)", marginBottom: 20, maxWidth: 340 }}>
+            {isMobile
+              ? "In All quotes, open a quote’s ··· menu and tap Collections, or press and hold to pick several."
+              : "In All quotes, drag a quote onto this collection in the sidebar, or tick a few and pick Collection."}
           </p>
           {onBrowseAll && (
             <button
-              className="hdr-btn"
+              className="hov-accent-solid"
               onClick={onBrowseAll}
               style={{
                 display: "inline-flex", alignItems: "center", gap: 6,
-                padding: "8px 20px", borderRadius: 4,
-                border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)",
-                color: "var(--cp-accent)", fontSize: 13, fontWeight: 500,
+                padding: "8px 16px", borderRadius: 4, border: "1px solid transparent",
+                background: CP_ACCENT, color: CP_ACCENT_ON, fontSize: 13, fontWeight: 500,
                 cursor: "pointer", fontFamily: "inherit",
               }}
             >
               <Library size={14} strokeWidth={1.5} />
-              Browse all quotes
+              Go to All quotes
             </button>
           )}
         </>
       ) : (
         <>
           <NoResultsIllustration />
-          <p style={{ fontSize: 14, fontWeight: 500, color: "var(--cp-text-muted)", marginBottom: 8 }}>
-            No results found{activeCollectionName ? ` in "${activeCollectionName}"` : ""}
+          <p style={{ fontSize: 16, fontWeight: 700, letterSpacing: "-0.01em", color: "var(--cp-text)", marginBottom: 4 }}>
+            {search ? `No matches for “${search}”` : "No matching quotes"}{activeCollectionName ? ` in “${activeCollectionName}”` : ""}
           </p>
           <p style={{ fontSize: 13, color: "var(--cp-text-muted)", marginBottom: 16 }}>
             {totalCount > 0
-              ? `${pluralize(totalCount, "quote")} hidden by current filters`
+              ? `Remove a filter to see more of your ${pluralize(totalCount, "quote")}`
               : "Try removing a filter to see more quotes"}
           </p>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center", marginBottom: 12 }}>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center", marginBottom: 20 }}>
             {catFilter !== "All" && (
-              <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", borderRadius: 50, border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", fontSize: 12, color: getCatColor(catFilter, customCats).text, cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
-                onClick={() => setCatFilter("All")}>{catFilter} <X size={10} strokeWidth={2} /></button>
+              <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "5px 8px 5px 12px", borderRadius: 50, border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", fontSize: 12, color: "var(--cp-text)", cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
+                onClick={() => setCatFilter("All")}><CatDot color={getCatColor(catFilter, customCats).text} />{catFilter} <X size={12} strokeWidth={2} style={{ color: "var(--cp-text-muted)" }} aria-hidden="true" /></button>
             )}
             {search && (
-              <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", borderRadius: 50, border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", fontSize: 12, color: "var(--cp-text-secondary)", cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
-                onClick={() => setSearch("")}>"{search}" <X size={10} strokeWidth={2} /></button>
+              <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "5px 8px 5px 12px", borderRadius: 50, border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", fontSize: 12, color: "var(--cp-text-secondary)", cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
+                onClick={() => setSearch("")}>“{search}” <X size={12} strokeWidth={2} style={{ color: "var(--cp-text-muted)" }} aria-hidden="true" /></button>
             )}
             {favFilter && (
-              <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", borderRadius: 50, border: "1px solid var(--cp-fav-chip-border)", background: "var(--cp-fav-chip-bg)", fontSize: 12, color: "var(--cp-fav-chip-text)", cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
-                onClick={() => setFavFilter(false)}>&star; Favorites <X size={10} strokeWidth={2} /></button>
+              <button className="filter-chip" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "5px 8px 5px 12px", borderRadius: 50, border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", fontSize: 12, color: "var(--cp-text)", cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}
+                onClick={() => setFavFilter(false)}><span style={{ color: "var(--cp-star)" }}>★</span>Favorites <X size={12} strokeWidth={2} style={{ color: "var(--cp-text-muted)" }} aria-hidden="true" /></button>
             )}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center", animation: "slideD .2s ease" }}>
-            <button className="reset-btn" style={{
-              background: "var(--cp-accent)", border: "none", color: "#fff", cursor: "pointer",
-              fontSize: 13, fontFamily: "inherit", fontWeight: 600, padding: "9px 22px",
+            <button className="hov-accent-solid clear-filters-btn" style={{
+              background: CP_ACCENT, border: "1px solid transparent", color: CP_ACCENT_ON, cursor: "pointer",
+              fontSize: 13, fontFamily: "inherit", fontWeight: 500, padding: "8px 16px",
               borderRadius: 4, display: "inline-flex", alignItems: "center", gap: 6,
             }}
               onClick={() => { setCatFilter("All"); setFavFilter(false); setSearch(""); setSortBy("default"); }}>
-              <RotateCcw size={13} strokeWidth={2} />
-              Reset all filters
+              Clear all filters
             </button>
             {onBrowseAll && (
               <button

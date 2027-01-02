@@ -1,14 +1,17 @@
 import { useState, useRef } from "react";
 import { smartSplit } from "../utils/textFormatting";
 import { handleRichTextShortcut } from "../utils/richTextKeys";
-import { pluralize } from "../utils/helpers";
-import { apiRequest } from "../utils/api";
+import { pluralize, MOD_KEY } from "../utils/helpers";
+import { fetchUrlPreview, NO_TEXT_MESSAGE } from "../utils/urlImport";
 import { FALLBACK_CATEGORY } from "../data/constants";
-import { styles, CP_ACCENT, CP_ACCENT_10 } from "./styles";
+import { styles, CP_ACCENT, pickOn, CP_ACCENT_ON } from "./styles";
 import { sourceInputProps } from "./InlineEditors";
 import { Pencil, Bot, FileText, FolderOpen, CircleCheckBig, Link, Eye, Loader } from "lucide-react";
+import FormatToggle from "./FormatToggle";
 import UrlPreviewModal from "./UrlPreviewModal";
 import { EXTRACT_MODES } from "../data/constants";
+
+const quickField = { ...styles.editIn, height: 34, borderRadius: 4, padding: "0 10px", fontSize: 13, border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", color: "var(--cp-text)" };
 
 export default function AddMorePanel({
   addMoreInput, setAddMoreInput,
@@ -20,6 +23,7 @@ export default function AddMorePanel({
   allCats,
   onFileImport,
   existingCount = 0,
+  isMobile = false,
 }) {
   const [tab, setTab] = useState("identify");
   const [quickText, setQuickText] = useState("");
@@ -64,15 +68,14 @@ export default function AddMorePanel({
     e.target.value = "";
   };
 
-  const handleUrlFetch = async (modeOverride) => {
+  const handleUrlFetch = async () => {
     const trimmed = urlInput.trim() || lastUrlRef.current;
-    if (!trimmed) return;
-    const useMode = modeOverride || extractMode;
+    if (!trimmed || urlLoading) return;
     setUrlLoading(true);
     setUrlError(null);
     try {
-      const data = await apiRequest("/api/fetch-url", { body: { url: trimmed, extractMode: useMode } });
-      if (!data.lines || data.lines.length === 0) throw new Error("No text content found");
+      const data = await fetchUrlPreview(trimmed, extractMode);
+      if (!data.lines || data.lines.length === 0) throw new Error(NO_TEXT_MESSAGE);
       lastUrlRef.current = trimmed;
       setUrlPreview(data);
       setShowPreviewModal(true);
@@ -90,16 +93,11 @@ export default function AddMorePanel({
     setTab("identify");
   };
 
+  // Rejects when it fails, so the dialog can say so and keep the old lines
   const handlePreviewRefetch = async (newMode) => {
-    const trimmed = lastUrlRef.current;
-    if (!trimmed) return;
+    const data = await fetchUrlPreview(lastUrlRef.current, newMode);
     setExtractMode(newMode);
-    try {
-      const data = await apiRequest("/api/fetch-url", { body: { url: trimmed, extractMode: newMode } });
-      setUrlPreview(data);
-    } catch (e) {
-      setUrlError(e.message);
-    }
+    setUrlPreview(data);
   };
 
   const tabStyle = (active) => ({
@@ -112,7 +110,7 @@ export default function AddMorePanel({
   });
 
   return (
-    <>
+    <div className={isMobile ? "sheet-form" : undefined}>
       {showPreviewModal && urlPreview && (
         <UrlPreviewModal
           preview={urlPreview}
@@ -123,37 +121,31 @@ export default function AddMorePanel({
         />
       )}
       <div style={{ display: "flex", gap: 2, marginBottom: 10, background: "var(--cp-bg-tab)", borderRadius: 6, padding: 2 }}>
-        <button style={tabStyle(tab === "identify")} onClick={() => setTab("identify")}>
+        <button className="add-tab" style={tabStyle(tab === "identify")} onClick={() => setTab("identify")}>
           <Bot size={13} strokeWidth={1.5} /> Paste & identify
         </button>
-        <button style={tabStyle(tab === "import")} onClick={() => setTab("import")}>
+        <button className="add-tab" style={tabStyle(tab === "import")} onClick={() => setTab("import")}>
           <FileText size={13} strokeWidth={1.5} /> Import
         </button>
-        <button style={tabStyle(tab === "quick")} onClick={() => setTab("quick")}>
+        <button className="add-tab" style={tabStyle(tab === "quick")} onClick={() => setTab("quick")}>
           <Pencil size={13} strokeWidth={1.5} /> Quick add
         </button>
       </div>
 
       {tab === "identify" ? (
         <>
-          <textarea ref={addMoreRef} style={{ ...styles.textarea, minHeight: 80 }} value={addMoreInput} onChange={e => setAddMoreInput(e.target.value)}
+          <textarea ref={addMoreRef} aria-label="Quotes to add" style={{ ...styles.textarea, minHeight: 80, borderRadius: 4, display: "block" }} value={addMoreInput} onChange={e => setAddMoreInput(e.target.value)}
             onKeyDown={e => handleRichTextShortcut(e, addMoreInput, setAddMoreInput)}
             placeholder="Paste additional quotes, one per line. Similar entries will be flagged for review." />
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginTop: 8, gap: 12 }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
-              <label className="ui-tip ui-tip-below" data-tip="Normalize quotes, dashes, and whitespace" style={styles.fmtToggleWrap} onClick={() => setAddMoreFormatting(p => !p)}>
-                <div style={{ ...styles.fmtToggleTrack, background: addMoreFormatting ? "var(--cp-text)" : "var(--cp-toggle-off)" }}>
-                  <div style={{ ...styles.fmtToggleThumb, left: addMoreFormatting ? 15 : 2 }} />
-                </div>
-                Clean up formatting
-              </label>
-              <span style={{ fontSize: 12, color: "var(--cp-text-muted)" }}>
-                {addMoreInput.trim() ? `${smartSplit(addMoreInput.trim()).length} entries` : `Adding to your ${pluralize(existingCount, "quote")}`}
-              </span>
-            </div>
-            <div style={{ display: "flex", gap: 6 }}>
-              <button style={styles.editCancel} onClick={onCancel}>Cancel</button>
-              <button style={{ ...styles.editSave, opacity: !addMoreInput.trim() ? .4 : 1 }} onClick={onAddMore} disabled={!addMoreInput.trim()}>Add & identify</button>
+          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", marginTop: 8, gap: "8px 14px" }}>
+            <span style={{ fontSize: 12, color: "var(--cp-text-muted)", fontVariantNumeric: "tabular-nums" }}>
+              {addMoreInput.trim() ? pluralize(smartSplit(addMoreInput.trim()).length, "entry", "entries") : `Adding to your ${pluralize(existingCount, "quote")}`}
+            </span>
+            {!isMobile && <span aria-hidden="true" style={{ width: 1, height: 14, background: "var(--cp-border)" }} />}
+            <FormatToggle on={addMoreFormatting} onChange={setAddMoreFormatting} />
+            <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
+              <button className="edit-cancel" style={{ ...styles.editCancel, height: 32, padding: "0 10px", borderRadius: 4, fontSize: 13 }} onClick={onCancel}>Cancel</button>
+              <button className="hov-accent-solid" style={{ ...styles.editSave, height: 32, padding: "0 14px", borderRadius: 4, fontSize: 13, opacity: !addMoreInput.trim() ? .4 : 1 }} onClick={onAddMore} disabled={!addMoreInput.trim()}>Add & identify</button>
             </div>
           </div>
         </>
@@ -179,8 +171,8 @@ export default function AddMorePanel({
                 ? <FolderOpen size={24} style={{ color: "var(--cp-info)" }} strokeWidth={1.5} />
                 : <FileText size={24} color="var(--cp-text-muted)" strokeWidth={1.5} />}
             </div>
-            <div style={{ ...styles.dropTitle, fontSize: 13 }}>{isDragOver ? "Drop it!" : "Drop a file or click to browse"}</div>
-            <div style={{ ...styles.dropSub, fontSize: 12 }}>Supports .txt, .csv, .json, .md — Kindle, Readwise, Notion</div>
+            <div style={{ ...styles.dropTitle, fontSize: 13 }}>{isDragOver ? "Drop it!" : isMobile ? "Choose a file" : "Drop a file or click to browse"}</div>
+            <div style={{ ...styles.dropSub, fontSize: 12 }}>Kindle, Readwise or Notion exports, or any .txt, .csv, .json, .md file</div>
             {importedFileName && addMoreInput.trim() && (
               <div style={{ ...styles.dropFileName, marginTop: 8 }}>
                 <CircleCheckBig size={13} strokeWidth={2} /> {importedFileName} — {smartSplit(addMoreInput.trim()).length} entries loaded
@@ -188,9 +180,9 @@ export default function AddMorePanel({
             )}
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 0", color: "var(--cp-text-faint)", fontSize: 11 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "14px 0", color: "var(--cp-text-muted)", fontSize: 12 }}>
             <div style={{ flex: 1, height: 1, background: "var(--cp-border-light)" }} />
-            <span>or from URL</span>
+            <span>or from a web page</span>
             <div style={{ flex: 1, height: 1, background: "var(--cp-border-light)" }} />
           </div>
 
@@ -198,37 +190,39 @@ export default function AddMorePanel({
             <input
               type="url"
               value={urlInput}
-              onChange={e => setUrlInput(e.target.value)}
+              onChange={e => { setUrlInput(e.target.value); setUrlError(null); }}
+              aria-label="Web page address"
+              aria-invalid={!!urlError}
               onKeyDown={e => { if (e.key === "Enter") handleUrlFetch(); }}
               placeholder="https://example.com/quotes"
               enterKeyHint="go"
-              style={{ flex: 1, padding: "7px 10px", borderRadius: 6, border: "1px solid var(--cp-border)", background: "var(--cp-bg-input, #fff)", color: "var(--cp-text)", fontSize: 12, fontFamily: "inherit", outline: "none" }}
+              style={{ flex: 1, padding: "7px 10px", borderRadius: 4, border: "1px solid var(--cp-border)", background: "var(--cp-bg-input, #fff)", color: "var(--cp-text)", fontSize: 13, fontFamily: "inherit", outline: "none" }}
             />
             <button
-              onClick={() => handleUrlFetch()}
+              onClick={handleUrlFetch}
               disabled={urlLoading || !urlInput.trim()}
-              style={{ padding: "7px 12px", borderRadius: 6, border: "none", background: urlLoading ? "var(--cp-border)" : "#2383E2", color: "#fff", fontSize: 12, fontWeight: 600, fontFamily: "inherit", whiteSpace: "nowrap" }}
+              style={{ padding: "7px 16px", borderRadius: 4, border: "none", background: CP_ACCENT, opacity: urlLoading || !urlInput.trim() ? .4 : 1, color: CP_ACCENT_ON, fontSize: 13, fontWeight: 500, fontFamily: "inherit", whiteSpace: "nowrap" }}
             >
-              {urlLoading ? <Loader size={13} strokeWidth={2} className="spin" /> : "Fetch"}
+              {urlLoading ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Loader size={13} strokeWidth={2} className="spin" aria-hidden="true" /> Fetching…</span> : "Fetch"}
             </button>
           </div>
 
           {/* Extraction mode selector */}
-          <div style={{ display: "flex", gap: 3, marginTop: 6, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 4, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <span style={{ fontSize: 12, color: "var(--cp-text-muted)", marginRight: 4 }}>Pull in</span>
             {EXTRACT_MODES.map(m => (
               <button
                 key={m.value}
                 onClick={() => setExtractMode(m.value)}
-                className="ui-tip ui-tip-below"
+                className="ui-tip ui-tip-below sheet-chip"
                 data-tip={m.desc}
                 style={{
-                  padding: "2px 8px",
+                  padding: "4px 10px",
                   borderRadius: 50,
-                  border: extractMode === m.value ? `1px solid ${CP_ACCENT}` : "1px solid var(--cp-border)",
-                  background: extractMode === m.value ? CP_ACCENT_10 : "transparent",
-                  color: extractMode === m.value ? CP_ACCENT : "var(--cp-text-faint)",
-                  fontSize: 10,
-                  fontWeight: extractMode === m.value ? 600 : 400,
+                  border: "1px solid var(--cp-border)", background: "var(--cp-bg-card)", color: "var(--cp-text-muted)",
+                  ...(extractMode === m.value ? pickOn : {}),
+                  fontSize: 11,
+                  fontWeight: extractMode === m.value ? 600 : 500,
                   cursor: "pointer",
                   fontFamily: "inherit",
                   transition: "all .15s",
@@ -239,7 +233,7 @@ export default function AddMorePanel({
             ))}
           </div>
 
-          {urlError && <div style={{ marginTop: 6, fontSize: 11, color: "var(--cp-danger)" }}>{urlError}</div>}
+          {urlError && <div role="alert" style={{ marginTop: 8, fontSize: 12, lineHeight: 1.5, color: "var(--cp-danger)" }}>{urlError}</div>}
 
           {addMoreInput.trim() && (
             <>
@@ -252,7 +246,7 @@ export default function AddMorePanel({
                     onClick={() => setShowEntryPreview(p => !p)}
                     style={{
                       background: "none", border: "none", cursor: "pointer", fontFamily: "inherit",
-                      fontSize: 11, color: CP_ACCENT, fontWeight: 500, padding: "2px 6px",
+                      fontSize: 11, color: "var(--cp-accent)", fontWeight: 500, padding: "2px 6px",
                       borderRadius: 4, display: "inline-flex", alignItems: "center", gap: 3,
                       transition: "background .12s",
                     }}
@@ -280,7 +274,7 @@ export default function AddMorePanel({
                   ))}
                   {smartSplit(addMoreInput.trim()).length > 25 && (
                     <div style={{ padding: "3px 0", color: "var(--cp-text-faint)", fontStyle: "italic" }}>
-                      ...and {smartSplit(addMoreInput.trim()).length - 25} more
+                      …and {smartSplit(addMoreInput.trim()).length - 25} more
                     </div>
                   )}
                 </div>
@@ -291,7 +285,7 @@ export default function AddMorePanel({
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <textarea
-            style={{ ...styles.textarea, minHeight: 60 }}
+            style={{ ...styles.textarea, minHeight: 64, borderRadius: 4, display: "block" }}
             value={quickText}
             onChange={e => setQuickText(e.target.value)}
             placeholder="Type or paste a single quote…"
@@ -301,9 +295,9 @@ export default function AddMorePanel({
             }}
             autoFocus
           />
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <input
-              style={{ ...styles.editIn, flex: 1, minWidth: 140 }}
+              style={{ ...quickField, flex: 1, minWidth: 140 }}
               value={quickSource}
               onChange={e => setQuickSource(e.target.value)}
               placeholder="Source (author, film, book…)"
@@ -312,7 +306,8 @@ export default function AddMorePanel({
               onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleQuickAdd(); } }}
             />
             <select
-              style={styles.editSel}
+              aria-label="Category"
+              style={{ ...styles.editSel, height: 34, borderRadius: 4, padding: "0 28px 0 10px", fontSize: 13 }}
               value={quickCategory}
               onChange={e => setQuickCategory(e.target.value)}
             >
@@ -320,13 +315,14 @@ export default function AddMorePanel({
             </select>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: 11, color: "var(--cp-text-faint)" }}>
-              {"\u2318"}+Enter to save
+            <span className="kb-hint" style={{ fontSize: 12, color: "var(--cp-text-muted)" }}>
+              {MOD_KEY} + Enter to add
             </span>
-            <div style={{ display: "flex", gap: 6 }}>
-              <button style={styles.editCancel} onClick={onCancel}>Cancel</button>
+            <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
+              <button className="edit-cancel" style={{ ...styles.editCancel, height: 32, padding: "0 10px", borderRadius: 4, fontSize: 13 }} onClick={onCancel}>Cancel</button>
               <button
-                style={{ ...styles.editSave, opacity: !quickText.trim() ? .4 : 1 }}
+                className="hov-accent-solid"
+                style={{ ...styles.editSave, height: 32, padding: "0 14px", borderRadius: 4, fontSize: 13, opacity: !quickText.trim() ? .4 : 1 }}
                 onClick={handleQuickAdd}
                 disabled={!quickText.trim()}
               >
@@ -336,6 +332,6 @@ export default function AddMorePanel({
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

@@ -8,6 +8,23 @@ export const SHARE_ID_RE = /^[a-z0-9]{4,20}$/;
 
 export const SITE_URL = 'https://commonplace.pro';
 
+export const DAY_S = 86400;
+export const YEAR_S = 31536000;
+
+// A share never changes once created, so its responses can sit in the CDN, but
+// never past its expiry. Entries are per deployment, so a deploy starts fresh.
+export function shareCacheControl(expiresAt, { browser = 0, edge = DAY_S, stale = DAY_S } = {}) {
+  const left = expiresAt ? Math.max(0, Math.floor((new Date(expiresAt) - Date.now()) / 1000)) : YEAR_S;
+  const fresh = Math.min(edge, left);
+  const swr = Math.min(stale, left - fresh);
+  return `public, max-age=${Math.min(browser, left)}, s-maxage=${fresh}${swr > 0 ? `, stale-while-revalidate=${swr}` : ''}`;
+}
+
+// For missing, expired and malformed IDs. IDs are random and never reused, so
+// a "not found" stays true. Vercel only caches 200, 301, 302, 307, 308, 404 and
+// 410, which is why malformed IDs get a 404 and not a 400.
+export const GONE_CACHE_CONTROL = `public, max-age=0, s-maxage=${DAY_S}, stale-while-revalidate=${DAY_S}`;
+
 // Fetch a shared collection row. Returns { status: 'ok', data } |
 // { status: 'not_found' } | { status: 'expired' }; throws on database errors.
 // Expired rows are deleted (fire and forget) so they don't linger.
@@ -22,7 +39,8 @@ export async function loadShare(supabase, id) {
   if (!data) return { status: 'not_found' };
 
   if (data.expires_at && new Date(data.expires_at) < new Date()) {
-    supabase.from('shared_collections').delete().eq('id', id).catch(() => {});
+    // Query builders only have then(), no catch(); calling catch() throws
+    supabase.from('shared_collections').delete().eq('id', id).then(() => {}, () => {});
     return { status: 'expired' };
   }
   return { status: 'ok', data };

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useQuotesStore } from "../quotesStore";
-import { LS_QUOTES, LS_DELETED_IDS } from "../../config";
+import { LS_QUOTES, LS_DELETED_IDS, PERSIST_DEBOUNCE_MS } from "../../config";
 
 const q = (id, text, updatedAt = 1) => ({ id, text, source: "S", category: "Reflection", updatedAt });
 
@@ -70,5 +70,33 @@ describe("quotesStore — cross-tab storage sync", () => {
       key: LS_QUOTES, newValue: JSON.stringify([{ nope: true }]),
     }));
     expect(useQuotesStore.getState().quotes.map(o => o.id)).toEqual(["a"]);
+  });
+});
+
+describe("quotesStore — adoptShared", () => {
+  it("adds shared quotes to the saved library without touching what's there", () => {
+    localStorage.setItem(LS_QUOTES, JSON.stringify([q("mine", "Know thyself")]));
+    useQuotesStore.setState({ isSharedView: true, quotes: [q("s1", "know thyself."), q("s2", "Less is more")] });
+    expect(useQuotesStore.getState().adoptShared()).toBe(1);
+    const s = useQuotesStore.getState();
+    expect(s.quotes.map(x => x.id)).toEqual(["mine", "s2"]);
+    expect(s.isSharedView).toBe(false);
+  });
+});
+
+describe("quotesStore — opening a shared collection", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("never saves the shared quotes over the visitor's own library", () => {
+    const own = JSON.stringify([q("mine", "Know thyself")]);
+    localStorage.setItem(LS_QUOTES, own);
+    useQuotesStore.getState().showShared([q("s1", "Less is more")]);
+    vi.advanceTimersByTime(PERSIST_DEBOUNCE_MS * 2);
+    expect(localStorage.getItem(LS_QUOTES)).toBe(own);
+
+    useQuotesStore.getState().adoptShared();
+    vi.advanceTimersByTime(PERSIST_DEBOUNCE_MS * 2);
+    expect(JSON.parse(localStorage.getItem(LS_QUOTES)).map(x => x.id)).toEqual(["mine", "s1"]);
   });
 });

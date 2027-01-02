@@ -8,7 +8,7 @@ afterEach(cleanup);
 
 function noticeProps(overrides = {}) {
   return {
-    unknownCount: 2, reviewQueue: [], setReviewQueue: vi.fn(), setEditingId: vi.fn(),
+    unknownCount: 2,
     sortBy: "default", dismissedAtCount: null, setDismissedAtCount: vi.fn(),
     handleStartReview: vi.fn(),
     ...overrides,
@@ -24,14 +24,14 @@ describe("AttentionNotice", () => {
   it("states the count and starts review from the Review button", () => {
     const props = noticeProps();
     render(<AttentionNotice {...props} />);
-    expect(screen.getByText("2 quotes are missing a source or category.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    expect(screen.getByText("2 quotes need review.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start review" }));
     expect(props.handleStartReview).toHaveBeenCalledOnce();
   });
 
   it("uses singular wording for one quote", () => {
     render(<AttentionNotice {...noticeProps({ unknownCount: 1 })} />);
-    expect(screen.getByText("1 quote is missing a source or category.")).toBeTruthy();
+    expect(screen.getByText("1 quote needs review.")).toBeTruthy();
   });
 
   it("dismisses at the current count", () => {
@@ -39,15 +39,6 @@ describe("AttentionNotice", () => {
     render(<AttentionNotice {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "Dismiss review reminder" }));
     expect(props.setDismissedAtCount).toHaveBeenCalledWith(2);
-  });
-
-  it("shows review progress with an exit action while reviewing", () => {
-    const props = noticeProps({ reviewQueue: ["a", "b", "c"] });
-    render(<AttentionNotice {...props} />);
-    expect(screen.getByText("3 quotes left to review.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Exit review" }));
-    expect(props.setReviewQueue).toHaveBeenCalledWith([]);
-    expect(props.setEditingId).toHaveBeenCalledWith(null);
   });
 });
 

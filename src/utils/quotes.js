@@ -2,6 +2,7 @@
 
 import { generateId } from "./uuid";
 import { makeSimilarityKey, similarityFromKeys } from "./textFormatting";
+import { touch } from "./sync";
 import { UNKNOWN_SOURCE, FALLBACK_CATEGORY } from "../data/constants";
 
 /**
@@ -18,6 +19,45 @@ export function makeQuote(text, source, category, confidence) {
     favorite: false,
     updatedAt: Date.now(),
   };
+}
+
+// ── Undo ──
+// What an undo puts back is stamped as changed just now. With its old time, the
+// cloud and other tabs would keep the version (or the deletion) being undone.
+
+/** Remember quotes and where they sat, for restoreQuotes. */
+export function snapshotQuotes(quotes, ids) {
+  const wanted = new Set(ids);
+  return quotes.flatMap((quote, idx) => (wanted.has(quote.id) ? [{ quote, idx }] : []));
+}
+
+/** Put deleted quotes back where they were, skipping any already back. */
+export function restoreQuotes(quotes, snapshot) {
+  const here = new Set(quotes.map(q => q.id));
+  const restored = [...quotes];
+  for (const { quote, idx } of snapshot) {
+    if (!here.has(quote.id)) restored.splice(Math.min(idx, restored.length), 0, touch(quote));
+  }
+  return restored;
+}
+
+/** Which collections hold these quotes, for putting them back after an undo. */
+export function snapshotMemberships(collections, ids) {
+  const wanted = new Set(ids);
+  return (collections || [])
+    .map(c => ({ id: c.id, quoteIds: c.quoteIds.filter(id => wanted.has(id)) }))
+    .filter(c => c.quoteIds.length > 0);
+}
+
+/**
+ * Put back how quotes were identified, from a Map of ID to the quote before.
+ * Only those fields, so a favorite or a fixed typo since then stays.
+ */
+export function revertIdentity(quotes, before) {
+  return quotes.map(q => {
+    const old = before.get(q.id);
+    return old ? touch({ ...q, source: old.source, category: old.category, confidence: old.confidence }) : q;
+  });
 }
 
 /**
@@ -123,7 +163,26 @@ export function splitSource(source) {
   return { primary: s, secondary: "" };
 }
 
+/** The one rule for "needs review": a low-confidence match, or no category. */
+export function needsReview(q) {
+  return q.confidence === "low" || q.category === "Unknown";
+}
+
 /** True when a quote has no real attribution yet. */
 export function isUnknownSource(source) {
   return !source || !source.trim() || source === UNKNOWN_SOURCE;
+}
+
+/**
+ * [name, count] per source, most quoted first. Grouped by name, so "J.R.R. Tolkien"
+ * and "J.R.R. Tolkien, The Hobbit" are one source; quotes without one are left out.
+ */
+export function sourceCounts(quotes) {
+  const counts = new Map();
+  for (const { source } of quotes) {
+    if (source === "Unknown" || isUnknownSource(source)) continue;
+    const { primary } = splitSource(source);
+    counts.set(primary, (counts.get(primary) || 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]);
 }

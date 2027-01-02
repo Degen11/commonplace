@@ -31,14 +31,16 @@ export const identifySchema = z.object({
 
 // ── /api/sync POST ──
 
+// A quote that fails here is left out of the backup without anyone being told,
+// so only a missing ID or text can do that. Anything else falls back to a default.
 const quoteSchema = z.object({
   id: z.string(),
-  text: z.string().min(1).max(10000),
-  source: z.string().max(500).optional().default('Unknown'),
-  category: z.string().max(100).optional().default('Unknown'),
-  confidence: confidence.optional().default('low'),
-  favorite: z.boolean().optional().default(false),
-  updatedAt: z.number().positive().optional(),
+  text: z.string().min(1).max(100_000),
+  source: z.string().max(10_000).default('Unknown').catch('Unknown'),
+  category: z.string().max(100).default('Unknown').catch('Unknown'),
+  confidence: confidence.default('low').catch('low'),
+  favorite: z.boolean().default(false).catch(false),
+  updatedAt: z.number().positive().optional().catch(undefined),
 }).strip();
 
 // Filter-style array: silently drops invalid items (matches original behavior)
@@ -58,9 +60,16 @@ const deletedIdEntry = z.object({
   deletedAt: z.number().optional(),
 });
 
+// .strip() drops whatever isn't listed, so every field the client keeps on a
+// collection has to be here or the backup loses it. A collection sent without
+// quoteIds stays without: mergeCollections reads that as "unknown", not "empty".
 const collectionSchema = z.object({
   id: z.string(),
   name: z.string(),
+  quoteIds: z.array(z.string()).max(50000).optional(),
+  icon: z.string().max(50).optional().catch(undefined),
+  createdAt: z.number().optional().catch(undefined),
+  updatedAt: z.number().optional().catch(undefined),
 }).strip();
 
 export const syncPostSchema = z.object({

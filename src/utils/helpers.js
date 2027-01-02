@@ -1,6 +1,9 @@
 // ── Shared utility functions ──
 // Small, reusable helpers extracted from repeated patterns across the codebase.
 
+// Modifier key as shown in shortcut hints: ⌘ on Apple devices, Ctrl elsewhere
+export const MOD_KEY = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318" : "Ctrl";
+
 /**
  * Pluralize a word based on count.
  * pluralize(1, "quote") → "1 quote"
@@ -62,3 +65,29 @@ export function addAllToSet(set, items) { const s = new Set(set); for (const i o
 
 /** Return a new Set with all `items` removed. */
 export function removeAllFromSet(set, items) { const s = new Set(set); for (const i of items) s.delete(i); return s; }
+
+// ── Event handlers ──
+
+/** Merge two sets of event handlers; an event both of them handle calls each in turn. */
+export function mergeHandlers(a, b) {
+  const merged = { ...a, ...b };
+  for (const name of Object.keys(a)) {
+    if (b[name]) merged[name] = (...args) => { a[name](...args); b[name](...args); };
+  }
+  return merged;
+}
+
+/** First letter uppercased, the rest untouched. */
+export const capitalize = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** "just now", "40s ago", "5m ago", "3h ago". Null without a date. */
+export function formatRelativeTime(date) {
+  if (!date) return null;
+  const seconds = Math.round((Date.now() - date.getTime()) / 1000);
+  if (seconds < 10) return "just now";
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours}h ago`;
+}

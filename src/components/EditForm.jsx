@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import { styles } from "./styles";
+import { editFormStyles } from "./editFormStyles";
+import { isUnknownSource } from "../utils/quotes";
 import { sourceInputProps } from "./InlineEditors";
 import { normalize } from "../utils/textFormatting";
 import { smartRestore } from "../utils/smartRestore";
@@ -47,9 +49,11 @@ function findSuggestion(text, db) {
   return null;
 }
 
-export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobile }) {
+export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobile, inline = false }) {
   const [text, setText] = useState(q.text);
-  const [source, setSource] = useState(q.source);
+  // A missing source starts as an empty field, not as the words "Unknown source" to delete first
+  const missingSource = isUnknownSource(q.source);
+  const [source, setSource] = useState(missingSource ? "" : q.source);
   const [category, setCategory] = useState(q.category);
   const [dismissed, setDismissed] = useState(false);
   const [localDb, setLocalDb] = useState(null);
@@ -57,7 +61,7 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
   // Lazy-load the local DB — already cached in the module registry after
   // the first processing run, so this resolves instantly in practice.
   useEffect(() => {
-    import("../data/localQuotes").then(m => setLocalDb(m.default));
+    import("../data/localQuotes").then(m => setLocalDb(m.default)).catch(() => { /* editing works without suggestions */ });
   }, []);
 
   const suggestion = dismissed ? null : findSuggestion(text, localDb);
@@ -73,11 +77,12 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
 
   return (
     <div
-      style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: inCard ? 8 : 0 }}
+      className={isMobile ? "sheet-form" : undefined}
+      style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: inCard ? 8 : 0 }}
       onClick={e => e.stopPropagation()}
     >
       <textarea
-        style={{ ...styles.textarea, minHeight: isMobile ? 100 : 40, fontSize: isMobile ? 15 : 13, padding: isMobile ? 12 : 8, lineHeight: isMobile ? 1.7 : 1.6 }}
+        style={{ ...styles.textarea, minHeight: isMobile ? 100 : 40, fontSize: isMobile ? 15 : 13, padding: isMobile ? 12 : "7px 10px", borderRadius: 4, display: "block", lineHeight: isMobile ? 1.7 : 1.6 }}
         value={text}
         onChange={e => { setText(e.target.value); setDismissed(false); }}
         onKeyDown={e => {
@@ -85,32 +90,36 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
           if (e.key === "Escape") { e.stopPropagation(); onCancel(); }
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onSave(q.id, text, source, category); }
         }}
-        autoFocus
+        aria-label="Quote text"
+        // On a phone the keyboard would cover half the sheet before you pick a field
+        autoFocus={!isMobile && !(inline && missingSource)}
       />
 
       <div style={{
         display:"grid",
+        marginTop: suggestion ? 0 : -8, // collapsed, it shouldn't add a second gap
         gridTemplateRows: suggestion ? "1fr" : "0fr",
         transition:"grid-template-rows .15s ease",
       }}>
         <div style={{ overflow:"hidden" }}>
           <div style={{
-            display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",
-            padding:"6px 10px",
+            display:"flex",alignItems:"center",gap:8,
+            padding:"8px 8px 8px 10px",
             background:"var(--cp-suggest-bg)",
             borderRadius:6,
             border:"1px solid var(--cp-suggest-border)",
             fontSize:12,
             marginTop: suggestion ? 0 : -1,
           }}>
-            <span style={{ color:"var(--cp-text-muted)", flexShrink:0, display:"inline-flex", alignItems:"center", gap:4 }}><Lightbulb size={13} strokeWidth={2} /> Did you mean:</span>
-            <span style={{ color:"var(--cp-text-secondary)", fontStyle:"italic", flex:1 }}>
-              {suggestion ? `"${formatSuggestionText(suggestion.t)}" — ${suggestion.s}` : ""}
-            </span>
+            <div style={{ flex:1, minWidth:0, lineHeight:1.45 }}>
+              <div style={{ color:"var(--cp-text-muted)", display:"flex", alignItems:"center", gap:4, fontSize:11, marginBottom:2 }}><Lightbulb size={12} strokeWidth={2} /> Did you mean</div>
+              <div style={{ color:"var(--cp-text)" }}>{suggestion ? `“${formatSuggestionText(suggestion.t)}”` : ""}</div>
+              <div style={{ color:"var(--cp-text-muted)" }}>{suggestion ? suggestion.s : ""}</div>
+            </div>
             <button
               onClick={applySuggestion}
               style={{
-                padding:"2px 10px",
+                padding:"4px 10px",
                 borderRadius:4,
                 border:"none",
                 cursor:"pointer",
@@ -145,12 +154,14 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
       </div>
 
 
-      <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <input
-          style={{ ...styles.editIn, ...(isMobile ? { fontSize: 14, padding: "8px 10px" } : {}) }}
+          style={{ ...editFormStyles.source, ...(inline ? { flex: "1 1 200px" } : {}), ...(isMobile ? { fontSize: 14, padding: "8px 10px" } : {}) }}
           value={source}
           onChange={e => setSource(e.target.value)}
-          placeholder="Source…"
+          placeholder="Source (author, film, book…)"
+          aria-label="Source"
+          autoFocus={inline && missingSource}
           {...sourceInputProps}
           enterKeyHint="done"
           onKeyDown={e => {
@@ -159,15 +170,16 @@ export default function EditForm({ q, allCats, onSave, onCancel, inCard, isMobil
           }}
         />
         <select
-          style={{ ...styles.editSel, ...(isMobile ? { fontSize: 14, padding: "8px 26px 8px 10px" } : {}) }}
+          aria-label="Category"
+          style={{ ...editFormStyles.category, ...(isMobile ? { flex: "1 0 100%", margin: 0 } : {}) }}
           value={category}
           onChange={e => setCategory(e.target.value)}
           onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}
         >
           {allCats.map(c => <option key={c} value={c}>{c}</option>)}
         </select>
-        <button className="edit-save" style={{ ...styles.editSave, ...(isMobile ? { padding: "8px 16px", fontSize: 14, minHeight: 40 } : {}) }} onClick={() => onSave(q.id, text, source, category)}>Save</button>
-        <button className="edit-cancel" style={{ ...styles.editCancel, ...(isMobile ? { padding: "8px 12px", fontSize: 14, minHeight: 40 } : {}) }} onClick={onCancel}>Cancel</button>
+        <button className="edit-cancel" style={{ ...editFormStyles.cancel, ...(isMobile ? { flex: 1, fontSize: 15, border: "1px solid var(--cp-border)", color: "var(--cp-text)" } : {}) }} onClick={onCancel}>Cancel</button>
+        <button className="edit-save" style={{ ...editFormStyles.save, ...(isMobile ? { flex: 1, fontSize: 15 } : {}) }} onClick={() => onSave(q.id, text, source, category)}>Save</button>
       </div>
 
     </div>

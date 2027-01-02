@@ -1,4 +1,23 @@
+# Search engines and AI agents are welcome on every public page.
+# A plain-text summary of the site is at https://commonplace.pro/llms.txt
+#
+# /c/ pages are collections people shared by link. They're crawlable on purpose,
+# so crawlers can see that they're marked noindex and link previews work.
 User-agent: *
-Allow: /
+Allow: /api/og
+Allow: /api/share?
+Disallow: /api/
+
+# Crawlers that collect AI training data: the site is fine, but not the
+# quotes people have shared.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: CCBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: Meta-ExternalAgent
+User-agent: Bytespider
+Disallow: /c/
+Disallow: /api/
 
 Sitemap: https://commonplace.pro/sitemap.xml

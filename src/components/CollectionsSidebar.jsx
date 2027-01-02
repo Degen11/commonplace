@@ -1,47 +1,18 @@
 import { useState, useRef, useEffect, createElement } from "react";
-import { AnimatePresence, motion, stagger, useAnimate } from "motion/react";
+import { motion } from "motion/react";
+import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
 import { useDroppable } from "@dnd-kit/core";
 import {
-  Plus, Trash2, ChevronLeft, ChevronRight, Library, Pencil, Check, X,
-  FolderOpen, Heart, Bookmark, Star, Flame, Zap, Lightbulb, BookOpen,
-  Coffee, Music, Feather, Leaf, Globe, Sparkles, GraduationCap, Rocket,
-  Quote, Compass, Crown, Gem, Wand2, Loader2, Copy, Download,
+  Plus, Trash2, ChevronLeft, ChevronRight, Library, Pencil, X,
+  Bookmark, Shapes, Loader2, Copy, Download, Ellipsis,
 } from "lucide-react";
-import { CP_ACCENT, CP_ACCENT_MUTED, FONT_SANS, styles, CLR_GREEN } from "./styles";
+import { FONT_SANS, styles } from "./styles";
+import { ICON_OPTIONS, getIcon } from "./collectionIcons";
+import { sidebarStyles } from "./collectionsSidebarStyles";
 import AnimatedNumber from "./AnimatedNumber";
-import { pluralize } from "../utils/helpers";
+import { capitalize, pluralize } from "../utils/helpers";
 import { Z } from "../data/constants";
-
-// Icon set for the picker
-const ICON_OPTIONS = [
-  { name: "FolderOpen", Component: FolderOpen },
-  { name: "Bookmark", Component: Bookmark },
-  { name: "Heart", Component: Heart },
-  { name: "Star", Component: Star },
-  { name: "Flame", Component: Flame },
-  { name: "Zap", Component: Zap },
-  { name: "Lightbulb", Component: Lightbulb },
-  { name: "BookOpen", Component: BookOpen },
-  { name: "Coffee", Component: Coffee },
-  { name: "Music", Component: Music },
-  { name: "Feather", Component: Feather },
-  { name: "Leaf", Component: Leaf },
-  { name: "Globe", Component: Globe },
-  { name: "Sparkles", Component: Sparkles },
-  { name: "GraduationCap", Component: GraduationCap },
-  { name: "Rocket", Component: Rocket },
-  { name: "Quote", Component: Quote },
-  { name: "Compass", Component: Compass },
-  { name: "Crown", Component: Crown },
-  { name: "Gem", Component: Gem },
-];
-
-const ICON_MAP = Object.fromEntries(ICON_OPTIONS.map(i => [i.name, i.Component]));
-
-function getIcon(iconName) {
-  return ICON_MAP[iconName] || FolderOpen;
-}
 
 // ── Icon picker grid — rendered inside a Popover.Popup by CollectionRow ──
 function IconPickerGrid({ current, onSelect, onClose }) {
@@ -66,39 +37,101 @@ function IconPickerGrid({ current, onSelect, onClose }) {
   ));
 }
 
+// ── ··· menu: the row's hover actions, for screens you can't hover on ──
+function CollectionMenu({ name, onExport, onRename, onDelete, zIndex }) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger
+        className="overflow-btn act-btn"
+        aria-label={`More actions for ${name}`}
+        style={{ ...styles.actBtn, color: "var(--cp-text-muted)", margin: "-4px -5px -4px 0" }}
+        onClick={e => e.stopPropagation()}
+      >
+        <Ellipsis size={16} strokeWidth={2} />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner side="bottom" align="end" sideOffset={4} style={{ zIndex }}>
+          {/* Rename and Delete swap the row for a field or a question that takes focus
+              itself, so closing the menu mustn't pull focus back */}
+          <Menu.Popup finalFocus={false} style={sidebarStyles.menuPopup} onClick={e => e.stopPropagation()}>
+            {onExport && (
+              <Menu.Item className="overflow-menu-item" style={styles.overflowMenuItem} onClick={onExport}>
+                <Download size={14} strokeWidth={1.5} />
+                <span>Export as CSV</span>
+              </Menu.Item>
+            )}
+            <Menu.Item className="overflow-menu-item" style={styles.overflowMenuItem} onClick={onRename}>
+              <Pencil size={14} strokeWidth={1.5} />
+              <span>Rename</span>
+            </Menu.Item>
+            <Menu.Separator style={styles.overflowMenuDivider} />
+            <Menu.Item className="overflow-menu-item-destructive" style={styles.overflowMenuItemDestructive} onClick={onDelete}>
+              <Trash2 size={14} strokeWidth={1.5} />
+              <span>Delete</span>
+            </Menu.Item>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
+const nameError = (result) => (result.error === "duplicate" ? `"${result.name}" already exists` : "Invalid collection name");
+
 // ── Single collection row ──
 function CollectionRow({
-  c, isActive, isEditing, editName, setEditName, handleRename, setEditingId,
+  c, isActive, isEditing, editName, setEditName, handleRename, renameError, stopRenaming, setEditingId,
   confirmDeleteId, setConfirmDeleteId, deleteCollection, setActiveCollectionId,
   iconPickerId, setIconPickerId, updateCollectionIcon, quoteCounts,
-  onExportCollection,
+  onExportCollection, isMobileSheet,
 }) {
   const count = quoteCounts[c.id] || 0;
   const icon = getIcon(c.icon);
   const [hovered, setHovered] = useState(false);
   const { setNodeRef, isOver: dragOver } = useDroppable({ id: `collection:${c.id}` });
+  const popupZ = isMobileSheet ? Z.SHEET_POPUP : Z.DROPDOWN;
+  const startRename = () => { setHovered(false); setEditingId(c.id); setEditName(c.name); };
+  const askDelete = () => setConfirmDeleteId(c.id);
+  const exportCsv = onExportCollection && count > 0 ? () => onExportCollection(c.id) : null;
 
   if (isEditing) {
     return (
-      <div style={{ display: "flex", gap: 4, padding: "4px 8px", alignItems: "center" }}>
-        <input
-          value={editName}
-          onChange={e => setEditName(e.target.value)}
-          enterKeyHint="done"
-          onKeyDown={e => { if (e.key === "Enter") handleRename(c.id); if (e.key === "Escape") setEditingId(null); }}
-          style={{
-            flex: 1, padding: "4px 6px", fontSize: 12, fontFamily: "inherit",
-            border: "1px solid var(--cp-accent)", borderRadius: 6, background: "var(--cp-bg-card)",
-            color: "var(--cp-text)",
-          }}
-          autoFocus
-        />
-        <button onClick={() => handleRename(c.id)} aria-label="Save name" style={{ background: "none", border: "none", cursor: "pointer", color: CLR_GREEN, padding: 2 }}>
-          <Check size={14} strokeWidth={2} />
-        </button>
-        <button onClick={() => setEditingId(null)} aria-label="Cancel rename" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--cp-text-muted)", padding: 2 }}>
-          <X size={14} strokeWidth={2} />
-        </button>
+      <div style={{ padding: "2px 0" }}>
+        <div style={sidebarStyles.field}>
+          <input
+            aria-label="Collection name"
+            value={editName}
+            onChange={e => setEditName(e.target.value)}
+            enterKeyHint="done"
+            onKeyDown={e => { if (e.key === "Enter") handleRename(c.id); if (e.key === "Escape") stopRenaming(); }}
+            style={{ ...sidebarStyles.fieldInput, paddingRight: 0 }}
+            autoFocus
+          />
+          <button onClick={stopRenaming} aria-label="Cancel rename" style={{ display: "flex", background: "none", border: "none", cursor: "pointer", color: "var(--cp-text-muted)", padding: 5 }}>
+            <X size={14} strokeWidth={2} />
+          </button>
+          <button onClick={() => handleRename(c.id)} className="sidebar-field-btn" style={sidebarStyles.fieldBtn}>Save</button>
+        </div>
+        {renameError && <span role="alert" style={{ fontSize: 11, color: "var(--cp-danger)", paddingLeft: 2 }}>{renameError}</span>}
+      </div>
+    );
+  }
+
+  if (confirmDeleteId === c.id) {
+    const cancel = () => { setHovered(false); setConfirmDeleteId(null); };
+    return (
+      <div
+        role="group"
+        aria-label={`Delete ${c.name}?`}
+        style={sidebarStyles.deleteBox}
+        onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); cancel(); } }}
+      >
+        <div style={{ fontWeight: 500, color: "var(--cp-text)", overflowWrap: "anywhere" }}>Delete “{c.name}”?</div>
+        {count > 0 && <div style={sidebarStyles.deleteNote}>{count === 1 ? "Its quote stays" : `Its ${count} quotes stay`} in All quotes.</div>}
+        <div style={{ display: "flex", gap: 4, marginTop: 8 }}>
+          <button className="sidebar-field-btn" onClick={() => { deleteCollection(c.id); setConfirmDeleteId(null); }} style={{ ...sidebarStyles.boxBtn, background: "var(--cp-destructive)", color: "#fff" }}>Delete</button>
+          <button className="sidebar-field-btn" autoFocus onClick={cancel} style={{ ...sidebarStyles.boxBtn, background: "transparent", color: "var(--cp-text-secondary)" }}>Cancel</button>
+        </div>
       </div>
     );
   }
@@ -106,31 +139,33 @@ function CollectionRow({
   return (
     <div
       ref={setNodeRef}
+      className={isMobileSheet ? "sidebar-row" : undefined}
       style={{
-        display: "flex", alignItems: "center", gap: 6,
+        display: "flex", alignItems: "center", gap: 8,
         padding: "7px 8px", borderRadius: 6, cursor: "pointer",
-        background: dragOver ? CP_ACCENT_MUTED : isActive ? "var(--cp-bg-hover)" : "transparent",
+        background: dragOver ? "var(--cp-pick)" : isActive ? "var(--cp-select)" : "transparent",
         transition: "background .12s, transform .15s ease",
         position: "relative",
         ...(dragOver ? { transform: "scale(1.03)", outline: "2px solid var(--cp-drag-insert)", outlineOffset: -2, animation: "dropGlow .8s ease infinite" } : {}),
       }}
       onClick={() => setActiveCollectionId(c.id)}
       onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => { setHovered(false); if (confirmDeleteId === c.id) setConfirmDeleteId(null); }}
+      onMouseLeave={() => setHovered(false)}
     >
       <Popover.Root open={iconPickerId === c.id} onOpenChange={(open) => { if (!open) setIconPickerId(null); }}>
         <Popover.Trigger
           render={<span />}
-          className="ui-tip"
+          nativeButton={false}
+          className="ui-tip tap-area"
           data-tip="Change icon"
           aria-label="Change icon"
           style={{ display: "flex", alignItems: "center", flexShrink: 0, cursor: "pointer" }}
           onClick={e => { e.stopPropagation(); setIconPickerId(prev => prev === c.id ? null : c.id); }}
         >
-          {createElement(icon, { size: 14, strokeWidth: 1.5, color: isActive ? "var(--cp-accent)" : "var(--cp-text-muted)" })}
+          {createElement(icon, { size: 14, strokeWidth: 1.5, color: isActive ? "var(--cp-select-text)" : "var(--cp-text-muted)" })}
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Positioner side="top" align="start" sideOffset={6} style={{ zIndex: Z.DROPDOWN }}>
+          <Popover.Positioner side="top" align="start" sideOffset={6} style={{ zIndex: popupZ }}>
             <Popover.Popup style={{
               background: "var(--cp-bg-card)", border: "1px solid var(--cp-border)", borderRadius: 6,
               boxShadow: "var(--cp-shadow-md)", padding: 8,
@@ -147,72 +182,62 @@ function CollectionRow({
         </Popover.Portal>
       </Popover.Root>
       <span style={{
-        flex: 1, fontSize: 13, color: isActive ? "var(--cp-accent)" : "var(--cp-text-secondary)",
-        fontWeight: isActive ? 600 : 400,
+        flex: 1, fontSize: 13, color: isActive ? "var(--cp-select-text)" : "var(--cp-text-secondary)",
+        fontWeight: isActive ? 500 : 400,
         overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
       }}>
         {c.name}
       </span>
       {/* Count — always in the same spot */}
-      <span style={{
-        fontSize: 11, color: "var(--cp-text-faint)", flexShrink: 0, minWidth: 20, textAlign: "right",
-        opacity: hovered ? 0 : 1, transition: "opacity .1s",
+      <span className="coll-count" style={{
+        fontSize: 11, color: "var(--cp-text-muted)", flexShrink: 0, minWidth: 20, textAlign: "right",
+        opacity: hovered && !isMobileSheet ? 0 : 1, transition: "opacity .1s",
       }}>
         {count}
       </span>
+      {/* Always there in the mobile sheet; in the sidebar, only on touch tablets */}
+      <span className={isMobileSheet ? undefined : "coll-menu"}>
+        <CollectionMenu name={c.name} onExport={exportCsv} onRename={startRename} onDelete={askDelete} zIndex={popupZ} />
+      </span>
       {/* Edit/delete overlay — appears on hover in same position as count */}
-      <div style={{
+      {!isMobileSheet && <div className="coll-hover" style={{
         position: "absolute", right: 0, top: 0, bottom: 0,
         display: "flex", alignItems: "center", gap: 2,
         paddingLeft: 12, paddingRight: 6,
-        background: dragOver ? CP_ACCENT_MUTED : isActive ? "var(--cp-bg-hover)" : "var(--cp-bg)",
+        background: dragOver || isActive ? "inherit" : "var(--cp-bg)",
         opacity: hovered ? 1 : 0, pointerEvents: hovered ? "auto" : "none",
         transition: "opacity .1s",
       }}>
-        {confirmDeleteId === c.id ? (
+        {exportCsv && (
           <button
-            onClick={e => { e.stopPropagation(); deleteCollection(c.id); setConfirmDeleteId(null); }}
-            style={{
-              background: "none", border: "none", cursor: "pointer", color: "var(--cp-danger)",
-              padding: "2px 4px", fontSize: 11, fontWeight: 600, fontFamily: "inherit",
-            }}
+            className="ui-tip ui-tip-left"
+            data-tip="Export as CSV"
+            aria-label={`Export ${c.name} as CSV`}
+            onClick={e => { e.stopPropagation(); exportCsv(); }}
+            style={{ background: "none", border: "none", cursor: "pointer", color: "var(--cp-text-muted)", padding: 2 }}
           >
-            Delete? ({count})
+            <Download size={12} strokeWidth={1.5} />
           </button>
-        ) : (
-          <>
-            {onExportCollection && count > 0 && (
-              <button
-                className="ui-tip ui-tip-left"
-                data-tip="Export as CSV"
-                aria-label={`Export ${c.name} as CSV`}
-                onClick={e => { e.stopPropagation(); onExportCollection(c.id); }}
-                style={{ background: "none", border: "none", cursor: "pointer", color: "var(--cp-text-muted)", padding: 2 }}
-              >
-                <Download size={12} strokeWidth={1.5} />
-              </button>
-            )}
-            <button
-              className="ui-tip ui-tip-left"
-              data-tip="Rename"
-              aria-label="Rename collection"
-              onClick={e => { e.stopPropagation(); setEditingId(c.id); setEditName(c.name); }}
-              style={{ background: "none", border: "none", cursor: "pointer", color: "var(--cp-text-muted)", padding: 2 }}
-            >
-              <Pencil size={12} strokeWidth={1.5} />
-            </button>
-            <button
-              className="ui-tip ui-tip-left"
-              data-tip="Delete"
-              aria-label="Delete collection"
-              onClick={e => { e.stopPropagation(); setConfirmDeleteId(c.id); }}
-              style={{ background: "none", border: "none", cursor: "pointer", color: "var(--cp-text-muted)", padding: 2 }}
-            >
-              <Trash2 size={12} strokeWidth={1.5} />
-            </button>
-          </>
         )}
-      </div>
+        <button
+          className="ui-tip ui-tip-left"
+          data-tip="Rename"
+          aria-label="Rename collection"
+          onClick={e => { e.stopPropagation(); startRename(); }}
+          style={{ background: "none", border: "none", cursor: "pointer", color: "var(--cp-text-muted)", padding: 2 }}
+        >
+          <Pencil size={12} strokeWidth={1.5} />
+        </button>
+        <button
+          className="ui-tip ui-tip-left"
+          data-tip="Delete"
+          aria-label="Delete collection"
+          onClick={e => { e.stopPropagation(); askDelete(); }}
+          style={{ background: "none", border: "none", cursor: "pointer", color: "var(--cp-text-muted)", padding: 2 }}
+        >
+          <Trash2 size={12} strokeWidth={1.5} />
+        </button>
+      </div>}
     </div>
   );
 }
@@ -228,9 +253,9 @@ function CollapsedDropTarget({ c, isActive, setActiveCollectionId, Icon }) {
       aria-label={c.name}
       onClick={() => setActiveCollectionId(c.id)}
       style={{
-        background: dragOver ? CP_ACCENT_MUTED : isActive ? "var(--cp-bg-hover)" : "none",
+        background: dragOver ? "var(--cp-pick)" : isActive ? "var(--cp-select)" : "none",
         border: "none", cursor: "pointer",
-        color: isActive ? "var(--cp-accent)" : "var(--cp-text-muted)",
+        color: isActive ? "var(--cp-select-text)" : "var(--cp-text-muted)",
         padding: 6, borderRadius: 6,
         transition: "transform .15s ease",
         ...(dragOver ? { transform: "scale(1.1)", outline: "2px solid var(--cp-drag-insert)", outlineOffset: -2, animation: "dropGlow .8s ease infinite" } : {}),
@@ -264,6 +289,7 @@ export default function CollectionsSidebar({
   const [createError, setCreateError] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [editName, setEditName] = useState("");
+  const [renameError, setRenameError] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [iconPickerId, setIconPickerId] = useState(null);
   const inputRef = useRef(null);
@@ -272,6 +298,7 @@ export default function CollectionsSidebar({
   const [smartGroupLoading, setSmartGroupLoading] = useState(false);
   const [smartGroupError, setSmartGroupError] = useState(null);
   const smartInputRef = useRef(null);
+  const smartAbortRef = useRef(null);
   const createWrapRef = useRef(null);
   const smartWrapRef = useRef(null);
 
@@ -309,17 +336,22 @@ export default function CollectionsSidebar({
     }
   }
 
+  // Leaving mid-search (closing the mobile sheet, say) shouldn't make a collection later
+  useEffect(() => () => smartAbortRef.current?.abort(), []);
+
   const handleSmartGroup = async () => {
     const theme = smartTheme.trim();
     if (!theme || !onAutoGroup) return;
+    const controller = new AbortController();
+    smartAbortRef.current = controller;
     setSmartGroupLoading(true);
     setSmartGroupError(null);
     try {
-      await onAutoGroup(theme);
+      await onAutoGroup(theme, controller.signal);
       setSmartTheme("");
       setIsSmartGrouping(false);
     } catch (err) {
-      setSmartGroupError(err.message || "Failed to auto-group");
+      if (!controller.signal.aborted) setSmartGroupError(err.message || "Couldn’t group your quotes. Try again.");
     } finally {
       setSmartGroupLoading(false);
     }
@@ -328,9 +360,7 @@ export default function CollectionsSidebar({
   const handleCreate = () => {
     const result = createCollection(newName);
     if (result?.error) {
-      setCreateError(result.error === "duplicate"
-        ? `"${result.name}" already exists`
-        : "Invalid collection name");
+      setCreateError(nameError(result));
       return;
     }
     if (result) {
@@ -340,10 +370,15 @@ export default function CollectionsSidebar({
     }
   };
 
+  const stopRenaming = () => { setEditingId(null); setEditName(""); setRenameError(null); };
+
   const handleRename = (id) => {
-    renameCollection(id, editName);
-    setEditingId(null);
-    setEditName("");
+    const result = renameCollection(id, editName);
+    if (result?.error) {
+      setRenameError(nameError(result));
+      return;
+    }
+    stopRenaming();
   };
 
   if (collapsed && !isMobileSheet) {
@@ -391,9 +426,9 @@ export default function CollectionsSidebar({
           aria-label="All quotes"
           onClick={() => setActiveCollectionId(null)}
           style={{
-            background: activeCollectionId === null ? "var(--cp-bg-hover)" : "none",
+            background: activeCollectionId === null ? "var(--cp-select)" : "none",
             border: "none", cursor: "pointer",
-            color: activeCollectionId === null ? "var(--cp-accent)" : "var(--cp-text-muted)",
+            color: activeCollectionId === null ? "var(--cp-select-text)" : "var(--cp-text-muted)",
             padding: 6, borderRadius: 6,
           }}
         >
@@ -422,20 +457,21 @@ export default function CollectionsSidebar({
   return (
     <motion.div
       key="expanded"
+      className={isMobileSheet ? "coll-sheet" : undefined}
       initial={isMobileSheet ? false : { width: 48, opacity: 0 }}
       animate={isMobileSheet ? { opacity: 1 } : { width: 220, opacity: 1, transition: { width: { type: "spring", stiffness: 400, damping: 30 }, opacity: { duration: 0.15, delay: 0.05 } } }}
       style={expandedStyle}
     >
       {/* Header — label, new-collection button, collapse */}
-      <div style={styles.sidebarHead}>
-        <span style={styles.sidebarLabel}>Collections</span>
+      <div style={sidebarStyles.sidebarHead}>
+        <span style={sidebarStyles.sidebarLabel}>Collections</span>
         <span style={{ display: "flex", alignItems: "center", gap: 2 }}>
           <button
             className="ui-tip ui-tip-below sidebar-icon-btn"
             data-tip="New collection"
             aria-label="New collection"
             onClick={() => setIsCreating(true)}
-            style={styles.sidebarIconBtn}
+            style={sidebarStyles.sidebarIconBtn}
           >
             <Plus size={14} strokeWidth={2} />
           </button>
@@ -446,7 +482,7 @@ export default function CollectionsSidebar({
             onClick={() => setCollapsed(true)}
             aria-expanded={true}
             aria-label="Collapse sidebar"
-            style={styles.sidebarIconBtn}
+            style={sidebarStyles.sidebarIconBtn}
           >
             <ChevronLeft size={14} strokeWidth={2} />
           </button>
@@ -459,32 +495,22 @@ export default function CollectionsSidebar({
       <div ref={createWrapRef} style={{ padding: "0 8px 6px 0" }}>
         {(
           <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-            <div style={{
-              display: "flex", gap: 0, alignItems: "center",
-              border: `1px solid ${createError ? "var(--cp-danger)" : "var(--cp-accent)"}`, borderRadius: 6,
-              background: "var(--cp-bg-card)", overflow: "hidden",
-            }}>
+            <div style={{ ...sidebarStyles.field, ...(createError ? { borderColor: "var(--cp-danger)" } : {}) }}>
               <input
                 ref={inputRef}
                 value={newName}
                 onChange={e => { setNewName(e.target.value); setCreateError(null); }}
                 onKeyDown={e => { if (e.key === "Enter") handleCreate(); if (e.key === "Escape") { setIsCreating(false); setNewName(""); setCreateError(null); } }}
+                aria-label="Collection name"
                 placeholder="Collection name…"
                 enterKeyHint="done"
-                style={{
-                  flex: 1, minWidth: 0, padding: "5px 8px", fontSize: 12, fontFamily: "inherit",
-                  border: "none", outline: "none", background: "transparent",
-                  color: "var(--cp-text)",
-                }}
+                style={sidebarStyles.fieldInput}
                 autoFocus
               />
               <button
                 onClick={handleCreate}
-                style={{
-                  flexShrink: 0, background: CP_ACCENT, border: "none", borderRadius: 4,
-                  color: "#fff", padding: "4px 8px", fontSize: 11, fontWeight: 600,
-                  cursor: "pointer", fontFamily: "inherit", margin: 2,
-                }}
+                className="sidebar-field-btn"
+                style={sidebarStyles.fieldBtn}
               >
                 Add
               </button>
@@ -500,19 +526,20 @@ export default function CollectionsSidebar({
       {/* All Quotes */}
       <div style={{ padding: "2px 8px 2px 0" }}>
         <button
+          className={isMobileSheet ? "sidebar-row" : undefined}
           onClick={() => setActiveCollectionId(null)}
           style={{
             display: "flex", alignItems: "center", gap: 8, width: "100%",
-            padding: "8px 8px", border: "none", borderRadius: 6,
-            background: activeCollectionId === null ? "var(--cp-bg-hover)" : "transparent",
+            padding: "7px 8px", border: "none", borderRadius: 6,
+            background: activeCollectionId === null ? "var(--cp-select)" : "transparent",
             color: activeCollectionId === null ? "var(--cp-text)" : "var(--cp-text-secondary)",
             cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: activeCollectionId === null ? 500 : 400,
             textAlign: "left", transition: "background .12s",
           }}
         >
-          <Library size={15} strokeWidth={1.5} />
+          <Library size={14} strokeWidth={1.5} style={{ flexShrink: 0, color: activeCollectionId === null ? "var(--cp-select-text)" : "var(--cp-text-muted)" }} />
           <span style={{ flex: 1 }}>All quotes</span>
-          <span style={{ fontSize: 11, color: "var(--cp-text-faint)", minWidth: 20, textAlign: "right" }}><AnimatedNumber value={totalQuotes} /></span>
+          <span style={{ fontSize: 11, color: "var(--cp-text-muted)", minWidth: 20, textAlign: "right" }}><AnimatedNumber value={totalQuotes} /></span>
         </button>
       </div>
 
@@ -530,7 +557,7 @@ export default function CollectionsSidebar({
       {/* Collections list — overflow:visible when short so row tooltips can escape; clips only when scrollable */}
       {collections.length > 0 && (
       <div style={{
-        padding: "0 8px 8px 4px",
+        padding: "0 8px 8px 0",
         overflowX: collections.length > 12 ? "hidden" : "visible",
         overflowY: collections.length > 12 ? "auto" : "visible",
         maxHeight: collections.length > 12 ? 420 : "none",
@@ -549,6 +576,8 @@ export default function CollectionsSidebar({
               editName={editName}
               setEditName={setEditName}
               handleRename={handleRename}
+              renameError={renameError}
+              stopRenaming={stopRenaming}
               setEditingId={setEditingId}
               confirmDeleteId={confirmDeleteId}
               setConfirmDeleteId={setConfirmDeleteId}
@@ -559,6 +588,7 @@ export default function CollectionsSidebar({
               updateCollectionIcon={updateCollectionIcon}
               quoteCounts={quoteCounts}
               onExportCollection={onExportCollection}
+              isMobileSheet={isMobileSheet}
             />
           </motion.div>
         ))}
@@ -568,20 +598,14 @@ export default function CollectionsSidebar({
       {/* Tools */}
       {(onAutoGroup || onFindDupes) && (
         <>
-          <div style={styles.sidebarDivider} />
-          <span style={{ ...styles.sidebarLabel, padding: "0 8px 6px" }}>Tools</span>
+          <div style={sidebarStyles.sidebarDivider} />
+          <span style={{ ...sidebarStyles.sidebarLabel, padding: "0 8px 6px" }}>Tools</span>
         {/* Smart Group — AI auto-collection */}
         {onAutoGroup && (
           <div ref={smartWrapRef} style={{ padding: "0 8px 2px 0" }}>
             {isSmartGrouping ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                <div style={{
-                  display: "flex", gap: 0, alignItems: "center",
-                  border: `1px solid ${smartGroupError ? "var(--cp-danger)" : "var(--cp-accent)"}`,
-                  borderRadius: 6, background: "var(--cp-bg-card)",
-                  opacity: smartGroupLoading ? 0.6 : 1,
-                  overflow: "hidden",
-                }}>
+                <div style={{ ...sidebarStyles.field, ...(smartGroupError ? { borderColor: "var(--cp-danger)" } : {}), opacity: smartGroupLoading ? 0.6 : 1 }}>
                   <input
                     ref={smartInputRef}
                     value={smartTheme}
@@ -590,49 +614,47 @@ export default function CollectionsSidebar({
                       if (e.key === "Enter" && !smartGroupLoading) handleSmartGroup();
                       if (e.key === "Escape") { setIsSmartGrouping(false); setSmartTheme(""); setSmartGroupError(null); }
                     }}
-                    placeholder='Theme, e.g. "love"'
+                    aria-label="Theme"
+                    placeholder="A theme, like love"
                     enterKeyHint="go"
                     disabled={smartGroupLoading}
-                    style={{
-                      flex: 1, padding: "5px 8px", fontSize: 12, fontFamily: "inherit",
-                      border: "none", outline: "none", background: "transparent",
-                      color: "var(--cp-text)", minWidth: 0,
-                    }}
+                    style={sidebarStyles.fieldInput}
                   />
                   <button
                     onClick={handleSmartGroup}
                     disabled={smartGroupLoading || !smartTheme.trim()}
-                    style={{
-                      background: "transparent", border: "none",
-                      color: smartGroupLoading || !smartTheme.trim() ? "var(--cp-text-faint)" : "var(--cp-accent)",
-                      padding: "5px 8px",
-                      cursor: smartGroupLoading ? "wait" : "pointer",
-                      display: "flex", alignItems: "center",
-                      flexShrink: 0, transition: "color .12s",
-                    }}
+                    className="sidebar-field-btn"
+                    style={{ ...sidebarStyles.fieldBtn, minWidth: 48, cursor: smartGroupLoading ? "wait" : "pointer", opacity: smartTheme.trim() ? 1 : 0.5 }}
                   >
-                    {smartGroupLoading ? <Loader2 size={12} style={{ animation: "spin 1s linear infinite" }} /> : <Wand2 size={14} strokeWidth={2} />}
+                    {smartGroupLoading ? <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> : "Group"}
                   </button>
                 </div>
+                {!smartGroupError && (
+                  <span role="status" style={sidebarStyles.fieldHint}>
+                    {smartGroupLoading
+                      ? <>Looking through your quotes… <button type="button" onClick={() => smartAbortRef.current?.abort()} style={sidebarStyles.hintBtn}>Cancel</button></>
+                      : `AI finds quotes that fit and puts them in a new collection${smartTheme.trim() ? ` called “${capitalize(smartTheme.trim())}”` : ""}.`}
+                  </span>
+                )}
                 {smartGroupError && (
-                  <span style={{ fontSize: 11, color: "var(--cp-danger)", paddingLeft: 2 }}>{smartGroupError}</span>
+                  <span role="alert" style={{ fontSize: 11, lineHeight: 1.4, color: "var(--cp-danger)", paddingLeft: 2 }}>{smartGroupError}</span>
                 )}
               </div>
             ) : (
               <button
                 className="sidebar-row"
                 onClick={() => setIsSmartGrouping(true)}
-                style={styles.sidebarToolBtn}
+                style={sidebarStyles.sidebarToolBtn}
               >
-                <Wand2 size={14} strokeWidth={1.75} style={styles.sidebarToolIcon} /> Smart group
+                <Shapes size={14} strokeWidth={1.75} style={sidebarStyles.sidebarToolIcon} /> Smart group
               </button>
             )}
           </div>
         )}
           {onFindDupes && (
             <div style={{ padding: "0 8px 2px 0" }}>
-              <button className="sidebar-row" style={styles.sidebarToolBtn} onClick={onFindDupes}>
-                <Copy size={14} strokeWidth={1.75} style={styles.sidebarToolIcon} /> Find duplicates
+              <button className="sidebar-row" style={sidebarStyles.sidebarToolBtn} onClick={onFindDupes}>
+                <Copy size={14} strokeWidth={1.75} style={sidebarStyles.sidebarToolIcon} /> Find duplicates
               </button>
             </div>
           )}

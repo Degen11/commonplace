@@ -173,7 +173,8 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'react', test: /node_modules[\\/](react|react-dom|react-is|scheduler|use-sync-external-store)[\\/]/, priority: 20 },
-            { name: 'motion', test: /node_modules[\\/]motion[\\/]/, priority: 10 },
+            // Motion fetches its layout and drag code on demand; $initial keeps those out of this chunk
+            { name: 'motion', test: /node_modules[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/, priority: 10, tags: ['$initial'] },
             { name: 'dndkit', test: /node_modules[\\/]@dnd-kit[\\/]/, priority: 10 },
             { name: 'baseui', test: /node_modules[\\/]@base-ui[\\/]/, priority: 10 },
             { name: 'nlp', test: /node_modules[\\/]compromise[\\/]/, priority: 10 },

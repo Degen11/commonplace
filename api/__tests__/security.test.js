@@ -141,11 +141,41 @@ describe("/api/identify", () => {
     expect(item.required).toEqual(["i", "source", "category", "confidence"]);
   });
 
-  it("asks for cleanText only when formatting is on", async () => {
-    await identify(mockReq({ items: [{ text: "Why so serious" }], formatting: true }), mockRes());
-    expect(anthropicBody.output_config.format.schema.properties.results.items.required).toContain("cleanText");
-    expect(anthropicBody.system).toContain("For cleanText:");
-    expect(anthropicBody.system).toContain('"cleanText":"the text');
+  describe("with formatting on", () => {
+    const items = [{ text: "why so serius", hint: "Someone" }];
+    const found = { i: 0, source: "The Dark Knight (2008) - The Joker", category: "Film", confidence: "high" };
+    // Two calls go out: one for the sources, one for the text
+    const run = async (formatting, cleanupReply) => {
+      const sent = [];
+      globalThis.fetch = vi.fn().mockImplementation((url, opts) => {
+        const sentBody = JSON.parse(opts.body);
+        sent.push(sentBody);
+        const isCleanup = "cleanText" in sentBody.output_config.format.schema.properties.results.items.properties;
+        return Promise.resolve(isCleanup ? cleanupReply : anthropicOk([found]));
+      });
+      const res = mockRes();
+      await identify(mockReq({ items, formatting }), res);
+      return { res, sent };
+    };
+
+    it("identifies with the same request as without it, and adds the tidied text", async () => {
+      const plain = await run(false);
+      const formatted = await run(true, anthropicOk([{ i: 0, cleanText: "Why so serious" }]));
+      expect(plain.sent).toHaveLength(1);
+      expect(formatted.sent).toHaveLength(2);
+      expect(formatted.sent[0]).toEqual(plain.sent[0]);
+      expect(formatted.sent[1].messages[0].content).toBe("[0] why so serius");
+      expect(plain.res.body.results).toEqual([found]);
+      expect(formatted.res.body.results).toEqual([{ ...found, cleanText: "Why so serious" }]);
+    });
+
+    it("keeps the sources when the cleanup fails", async () => {
+      for (const reply of [{ ok: false, status: 529 }, anthropicReply("", "refusal"), anthropicReply("oops")]) {
+        const { res } = await run(true, reply);
+        expect(res.statusCode).toBe(200);
+        expect(res.body.results).toEqual([found]);
+      }
+    });
   });
 
   it("answers 422 when the model declines, and caches nothing", async () => {
@@ -296,6 +326,10 @@ describe("/api/auto-group", () => {
   it("accepts an empty match, refuses an index that isn't in the list", async () => {
     expect((await ask(anthropicReply({ indices: [] }))).body).toEqual({ indices: [] });
     expect((await ask(anthropicReply({ indices: [2] }))).statusCode).toBe(502);
+  });
+
+  it("lists a quote once when the model repeats it", async () => {
+    expect((await ask(anthropicReply({ indices: [1, 0, 1] }))).body).toEqual({ indices: [1, 0] });
   });
 
   it("passes on a refusal", async () => {

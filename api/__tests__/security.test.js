@@ -24,6 +24,8 @@ vi.mock("@supabase/supabase-js", () => ({
 
 const { checkRateLimit, checkAiDailyCap, RATE_LIMITS, ERROR_MESSAGES } = await import("../_shared.js");
 const { default: identify } = await import("../identify.js");
+const { default: autoGroup } = await import("../auto-group.js");
+const { SOURCE_CATEGORIES, VIBE_TAGS } = await import("../../src/data/constants.js");
 const { checkHost, isPrivateAddress } = await import("../fetch-url.js");
 
 function mockReq(body) {
@@ -49,9 +51,14 @@ function mockRes() {
 }
 
 function anthropicOk(results) {
-  // The model continues the '[' prefill, so its text omits the opening bracket
-  const text = JSON.stringify(results).slice(1);
-  return { ok: true, status: 200, json: () => Promise.resolve({ content: [{ type: "text", text }] }) };
+  return anthropicReply({ results });
+}
+
+// The model thinks first, so an (empty) thinking block comes before the text
+function anthropicReply(value, stop_reason = "end_turn") {
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  const content = [{ type: "thinking", thinking: "", signature: "sig" }, { type: "text", text }];
+  return { ok: true, status: 200, json: () => Promise.resolve({ stop_reason, content }) };
 }
 
 describe("rate limiting", () => {
@@ -107,7 +114,7 @@ describe("/api/identify", () => {
     const content = anthropicBody.messages[0].content;
     expect(content).toContain("[0] Why so serious (unverified match found online: \"Guessed Movie (1999)\" as Film");
     expect(content).toContain("[1] Another quote here (attributed to: Someone)");
-    expect(anthropicBody.max_tokens).toBe(4096);
+    expect(anthropicBody.max_tokens).toBe(8192);
   });
 
   it("returns its own { results } shape, not the provider's message envelope", async () => {
@@ -121,10 +128,44 @@ describe("/api/identify", () => {
     expect(res.body.content).toBeUndefined();
   });
 
-  it("answers 502 when the model's text isn't a JSON array", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true, status: 200, json: () => Promise.resolve({ content: [{ type: "text", text: "sorry, I can't" }] }),
-    });
+  it("sends nothing the model rejects, and a schema for the reply", async () => {
+    await identify(mockReq({ items: [{ text: "Why so serious" }] }), mockRes());
+    expect(anthropicBody.model).toBe("claude-haiku-5-5");
+    expect(anthropicBody.messages.map(m => m.role)).toEqual(["user"]);
+    for (const key of ["temperature", "top_p", "top_k"]) expect(anthropicBody).not.toHaveProperty(key);
+    const { format, effort } = anthropicBody.output_config;
+    expect(effort).toBe("low");
+    expect(format.type).toBe("json_schema");
+    const item = format.schema.properties.results.items;
+    expect(item.properties.category.enum).toEqual([...SOURCE_CATEGORIES, ...VIBE_TAGS]);
+    expect(item.required).toEqual(["i", "source", "category", "confidence"]);
+  });
+
+  it("asks for cleanText only when formatting is on", async () => {
+    await identify(mockReq({ items: [{ text: "Why so serious" }], formatting: true }), mockRes());
+    expect(anthropicBody.output_config.format.schema.properties.results.items.required).toContain("cleanText");
+    expect(anthropicBody.system).toContain("For cleanText:");
+    expect(anthropicBody.system).toContain('"cleanText":"the text');
+  });
+
+  it("answers 422 when the model declines, and caches nothing", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(anthropicReply("", "refusal"));
+    const res = mockRes();
+    await identify(mockReq({ items: [{ text: "Why so serious" }] }), res);
+    expect(res.statusCode).toBe(422);
+    expect(res.body.error).toBe(ERROR_MESSAGES.AI_DECLINED);
+    expect(db.upserts).toEqual([]);
+  });
+
+  it("doesn't use a reply that was cut off, even if its JSON parses", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(anthropicReply({ results: [] }, "max_tokens"));
+    const res = mockRes();
+    await identify(mockReq({ items: [{ text: "Why so serious" }] }), res);
+    expect(res.statusCode).toBe(502);
+  });
+
+  it("answers 502 when the model's text isn't JSON", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(anthropicReply("sorry, I can't"));
     const res = mockRes();
     await identify(mockReq({ items: [{ text: "Why so serious" }] }), res);
     expect(res.statusCode).toBe(502);
@@ -222,6 +263,43 @@ describe("/api/identify", () => {
     await identify(mockReq({ items: [{ text: "x".repeat(9990) }, { text: "y".repeat(100) }] }), res);
     expect(res.statusCode).toBe(400);
     expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("/api/auto-group", () => {
+  const originalFetch = globalThis.fetch;
+  const ask = async (reply) => {
+    globalThis.fetch = vi.fn().mockResolvedValue(reply);
+    const res = mockRes();
+    await autoGroup(mockReq({ theme: "courage", quotes: ["Be brave", "Eat soup"] }), res);
+    return res;
+  };
+  beforeEach(() => {
+    process.env.SUPABASE_SECRET_KEY = "test";
+    process.env.ANTHROPIC_API_KEY = "test";
+    db.allow = true;
+  });
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    delete process.env.SUPABASE_SECRET_KEY;
+    delete process.env.ANTHROPIC_API_KEY;
+  });
+
+  it("returns the matching indices", async () => {
+    const res = await ask(anthropicReply({ indices: [0] }));
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ indices: [0] });
+    const sent = JSON.parse(globalThis.fetch.mock.calls[0][1].body);
+    expect(sent.output_config.format.schema.required).toEqual(["indices"]);
+  });
+
+  it("accepts an empty match, refuses an index that isn't in the list", async () => {
+    expect((await ask(anthropicReply({ indices: [] }))).body).toEqual({ indices: [] });
+    expect((await ask(anthropicReply({ indices: [2] }))).statusCode).toBe(502);
+  });
+
+  it("passes on a refusal", async () => {
+    expect((await ask(anthropicReply("", "refusal"))).statusCode).toBe(422);
   });
 });
 

@@ -23,6 +23,8 @@ export function describeApiError(err) {
   if (status === 503) return "AI service is overloaded. Try again shortly.";
   if (status === 504) return serverMessage || "AI service took too long. Try again.";
   if (status >= 500) return "Server error — the AI service had an issue. Try again.";
+  // The AI wouldn't work on this text, so trying again won't help
+  if (status === 422) return serverMessage || "The AI declined to work on this text. You can fill it in by hand.";
   if (status === 400) return serverMessage || "Bad request — the input may be too large or malformed.";
 
   if (msg.includes("malformed JSON")) return "AI returned an unreadable response. Try again.";

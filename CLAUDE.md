@@ -13,7 +13,7 @@ This is repo-local `git config` (not tracked by git, by design — a tracked fil
 
 ## Project overview
 
-Commonplace is a quote collection organizer. Users paste messy text (or import files), and the app identifies sources and categories using a local database of 3,700+ quotes and Claude Haiku AI (`claude-haiku-4-5-20251001`) as a fallback. The result is a searchable, filterable, exportable collection. Live at [commonplace.pro](https://commonplace.pro).
+Commonplace is a quote collection organizer. Users paste messy text (or import files), and the app identifies sources and categories using a local database of 3,700+ quotes and Claude Haiku AI (`claude-haiku-5-5`) as a fallback. The result is a searchable, filterable, exportable collection. Live at [commonplace.pro](https://commonplace.pro).
 
 ## Tech stack
 
@@ -68,7 +68,7 @@ scripts/
 api/                          Vercel serverless functions (Node.js)
   _shared.js                  Supabase client, CORS, rate limiting, origin validation, withApiHandler middleware
   _schemas.js                 Zod schemas for all API endpoints
-  identify.js                 POST — Claude Haiku (claude-haiku-4-5-20251001) quote identification; builds the prompt from structured `items`, returns its own `{ results }` (never the Anthropic envelope), and writes model answers to the quote cache only as medium-confidence leads
+  identify.js                 POST — Claude Haiku (claude-haiku-5-5) quote identification; builds the prompt from structured `items`, returns its own `{ results }` (never the Anthropic envelope), and writes model answers to the quote cache only as medium-confidence leads
   sync.js                     GET/POST — device-based cloud sync via Supabase
   _shareData.js               Shared-collection lookup + featured-quote helpers (used by share, share-page, og)
   _fonts/                     TTF copies of the brand fonts (with fixed family names) for satori/resvg
@@ -202,7 +202,7 @@ src/
     urlImport.js               fetchUrlPreview, normalizeUrl: the one way to pull text from a web page
     shareLinks.js              Public share URL helpers — getPublicShareId (/c/<id> or legacy #p=<id>), publicShareUrl; canNativeShare/nativeShare (Web Share API on touch devices); copyWithToast (every clipboard copy, success or error toast)
 
-  **/__tests__/                Tests colocated with their modules (72 files, 794 tests; api/__tests__ and src/__tests__/boot.test.js included)
+  **/__tests__/                Tests colocated with their modules (72 files, 801 tests; api/__tests__ and src/__tests__/boot.test.js included)
     components/                App, AddMorePanel, AttentionNotice, BulkBar, CardItem, CollectionDupeModal, CollectionsSidebar, DeviceLinkModal, DupeModal, EditForm, EmptyState, ExportDropdown, HeaderBar, HeaderControls, InputPhase,
                                MobileSheet, NotificationBars, ProcessingPhase, QuoteActions, ResultsPhase, ReviewModal, ShareImageModal, SyncPill, TableView, TooltipLayer, styles
     contexts/                  QuotesContext
@@ -287,7 +287,7 @@ User input → smartSplit() → deduplicate against existing
 npm run dev       # Vite dev server (localhost:5173)
 npm run build     # Production build to dist/, then prerender the landing page into dist/index.html
 npm run preview   # Preview production build
-npm run test      # vitest run (72 test files, 794 tests across components, hooks, stores, utils, api)
+npm run test      # vitest run (72 test files, 801 tests across components, hooks, stores, utils, api)
 npm run check:seo # Crawl dist/ the way a search engine or AI agent would (run after build)
 npm run icons     # Regenerate public/ app icons (PNG/ICO) from favicon.svg
 npm run og-image  # Regenerate public/og-image.png from public/og-image.svg
@@ -399,10 +399,10 @@ Z.INTRO           3000  Landing page entrance cover
 - **`serialize-javascript` npm override** — `package.json` has an `overrides` entry pinning `serialize-javascript` to `^7.0.5` to resolve a high-severity vulnerability in the `vite-plugin-pwa → workbox-build → @rollup/plugin-terser` chain. Don't remove it; doing so re-introduces the vulnerability
 - **Node version has one source** — `engines.node` in `package.json` (which overrides the Vercel dashboard setting) and `.nvmrc` (which CI reads via `node-version-file`) both say 26. Change them together; don't hard-code a version in `ci.yml`. There's no `.npmrc`/`legacy-peer-deps`: peer conflicts should fail the install, not be masked
 - **Where styles live** — don't add CSS files or inline style literals in components. Tokens, `baseCSS` and anything used by more than one component go in `styles.js`. A style only one component uses goes in that component's `<component>Styles.js` beside it (create one when a component gains its first few private styles; a lone one-off may stay in `styles.js`). When a private style becomes shared, move it into `styles.js`. The `baseCSS` string is inlined once by the prerender (or injected by `main.jsx` in dev)
-- **API batch size** (`API_BATCH_SIZE = 10` in config.js) — tuned for Claude Haiku's context limits. Increasing it may cause truncated responses
+- **API batch size** (`API_BATCH_SIZE = 10` in config.js) — tuned so a batch's answer, plus the model's thinking, fits `max_tokens` and the 30s timeout. Increasing it may cause truncated responses
 - **Tombstone TTL** (7 days) — if a device doesn't sync within 7 days, deleted quotes can reappear from the cloud. This is by design
 - **`vercel.json` security headers** — CSP, HSTS, frame-ancestors are set here. Changes affect production immediately on deploy
-- **The assistant prefill** in `identify.js` (`{ role: 'assistant', content: '[' }`) forces Claude to start its response with `[`, ensuring valid JSON array output. Don't remove it
+- **AI replies use structured outputs** — `identify.js` and `auto-group.js` send a JSON schema through `jsonOutput()` and read the reply with `readJsonOutput()` (both in `_shared.js`), which checks `stop_reason` and skips thinking blocks. Haiku 5.5 rejects an assistant prefill, `temperature`, `top_p` and `top_k` with a 400, so don't add them back. It thinks before answering, which counts toward `max_tokens` and the timeout, so both run at `low` effort. A refusal is a 422 (`AI_DECLINED`), which the client doesn't retry
 - **SSRF protection in `fetch-url.js`** — `checkHost()` resolves the hostname via DNS and blocks any private/internal address (RFC1918, loopback, link-local, CGNAT, IPv4-mapped IPv6, ULA) using a `net.BlockList`. Checking the hostname string alone was bypassable. Manual redirect following re-checks each hop. `checkHost()` alone can't stop DNS rebinding (the name is resolved again to connect), so requests go through `node:http(s)` with `pinnedLookup` as the socket's `lookup`: the connection's own resolution is validated, and the socket connects to exactly the address that was checked. `agent: false` keeps pooled keep-alive sockets (which skip `lookup`) out of it. Don't bypass these checks, switch back to `fetch()` or `redirect: 'follow'`, or drop `agent: false`
 - **Build chunk splitting** — `vite.config.js` uses rolldown `codeSplitting.groups` to split `react`, `motion`, `@dnd-kit` (`dndkit`), `@base-ui` (`baseui`), and `compromise` (`nlp`) into separate chunks. The `motion` group matches the packages that hold the real code (`framer-motion`, `motion-dom`, `motion-utils`) and is limited to `$initial` modules, since motion 15 fetches its layout and drag code on demand: without the tag those go back into the landing page's JS. The `react` group has a higher `priority` on purpose: groups capture their dependencies, and under the old `manualChunks` setup `baseui` swallowed React, which put all of Base UI on the landing page's critical path. After changing chunking or landing-page imports, check the `modulepreload` links in `dist/index.html`: `baseui` shouldn't be there
 - **Landing page prerender** — `npm run build` runs `scripts/prerender.mjs`, which renders `<Root>` (as a first-time visitor sees it) into `dist/index.html`'s `#root` and inlines `baseCSS` as `<style id="cp-base-css">`. `main.jsx` uses `createRoot`, which replaces that markup; don't switch to `hydrateRoot` (returning visitors, drafts and share links all render something else first). `public/boot.js` adds `.cp-app` to hide the markup for those visitors — keep its storage keys and share prefixes in sync with `config.js` (`boot.test.js` checks). The handoff is pixel-identical only because nothing above the fold has an entrance animation other than the one below: don't add CSS or motion `initial` fade-ins to the hero or input card (they'd delay LCP and replay at handoff), and keep `AnimatePresence initial={false}` in `App.jsx`

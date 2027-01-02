@@ -53,7 +53,8 @@ export default withApiHandler(async (req, res, { supabase, ip }) => {
     return res.status(502).json({ error: 'AI returned invalid indices. Please try again.' });
   }
 
-  return res.status(200).json({ indices });
+  // The model sometimes lists a match twice
+  return res.status(200).json({ indices: [...new Set(indices)] });
 }, {
   rateLimit: RATE_LIMITS.AUTO_GROUP,
   requireAnthropicKey: true,
